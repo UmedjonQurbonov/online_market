@@ -149,28 +149,33 @@ func (s *Service) CreateAttribute(ctx context.Context, userID, storeID, category
 		if err := checkSchemas(categories, append(attributes, created)); err != nil {
 			return err
 		}
-		created.ID, err = q.CreateAttribute(ctx, queries.CreateAttributeParams{
-			CategoryID: categoryID, Type: string(kind),
-			NameRu: input.NameRU, NameTg: input.NameTG, UnitRu: input.UnitRU, UnitTg: input.UnitTG,
-			Decimals: int16(input.Decimals), MinValue: toNumeric(input.Min), MaxValue: toNumeric(input.Max),
-			Required: input.Required, Filterable: input.Filterable, OnCard: input.OnCard, Position: int32(input.Position),
-		})
-		if err != nil {
-			return fmt.Errorf("create attribute: %w", err)
-		}
-		if err := saveOptions(ctx, q, &created); err != nil {
-			return err
-		}
-		changes := map[string]audit.Change{}
-		for name, value := range created.fields() {
-			changes[name] = audit.Change{New: value}
-		}
-		return audit.Record(ctx, q, audit.Entry{UserID: userID, Action: audit.AttributeCreate, ObjectID: created.ID, Changes: changes})
+		return insertAttribute(ctx, q, userID, &created)
 	})
 	if err != nil {
 		return Attribute{}, err
 	}
 	return created, nil
+}
+
+// insertAttribute записывает проверенный атрибут и заполняет его ID и ID вариантов.
+func insertAttribute(ctx context.Context, q *queries.Queries, userID pgtype.UUID, a *Attribute) (err error) {
+	a.ID, err = q.CreateAttribute(ctx, queries.CreateAttributeParams{
+		CategoryID: a.CategoryID, Type: string(a.Type),
+		NameRu: a.NameRU, NameTg: a.NameTG, UnitRu: a.UnitRU, UnitTg: a.UnitTG,
+		Decimals: int16(a.Decimals), MinValue: toNumeric(a.Min), MaxValue: toNumeric(a.Max),
+		Required: a.Required, Filterable: a.Filterable, OnCard: a.OnCard, Position: int32(a.Position),
+	})
+	if err != nil {
+		return fmt.Errorf("create attribute: %w", err)
+	}
+	if err := saveOptions(ctx, q, a); err != nil {
+		return err
+	}
+	changes := map[string]audit.Change{}
+	for name, value := range a.fields() {
+		changes[name] = audit.Change{New: value}
+	}
+	return audit.Record(ctx, q, audit.Entry{UserID: userID, Action: audit.AttributeCreate, ObjectID: a.ID, Changes: changes})
 }
 
 // UpdateAttribute заменяет всё, кроме типа и категории. Варианты, которых нет в

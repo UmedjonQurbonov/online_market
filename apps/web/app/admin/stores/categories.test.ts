@@ -2,7 +2,7 @@ import type { IncomingMessage } from "node:http";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { listCategories } from "../../../lib/categories";
 import { startApi, stopApi } from "../../../lib/test-api";
-import { deleteCategory, saveCategory } from "./categories";
+import { applyTemplate, deleteCategory, saveCategory } from "./categories";
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
@@ -123,4 +123,29 @@ test("без сессии открывается вход, а сбой API - и�
   await stopApi();
   await apiResponds(500, { code: "internal" });
   await expect(listCategories("s1")).rejects.toThrow("HTTP 500");
+});
+
+test("шаблон каталога", async () => {
+  const received = await apiResponds(204, null);
+  const form = formOf({ ...fields, template: "building" });
+  await expect(applyTemplate({}, form)).rejects.toThrow(
+    "REDIRECT /stores/s1/categories",
+  );
+  const [{ request, body }] = received;
+  expect(`${request.method} ${request.url}`).toBe(
+    "POST /admin/stores/s1/catalog-template",
+  );
+  expect(request.headers["x-csrf-token"]).toBe("csrf");
+  expect(JSON.parse(body)).toEqual({ template: "building" });
+  for (const [status, code] of [
+    [400, "invalid_template"],
+    [409, "catalog_not_empty"],
+  ] as const) {
+    await stopApi();
+    await apiResponds(status, { code });
+    expect(await applyTemplate({}, form)).toEqual({
+      template: "building",
+      error: code,
+    });
+  }
 });

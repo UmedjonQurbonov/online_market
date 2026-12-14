@@ -64,6 +64,7 @@ func NewRouter(d Deps) http.Handler {
 
 			r.Get(categories+"/{categoryId}/attributes", inStore(d.StoreAdmin, store.ViewStore, handleListAttributes(d.Catalog)))
 			r.Post(categories+"/{categoryId}/attributes", inStore(d.StoreAdmin, store.EditCatalog, handleCreateAttribute(d.Catalog)))
+			r.Post("/admin/stores/{storeId}/catalog-template", inStore(d.StoreAdmin, store.EditCatalog, handleApplyTemplate(d.Catalog)))
 			const attribute = "/admin/stores/{storeId}/attributes/{attributeId}"
 			r.Put(attribute, inStore(d.StoreAdmin, store.EditCatalog, handleUpdateAttribute(d.Catalog)))
 			r.Delete(attribute, inStore(d.StoreAdmin, store.EditCatalog, handleDeleteAttribute(d.Catalog)))
@@ -127,6 +128,8 @@ const (
 	codeCategoryLimitReached = "category_limit_reached"
 
 	codeCategoryHasAttributes = "category_has_attributes"
+	codeInvalidTemplate       = "invalid_template"
+	codeCatalogNotEmpty       = "catalog_not_empty"
 	codeInvalidType           = "invalid_type"
 	codeInvalidUnit           = "invalid_unit"
 	codeInvalidDecimals       = "invalid_decimals"

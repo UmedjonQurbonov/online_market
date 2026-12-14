@@ -722,6 +722,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/catalog-template:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: applyCatalogTemplate
+      summary: Наполнить пустой каталог стартовыми категориями и атрибутами
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyTemplateRequest"
+      responses:
+        "204":
+          description: Категории и атрибуты созданы
+        "400":
+          description: Шаблона нет (invalid_template) или неверный запрос (invalid_request)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет либо пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: В магазине уже есть категории (catalog_not_empty)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /platform/login:
     post:
       operationId: platformLogin
@@ -870,6 +925,8 @@ components:
             - category_not_empty
             - category_limit_reached
             - category_has_attributes
+            - invalid_template
+            - catalog_not_empty
             - invalid_type
             - invalid_unit
             - invalid_decimals
@@ -955,6 +1012,14 @@ components:
         name_tg:
           type: string
           description: До 100 символов, можно не указывать
+    ApplyTemplateRequest:
+      type: object
+      additionalProperties: false
+      required: [template]
+      properties:
+        template:
+          type: string
+          enum: [building, electronics, clothing]
     AttributeOption:
       type: object
       additionalProperties: false

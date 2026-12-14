@@ -22,6 +22,9 @@ type Catalog interface {
 	UpdateCategory(ctx context.Context, userID, storeID, id pgtype.UUID, input catalog.CategoryInput) (catalog.Category, error)
 	DeleteCategory(ctx context.Context, userID, storeID, id pgtype.UUID) error
 
+	// ApplyTemplate наполняет пустой каталог.
+	ApplyTemplate(ctx context.Context, userID, storeID pgtype.UUID, name string) error
+
 	// Schema возвращает атрибуты категории вместе с унаследованными.
 	Schema(ctx context.Context, storeID, categoryID pgtype.UUID) ([]catalog.Attribute, error)
 	CreateAttribute(ctx context.Context, userID, storeID, categoryID pgtype.UUID, kind catalog.AttributeType, input catalog.AttributeInput) (catalog.Attribute, error)
@@ -139,6 +142,24 @@ func readCategory(w http.ResponseWriter, r *http.Request) (catalog.CategoryInput
 	return input, true
 }
 
+type applyTemplateRequest struct {
+	Template string `json:"template"`
+}
+
+func handleApplyTemplate(catalogs Catalog) storeHandler {
+	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
+		var body applyTemplateRequest
+		if !readJSON(w, r, 1<<10, &body) {
+			return
+		}
+		if err := catalogs.ApplyTemplate(r.Context(), sessionFrom(r.Context()).userID, current.ID, body.Template); err != nil {
+			writeCatalogError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // catalogErrors - ответы на ошибки каталога. Остальные ошибки - это 500.
 var catalogErrors = []struct {
 	err    error
@@ -154,6 +175,8 @@ var catalogErrors = []struct {
 	{catalog.ErrNotEmpty, http.StatusConflict, codeCategoryNotEmpty},
 	{catalog.ErrHasAttributes, http.StatusConflict, codeCategoryHasAttributes},
 	{catalog.ErrLimitReached, http.StatusForbidden, codeCategoryLimitReached},
+	{catalog.ErrInvalidTemplate, http.StatusBadRequest, codeInvalidTemplate},
+	{catalog.ErrCatalogNotEmpty, http.StatusConflict, codeCatalogNotEmpty},
 	{catalog.ErrInvalidType, http.StatusBadRequest, codeInvalidType},
 	{catalog.ErrInvalidUnit, http.StatusBadRequest, codeInvalidUnit},
 	{catalog.ErrInvalidDecimals, http.StatusBadRequest, codeInvalidDecimals},

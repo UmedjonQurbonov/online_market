@@ -11,6 +11,7 @@ import { canEditCatalog, getMyStore } from "../../../../../lib/my-stores";
 import { requireSession } from "../../../../../lib/session";
 import { AdminHeader } from "../../../header";
 import { StoreHeader } from "../store-header";
+import { TemplateForm } from "./template-form";
 
 type Props = { params: Promise<{ storeId: string }> };
 
@@ -32,6 +33,12 @@ export default async function CategoriesPage({ params }: Props) {
       <main className="narrow">
         <StoreHeader store={store} section="categories" />
         {tree.length === 0 && <p>{t.noCategories}</p>}
+        {tree.length === 0 && canEdit && (
+          <>
+            <TemplateForm csrfToken={session.csrf_token} storeId={store.id} />
+            <p>{t.orStartEmpty}</p>
+          </>
+        )}
         <ul className="stores">
           {tree.map((category) => (
             <li key={category.id} data-level={category.level}>

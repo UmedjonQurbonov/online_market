@@ -228,6 +228,10 @@ func (brokenCatalog) DeleteCategory(context.Context, pgtype.UUID, pgtype.UUID, p
 	return errors.New("secret details")
 }
 
+func (brokenCatalog) ApplyTemplate(context.Context, pgtype.UUID, pgtype.UUID, string) error {
+	return errors.New("secret details")
+}
+
 func (brokenCatalog) Schema(context.Context, pgtype.UUID, pgtype.UUID) ([]catalog.Attribute, error) {
 	return nil, errors.New("secret details")
 }
@@ -253,6 +257,7 @@ func TestCatalogDatabaseError(t *testing.T) {
 	expect(t, s.call(t, "good", "POST", categoriesPath(id), categoryBody("x", "", "")), 500, internal)
 	expect(t, s.call(t, "good", "PUT", categoriesPath(id)+"/"+id, categoryBody("x", "", "")), 500, internal)
 	expect(t, s.call(t, "good", "DELETE", categoriesPath(id)+"/"+id, ""), 500, internal)
+	expect(t, s.call(t, "good", "POST", templatePath(id), `{"template":"building"}`), 500, internal)
 	expect(t, s.call(t, "good", "GET", attributesPath(id, id), ""), 500, internal)
 	expect(t, s.call(t, "good", "POST", attributesPath(id, id), `{"type":"text","name_ru":"x"}`), 500, internal)
 	expect(t, s.call(t, "good", "PUT", attributePath(id, id), `{"name_ru":"x"}`), 500, internal)

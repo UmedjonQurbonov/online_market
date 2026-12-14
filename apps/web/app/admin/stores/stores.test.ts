@@ -60,7 +60,7 @@ const settings = { csrf_token: "csrf", store_id: STORE_ID, name: " Новое " 
 test("создание: токены передаются, открывается новый магазин", async () => {
   const received = await apiResponds(201, STORE);
   await expect(create(newStore)).rejects.toThrow(
-    `REDIRECT /stores/${STORE_ID}`,
+    `REDIRECT /stores/${STORE_ID}/categories`,
   );
   const [{ request, body }] = received;
   expect(`${request.method} ${request.url}`).toBe("POST /admin/stores");

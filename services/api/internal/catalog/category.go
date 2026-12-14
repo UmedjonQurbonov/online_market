@@ -91,23 +91,26 @@ func (s *Service) CreateCategory(ctx context.Context, userID, storeID pgtype.UUI
 		if err := categories.checkPlace(created); err != nil {
 			return err
 		}
-		created.ID, err = q.CreateCategory(ctx, queries.CreateCategoryParams{
-			ParentID: input.ParentID, NameRu: input.NameRU, NameTg: input.NameTG,
-		})
-		if err != nil {
-			return err
-		}
-		return audit.Record(ctx, q, audit.Entry{
-			UserID: userID, Action: audit.CategoryCreate, ObjectID: created.ID,
-			Changes: map[string]audit.Change{
-				"parent_id": {New: input.ParentID}, "name_ru": {New: input.NameRU}, "name_tg": {New: input.NameTG},
-			},
-		})
+		return insertCategory(ctx, q, userID, &created)
 	})
 	if err != nil {
 		return Category{}, err
 	}
 	return created, nil
+}
+
+// insertCategory записывает проверенную категорию и заполняет её ID.
+func insertCategory(ctx context.Context, q *queries.Queries, userID pgtype.UUID, c *Category) (err error) {
+	c.ID, err = q.CreateCategory(ctx, queries.CreateCategoryParams{ParentID: c.ParentID, NameRu: c.NameRU, NameTg: c.NameTG})
+	if err != nil {
+		return fmt.Errorf("create category: %w", err)
+	}
+	return audit.Record(ctx, q, audit.Entry{
+		UserID: userID, Action: audit.CategoryCreate, ObjectID: c.ID,
+		Changes: map[string]audit.Change{
+			"parent_id": {New: c.ParentID}, "name_ru": {New: c.NameRU}, "name_tg": {New: c.NameTG},
+		},
+	})
 }
 
 // UpdateCategory заменяет названия и место категории. Подкатегории переезжают

@@ -29,7 +29,8 @@ export async function createStore(
   if (result.error) {
     return { ...input, error: result.error };
   }
-  redirect(`/stores/${result.data.id}`);
+  // Следующий шаг - стартовые категории.
+  redirect(`/stores/${result.data.id}/categories`);
 }
 
 export async function saveSettings(

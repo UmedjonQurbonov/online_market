@@ -1,5 +1,6 @@
 "use server";
 
+import type { components } from "@online-market/api-client";
 import { redirect } from "next/navigation";
 import { requestOptions, serverApi } from "../../../lib/api";
 import { sessionHeaders } from "../../../lib/session";
@@ -68,6 +69,32 @@ export async function deleteCategory(
   );
   if (result.error) {
     return { error: result.error };
+  }
+  redirect(`/stores/${storeId}/categories`);
+}
+
+export type Template = components["schemas"]["ApplyTemplateRequest"]["template"];
+
+export type TemplateState = { template?: string; error?: StoreError };
+
+/** Наполняет пустой каталог стартовыми категориями и атрибутами. */
+export async function applyTemplate(
+  _previous: TemplateState,
+  form: FormData,
+): Promise<TemplateState> {
+  const storeId = field(form, "store_id");
+  const template = field(form, "template");
+  const result = await send(async () =>
+    serverApi().POST("/admin/stores/{storeId}/catalog-template", {
+      params: { path: { storeId } },
+      // Неизвестный шаблон отклонит Go API.
+      body: { template: template as Template },
+      headers: await sessionHeaders("user", form),
+      ...requestOptions(),
+    }),
+  );
+  if (result.error) {
+    return { template, error: result.error };
   }
   redirect(`/stores/${storeId}/categories`);
 }
