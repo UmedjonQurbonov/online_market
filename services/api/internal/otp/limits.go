@@ -18,6 +18,8 @@ const (
 	Cooldown = time.Minute
 	// MaxPerPhoneHour - отправок на один номер за час.
 	MaxPerPhoneHour = 5
+	// MaxPerPhoneDay ограничивает и подбор: не больше 50 попыток в сутки.
+	MaxPerPhoneDay = 10
 
 	day = 24 * time.Hour
 )
@@ -35,7 +37,7 @@ func (e *LimitError) Error() string {
 	return fmt.Sprintf("otp: too many sends, retry after %s", e.RetryAfter)
 }
 
-// checkLimits вызывается внутри WithOTPSendTx. Окна скользящие, отклонённые
+// checkLimits вызывается после LockOTPSends. Окна скользящие, отклонённые
 // запросы в них не входят: повторные нажатия не продлевают ожидание.
 func (s *Service) checkLimits(ctx context.Context, q *queries.Queries, phone string, network netip.Prefix) error {
 	cooldown, err := wait(q.OTPPhoneWait(ctx, queries.OTPPhoneWaitParams{
@@ -50,13 +52,19 @@ func (s *Service) checkLimits(ctx context.Context, q *queries.Queries, phone str
 	if err != nil {
 		return err
 	}
+	perPhoneDay, err := wait(q.OTPPhoneWait(ctx, queries.OTPPhoneWaitParams{
+		Phone: phone, Period: interval(day), AllowedBefore: MaxPerPhoneDay - 1,
+	}))
+	if err != nil {
+		return err
+	}
 	perNetwork, err := wait(q.OTPNetworkWait(ctx, queries.OTPNetworkWaitParams{
 		IpNetwork: network, Period: interval(time.Hour), AllowedBefore: s.limits.PerNetworkHour - 1,
 	}))
 	if err != nil {
 		return err
 	}
-	if longest := max(cooldown, perPhone, perNetwork); longest > 0 {
+	if longest := max(cooldown, perPhone, perPhoneDay, perNetwork); longest > 0 {
 		return &LimitError{RetryAfter: longest}
 	}
 

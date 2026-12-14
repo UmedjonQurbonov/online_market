@@ -21,7 +21,7 @@ type Database interface {
 
 // NewRouter собирает маршруты API. Все, кроме /health, доступны только с ключом
 // internalKey.
-func NewRouter(db Database, stores StoreFinder, codes OTP, internalKey string) http.Handler {
+func NewRouter(db Database, stores StoreFinder, codes OTP, sessions Sessions, internalKey string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Get("/health", handleHealth(db))
@@ -29,7 +29,13 @@ func NewRouter(db Database, stores StoreFinder, codes OTP, internalKey string) h
 		r.Use(requireInternalKey(internalKey))
 		r.Get("/public/stores/{slug}", handlePublicStore(stores))
 		r.Post("/auth/otp", handleSendOTP(codes))
-		r.Post("/auth/otp/verify", handleVerifyOTP(codes))
+		r.Post("/auth/otp/verify", handleVerifyOTP(codes, sessions))
+
+		r.Group(func(r chi.Router) {
+			r.Use(requireSession(sessions))
+			r.Get("/auth/session", handleGetSession(sessions))
+			r.Delete("/auth/session", handleDeleteSession(sessions))
+		})
 	})
 	return r
 }
@@ -66,6 +72,8 @@ const (
 	codeInvalidCode        = "invalid_code"
 	codeSMSUnavailable     = "sms_unavailable"
 	codeTooManyRequests    = "too_many_requests"
+	codeUnauthenticated    = "unauthenticated"
+	codeInvalidCSRFToken   = "invalid_csrf_token"
 )
 
 type errorResponse struct {

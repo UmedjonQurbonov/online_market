@@ -27,7 +27,7 @@ func TestRoutesRequireInternalKey(t *testing.T) {
 			}
 			for name, key := range wrong {
 				t.Run(method+" "+path+" "+name, func(t *testing.T) {
-					router := NewRouter(fakeDatabase{}, brokenStores{}, brokenOTP{}, testInternalKey)
+					router := NewRouter(fakeDatabase{}, brokenStores{}, brokenOTP{}, nil, testInternalKey)
 					rec := requestWithKey(t, router, method, strings.NewReplacer("{", "", "}", "").Replace(path), "", key)
 					if rec.Code != http.StatusUnauthorized {
 						t.Errorf("status = %d, want 401", rec.Code)
@@ -46,14 +46,14 @@ func TestRoutesRequireInternalKey(t *testing.T) {
 
 // Пустой ключ в настройках не должен открывать API запросам без заголовка.
 func TestEmptyInternalKeyRejectsEverything(t *testing.T) {
-	rec := requestWithKey(t, NewRouter(fakeDatabase{}, brokenStores{}, brokenOTP{}, ""), http.MethodGet, "/public/stores/any-store", "", "")
+	rec := requestWithKey(t, NewRouter(fakeDatabase{}, brokenStores{}, brokenOTP{}, nil, ""), http.MethodGet, "/public/stores/any-store", "", "")
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("status = %d, want 401", rec.Code)
 	}
 }
 
 func TestHealthDoesNotRequireInternalKey(t *testing.T) {
-	rec := requestWithKey(t, NewRouter(fakeDatabase{}, nil, nil, testInternalKey), http.MethodGet, "/health", "", "")
+	rec := requestWithKey(t, NewRouter(fakeDatabase{}, nil, nil, nil, testInternalKey), http.MethodGet, "/health", "", "")
 	if rec.Code != http.StatusOK {
 		t.Errorf("status = %d, want 200", rec.Code)
 	}

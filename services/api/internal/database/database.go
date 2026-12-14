@@ -60,16 +60,11 @@ func (db *DB) GetPublicStoreBySlug(ctx context.Context, slug string) (queries.Ge
 	return queries.New(db.pool).GetPublicStoreBySlug(ctx, slug)
 }
 
-// WithOTPSendTx выполняет fn в транзакции, пока другие отправки кодов ждут
-// своей очереди: между проверкой лимитов и записью никто не вмешается.
-// Внутри нельзя обращаться к внешним сервисам, иначе очередь остановится.
-func (db *DB) WithOTPSendTx(ctx context.Context, fn func(q *queries.Queries) error) error {
+// WithPlatformTx выполняет fn в транзакции без контекста магазина. Она для
+// общих таблиц платформы: данные магазинов RLS в ней не показывает.
+func (db *DB) WithPlatformTx(ctx context.Context, fn func(q *queries.Queries) error) error {
 	return pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
-		q := queries.New(tx)
-		if err := q.LockOTPSends(ctx); err != nil {
-			return fmt.Errorf("lock otp sends: %w", err)
-		}
-		return fn(q)
+		return fn(queries.New(tx))
 	})
 }
 

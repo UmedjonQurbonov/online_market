@@ -91,6 +91,19 @@ func TestPhoneLimits(t *testing.T) {
 	expectWait(t, s.Send(ctx, phoneA, ip(1)), 61*time.Second)
 }
 
+func TestPhoneDailyLimit(t *testing.T) {
+	db := testdb.New(t)
+	s := otp.NewService(db.App, &counter{}, secret, wideLimits)
+	for i := range otp.MaxPerPhoneDay {
+		expectSent(t, s.Send(t.Context(), phoneA, ip(i)))
+		shift(t, db, time.Hour)
+	}
+	expectWait(t, s.Send(t.Context(), phoneA, ip(1)), 14*time.Hour)
+	expectSent(t, s.Send(t.Context(), phoneB, ip(1)))
+	shift(t, db, 14*time.Hour)
+	expectSent(t, s.Send(t.Context(), phoneA, ip(1)))
+}
+
 func TestNetworkLimit(t *testing.T) {
 	db, sms := testdb.New(t), &counter{}
 	s := otp.NewService(db.App, sms, secret, otp.Limits{PerNetworkHour: 3, PerDay: 100})

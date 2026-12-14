@@ -64,11 +64,14 @@ func handleSendOTP(codes OTP) http.HandlerFunc {
 	}
 }
 
-// handleVerifyOTP проверяет код.
-//
-// TODO(stage-3): создать сессию и вернуть её токен. Пока верный код только
-// гасится, входа нет.
-func handleVerifyOTP(codes OTP) http.HandlerFunc {
+type newSessionResponse struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// handleVerifyOTP проверяет код и создаёт сессию. Токен получает только сервер
+// Next.js, он сохраняет его в cookie браузера.
+func handleVerifyOTP(codes OTP, sessions Sessions) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body verifyOTPRequest
 		if !readJSON(w, r, maxAuthBody, &body) {
@@ -88,7 +91,14 @@ func handleVerifyOTP(codes OTP) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, codeInternal)
 			return
 		}
-		w.WriteHeader(http.StatusNoContent)
+		created, err := sessions.Create(r.Context(), number)
+		if err != nil {
+			slog.Error("create session", "error", err)
+			writeError(w, http.StatusInternalServerError, codeInternal)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, newSessionResponse{Token: created.Token, ExpiresAt: created.ExpiresAt})
 	}
 }
 

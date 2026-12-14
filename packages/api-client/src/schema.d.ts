@@ -69,10 +69,28 @@ export interface paths {
         put?: never;
         /**
          * Проверить код входа
-         * @description Верный код принимается один раз. Сессия пока не создаётся.
+         * @description Верный код принимается один раз. При первом входе создаётся пользователь.
          */
         post: operations["verifyOtp"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Текущий пользователь и CSRF-токен */
+        get: operations["getSession"];
+        put?: never;
+        post?: never;
+        /** Выйти на этом устройстве */
+        delete: operations["deleteSession"];
         options?: never;
         head?: never;
         patch?: never;
@@ -84,7 +102,17 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token";
+        };
+        NewSession: {
+            /** @description Хранится в cookie HttpOnly, в JavaScript браузера не передаётся */
+            token: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        Session: {
+            phone: string;
+            csrf_token: string;
         };
         SendOtpRequest: {
             /** @description Номер Таджикистана в любой обычной записи */
@@ -105,6 +133,24 @@ export interface components {
         };
     };
     responses: {
+        /** @description Сессия не действует (unauthenticated) или запрос не от Next.js (invalid_internal_key) */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Нет CSRF-токена этой сессии (invalid_csrf_token) */
+        InvalidCsrfToken: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Запрос пришёл не от Next.js */
         InvalidInternalKey: {
             headers: {
@@ -266,12 +312,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Код верный */
-            204: {
+            /** @description Код верный, сессия создана */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["NewSession"];
+                };
             };
             /** @description invalid_code (неверный, истёкший или использованный код, исчерпаны попытки), invalid_phone, unsupported_country или invalid_request */
             400: {
@@ -283,6 +331,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["InvalidInternalKey"];
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Сессия действует */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Сессия завершена */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["InvalidCsrfToken"];
             /** @description Внутренняя ошибка */
             500: {
                 headers: {

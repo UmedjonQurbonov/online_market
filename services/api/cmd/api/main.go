@@ -16,6 +16,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
 )
 
@@ -51,7 +52,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewRouter(db, db, codes, cfg.InternalKey),
+		Handler:           httpapi.NewRouter(db, db, codes, session.NewService(db), cfg.InternalKey),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

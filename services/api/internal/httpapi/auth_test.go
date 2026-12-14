@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/testdb"
 )
 
@@ -43,7 +45,7 @@ func TestOTPFlow(t *testing.T) {
 
 	db, sms := testdb.New(t), &smsStub{}
 	codes := otp.NewService(db.App, sms, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 2, PerDay: 100})
-	router := NewRouter(db.App, db.App, codes, testInternalKey)
+	router := NewRouter(db.App, db.App, codes, session.NewService(db.App), testInternalKey)
 
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918 12-34-56"}`), 204, "")
 	if sms.phone != "+992918123456" {
@@ -56,11 +58,21 @@ func TestOTPFlow(t *testing.T) {
 	expect(t, post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"`+wrong+`"}`), 400, `{"code":"invalid_code"}`)
 	// Номер можно записать иначе, чем при запросе кода.
 	right := `{"phone":"+992918123456","code":"` + sms.code + `"}`
-	expect(t, post(t, router, "/auth/otp/verify", right), 204, "")
+	rec := post(t, router, "/auth/otp/verify", right)
+	var created newSessionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil || rec.Code != 200 {
+		t.Fatalf("verify = %d %s", rec.Code, rec.Body)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	if rec := authorized(t, router, http.MethodGet, "/auth/session", created.Token, ""); rec.Code != 200 {
+		t.Errorf("new session = %d, want 200", rec.Code)
+	}
 	expect(t, post(t, router, "/auth/otp/verify", right), 400, `{"code":"invalid_code"}`)
 
 	firstCode := sms.code
-	rec := post(t, router, "/auth/otp", `{"phone":"918123456"}`)
+	rec = post(t, router, "/auth/otp", `{"phone":"918123456"}`)
 	expect(t, rec, 429, `{"code":"too_many_requests"}`)
 	if seconds, err := strconv.Atoi(rec.Header().Get("Retry-After")); err != nil || seconds < 1 || seconds > 60 {
 		t.Errorf("Retry-After = %q, want 1-60", rec.Header().Get("Retry-After"))
@@ -82,7 +94,7 @@ func TestOTPFlow(t *testing.T) {
 	if !strings.Contains(logs.String(), "provider rejected") {
 		t.Errorf("provider failure is not logged: %s", logs.String())
 	}
-	for _, secret := range []string{firstCode, sms.code, "918123456"} {
+	for _, secret := range []string{firstCode, sms.code, "918123456", created.Token} {
 		if strings.Contains(logs.String(), secret) {
 			t.Errorf("log contains %s: %s", secret, logs.String())
 		}
@@ -97,10 +109,20 @@ func (brokenOTP) Send(context.Context, string, netip.Prefix) error {
 func (brokenOTP) Verify(context.Context, string, string) error { return errors.New("secret details") }
 
 func TestOTPInternalError(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, nil, brokenOTP{}, testInternalKey)
+	router := NewRouter(fakeDatabase{}, nil, brokenOTP{}, nil, testInternalKey)
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 500, `{"code":"internal"}`)
 	expect(t, post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"123456"}`), 500, `{"code":"internal"}`)
 }
+
+// Код верный, но сессию создать не удалось.
+func TestSessionIsNotCreated(t *testing.T) {
+	router := NewRouter(fakeDatabase{}, nil, acceptingOTP{}, stubSessions{}, testInternalKey)
+	expect(t, post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"123456"}`), 500, `{"code":"internal"}`)
+}
+
+type acceptingOTP struct{ brokenOTP }
+
+func (acceptingOTP) Verify(context.Context, string, string) error { return nil }
 
 type limitedOTP struct {
 	brokenOTP
@@ -111,13 +133,13 @@ func (l limitedOTP) Send(context.Context, string, netip.Prefix) error { return l
 
 // Пользователь не виноват в лимите платформы, поэтому это не 429.
 func TestOTPPlatformLimit(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, nil, limitedOTP{err: otp.ErrPlatformLimit}, testInternalKey)
+	router := NewRouter(fakeDatabase{}, nil, limitedOTP{err: otp.ErrPlatformLimit}, nil, testInternalKey)
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 503, `{"code":"sms_unavailable"}`)
 }
 
 // Без IP лимит не посчитать, и код не отправляется.
 func TestOTPRequiresClientIP(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, nil, limitedOTP{}, testInternalKey)
+	router := NewRouter(fakeDatabase{}, nil, limitedOTP{}, nil, testInternalKey)
 	for _, ip := range []string{"", "unknown", "192.0.2.1, 198.51.100.1"} {
 		req := httptest.NewRequest(http.MethodPost, "/auth/otp", strings.NewReader(`{"phone":"918123456"}`))
 		req.Header.Set(internalKeyHeader, testInternalKey)
@@ -130,7 +152,7 @@ func TestOTPRequiresClientIP(t *testing.T) {
 
 func TestOTPRejectsBadInput(t *testing.T) {
 	// До сервиса такие запросы не доходят: он ответил бы 500.
-	router := NewRouter(fakeDatabase{}, nil, brokenOTP{}, testInternalKey)
+	router := NewRouter(fakeDatabase{}, nil, brokenOTP{}, nil, testInternalKey)
 	for _, path := range []string{"/auth/otp", "/auth/otp/verify"} {
 		for _, tc := range []struct{ body, code string }{
 			{`{"phone":"123"}`, "invalid_phone"},

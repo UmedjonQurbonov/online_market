@@ -10,6 +10,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuthIdentity struct {
+	Type       string
+	ExternalID string
+	UserID     pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+}
+
 type OtpCode struct {
 	Phone      string
 	CodeHmac   []byte
@@ -26,6 +33,14 @@ type OtpSend struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Session struct {
+	TokenHash  []byte
+	UserID     pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+	LastSeenAt pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+}
+
 type Store struct {
 	ID          pgtype.UUID
 	Slug        string
@@ -33,4 +48,9 @@ type Store struct {
 	Status      string
 	PublishedAt pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
+}
+
+type User struct {
+	ID        pgtype.UUID
+	CreatedAt pgtype.Timestamptz
 }

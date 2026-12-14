@@ -107,7 +107,7 @@ paths:
     post:
       operationId: verifyOtp
       summary: Проверить код входа
-      description: Верный код принимается один раз. Сессия пока не создаётся.
+      description: Верный код принимается один раз. При первом входе создаётся пользователь.
       security:
         - internalKey: []
       requestBody:
@@ -117,8 +117,12 @@ paths:
             schema:
               $ref: "#/components/schemas/VerifyOtpRequest"
       responses:
-        "204":
-          description: Код верный
+        "200":
+          description: Код верный, сессия создана
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewSession"
         "400":
           description: >-
             invalid_code (неверный, истёкший или использованный код, исчерпаны
@@ -135,6 +139,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /auth/session:
+    get:
+      operationId: getSession
+      summary: Текущий пользователь и CSRF-токен
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Сессия действует
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteSession
+      summary: Выйти на этом устройстве
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Сессия завершена
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvalidCsrfToken"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     internalKey:
@@ -142,7 +188,28 @@ components:
       type: apiKey
       in: header
       name: X-Internal-Key
+    session:
+      description: Токен сессии из cookie админки
+      type: http
+      scheme: bearer
+    csrfToken:
+      description: Нужен всем изменяющим запросам с сессией
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
   responses:
+    Unauthorized:
+      description: Сессия не действует (unauthenticated) или запрос не от Next.js (invalid_internal_key)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InvalidCsrfToken:
+      description: Нет CSRF-токена этой сессии (invalid_csrf_token)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     InvalidInternalKey:
       description: Запрос пришёл не от Next.js
       content:
@@ -167,6 +234,28 @@ components:
             - invalid_code
             - sms_unavailable
             - too_many_requests
+            - unauthenticated
+            - invalid_csrf_token
+    NewSession:
+      type: object
+      additionalProperties: false
+      required: [token, expires_at]
+      properties:
+        token:
+          type: string
+          description: Хранится в cookie HttpOnly, в JavaScript браузера не передаётся
+        expires_at:
+          type: string
+          format: date-time
+    Session:
+      type: object
+      additionalProperties: false
+      required: [phone, csrf_token]
+      properties:
+        phone:
+          type: string
+        csrf_token:
+          type: string
     SendOtpRequest:
       type: object
       additionalProperties: false

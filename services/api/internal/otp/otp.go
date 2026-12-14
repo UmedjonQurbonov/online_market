@@ -39,8 +39,7 @@ var (
 
 // Store хранит коды в виде HMAC.
 type Store interface {
-	// WithOTPSendTx выполняет fn в транзакции и не пускает в неё других.
-	WithOTPSendTx(ctx context.Context, fn func(q *queries.Queries) error) error
+	WithPlatformTx(ctx context.Context, fn func(q *queries.Queries) error) error
 	// UseOTP учитывает попытку и гасит верный код. Возвращает pgx.ErrNoRows,
 	// если действующего кода нет.
 	UseOTP(ctx context.Context, phone string, codeHMAC []byte, maxAttempts int32) (bool, error)
@@ -67,7 +66,11 @@ func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix) 
 		return fmt.Errorf("generate otp: %w", err)
 	}
 	code := fmt.Sprintf("%06d", n)
-	err = s.store.WithOTPSendTx(ctx, func(q *queries.Queries) error {
+	err = s.store.WithPlatformTx(ctx, func(q *queries.Queries) error {
+		// Между проверкой лимитов и записью не вмешается другая отправка.
+		if err := q.LockOTPSends(ctx); err != nil {
+			return fmt.Errorf("lock otp sends: %w", err)
+		}
 		if err := s.checkLimits(ctx, q, phone, network); err != nil {
 			return err
 		}
