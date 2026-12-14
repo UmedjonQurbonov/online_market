@@ -7,9 +7,121 @@ package queries
 
 import (
 	"context"
+	"net/netip"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const deleteExpiredOTPs = `-- name: DeleteExpiredOTPs :exec
+DELETE FROM otp_codes WHERE expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredOTPs(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredOTPs)
+	return err
+}
+
+const deleteOldOTPSends = `-- name: DeleteOldOTPSends :exec
+DELETE FROM otp_sends WHERE created_at <= now() - $1::interval
+`
+
+func (q *Queries) DeleteOldOTPSends(ctx context.Context, period pgtype.Interval) error {
+	_, err := q.db.Exec(ctx, deleteOldOTPSends, period)
+	return err
+}
+
+const lockOTPSends = `-- name: LockOTPSends :exec
+SELECT pg_advisory_xact_lock(hashtext('otp_sends'))
+`
+
+// Отправки проверяются по очереди до конца транзакции. Иначе параллельные
+// запросы увидят один и тот же счётчик и вместе превысят лимит.
+func (q *Queries) LockOTPSends(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockOTPSends)
+	return err
+}
+
+const oTPNetworkWait = `-- name: OTPNetworkWait :one
+SELECT ceil(extract(epoch FROM created_at - now() + $1::interval))::bigint AS seconds
+FROM otp_sends
+WHERE ip_network = $2 AND created_at > now() - $1::interval
+ORDER BY created_at DESC
+OFFSET $3
+LIMIT 1
+`
+
+type OTPNetworkWaitParams struct {
+	Period        pgtype.Interval
+	IpNetwork     netip.Prefix
+	AllowedBefore int32
+}
+
+func (q *Queries) OTPNetworkWait(ctx context.Context, arg OTPNetworkWaitParams) (int64, error) {
+	row := q.db.QueryRow(ctx, oTPNetworkWait, arg.Period, arg.IpNetwork, arg.AllowedBefore)
+	var seconds int64
+	err := row.Scan(&seconds)
+	return seconds, err
+}
+
+const oTPPhoneWait = `-- name: OTPPhoneWait :one
+SELECT ceil(extract(epoch FROM created_at - now() + $1::interval))::bigint AS seconds
+FROM otp_sends
+WHERE phone = $2 AND created_at > now() - $1::interval
+ORDER BY created_at DESC
+OFFSET $3
+LIMIT 1
+`
+
+type OTPPhoneWaitParams struct {
+	Period        pgtype.Interval
+	Phone         string
+	AllowedBefore int32
+}
+
+// Через сколько секунд номер снова уложится в лимит за period. Лимит равен
+// allowed_before + 1: столько более новых отправок допустимо перед найденной.
+// Нет строки - лимит не исчерпан. Так же работают два следующих запроса.
+func (q *Queries) OTPPhoneWait(ctx context.Context, arg OTPPhoneWaitParams) (int64, error) {
+	row := q.db.QueryRow(ctx, oTPPhoneWait, arg.Period, arg.Phone, arg.AllowedBefore)
+	var seconds int64
+	err := row.Scan(&seconds)
+	return seconds, err
+}
+
+const oTPPlatformWait = `-- name: OTPPlatformWait :one
+SELECT ceil(extract(epoch FROM created_at - now() + $1::interval))::bigint AS seconds
+FROM otp_sends
+WHERE created_at > now() - $1::interval
+ORDER BY created_at DESC
+OFFSET $2
+LIMIT 1
+`
+
+type OTPPlatformWaitParams struct {
+	Period        pgtype.Interval
+	AllowedBefore int32
+}
+
+func (q *Queries) OTPPlatformWait(ctx context.Context, arg OTPPlatformWaitParams) (int64, error) {
+	row := q.db.QueryRow(ctx, oTPPlatformWait, arg.Period, arg.AllowedBefore)
+	var seconds int64
+	err := row.Scan(&seconds)
+	return seconds, err
+}
+
+const recordOTPSend = `-- name: RecordOTPSend :exec
+INSERT INTO otp_sends (phone, ip_network) VALUES ($1, $2)
+`
+
+type RecordOTPSendParams struct {
+	Phone     string
+	IpNetwork netip.Prefix
+}
+
+func (q *Queries) RecordOTPSend(ctx context.Context, arg RecordOTPSendParams) error {
+	_, err := q.db.Exec(ctx, recordOTPSend, arg.Phone, arg.IpNetwork)
+	return err
+}
 
 const saveOTP = `-- name: SaveOTP :exec
 INSERT INTO otp_codes (phone, code_hmac, expires_at)

@@ -49,7 +49,7 @@ export interface paths {
         put?: never;
         /**
          * Отправить код входа на номер телефона
-         * @description Новый код заменяет прежний. Ответ не зависит от того, зарегистрирован ли номер.
+         * @description Новый код заменяет прежний. Нужен заголовок X-Client-IP. Ответ не зависит от того, зарегистрирован ли номер.
          */
         post: operations["sendOtp"];
         delete?: never;
@@ -84,7 +84,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests";
         };
         SendOtpRequest: {
             /** @description Номер Таджикистана в любой обычной записи */
@@ -222,6 +222,17 @@ export interface operations {
                 };
             };
             401: components["responses"]["InvalidInternalKey"];
+            /** @description Исчерпан лимит отправок на номер или с IP (too_many_requests) */
+            429: {
+                headers: {
+                    /** @description Через сколько секунд можно повторить */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Внутренняя ошибка */
             500: {
                 headers: {
@@ -231,7 +242,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Провайдер не принял SMS (sms_unavailable) */
+            /** @description Провайдер не принял SMS или исчерпан дневной лимит платформы (sms_unavailable) */
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -21,3 +21,44 @@ WHERE phone = @phone
   AND expires_at > now()
   AND attempts < @max_attempts
 RETURNING (consumed_at IS NOT NULL)::boolean AS valid;
+
+-- name: LockOTPSends :exec
+-- Отправки проверяются по очереди до конца транзакции. Иначе параллельные
+-- запросы увидят один и тот же счётчик и вместе превысят лимит.
+SELECT pg_advisory_xact_lock(hashtext('otp_sends'));
+
+-- name: OTPPhoneWait :one
+-- Через сколько секунд номер снова уложится в лимит за period. Лимит равен
+-- allowed_before + 1: столько более новых отправок допустимо перед найденной.
+-- Нет строки - лимит не исчерпан. Так же работают два следующих запроса.
+SELECT ceil(extract(epoch FROM created_at - now() + @period::interval))::bigint AS seconds
+FROM otp_sends
+WHERE phone = @phone AND created_at > now() - @period::interval
+ORDER BY created_at DESC
+OFFSET @allowed_before
+LIMIT 1;
+
+-- name: OTPNetworkWait :one
+SELECT ceil(extract(epoch FROM created_at - now() + @period::interval))::bigint AS seconds
+FROM otp_sends
+WHERE ip_network = @ip_network AND created_at > now() - @period::interval
+ORDER BY created_at DESC
+OFFSET @allowed_before
+LIMIT 1;
+
+-- name: OTPPlatformWait :one
+SELECT ceil(extract(epoch FROM created_at - now() + @period::interval))::bigint AS seconds
+FROM otp_sends
+WHERE created_at > now() - @period::interval
+ORDER BY created_at DESC
+OFFSET @allowed_before
+LIMIT 1;
+
+-- name: RecordOTPSend :exec
+INSERT INTO otp_sends (phone, ip_network) VALUES (@phone, @ip_network);
+
+-- name: DeleteOldOTPSends :exec
+DELETE FROM otp_sends WHERE created_at <= now() - @period::interval;
+
+-- name: DeleteExpiredOTPs :exec
+DELETE FROM otp_codes WHERE expires_at <= now();

@@ -65,6 +65,7 @@ const (
 	codeUnsupportedCountry = "unsupported_country"
 	codeInvalidCode        = "invalid_code"
 	codeSMSUnavailable     = "sms_unavailable"
+	codeTooManyRequests    = "too_many_requests"
 )
 
 type errorResponse struct {

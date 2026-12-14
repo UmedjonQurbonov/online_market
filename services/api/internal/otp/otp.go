@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net/netip"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
 )
 
@@ -31,11 +33,14 @@ var (
 	ErrInvalidCode = errors.New("otp: invalid code")
 	// ErrNotSent - провайдер не принял SMS.
 	ErrNotSent = errors.New("otp: sms not sent")
+	// ErrPlatformLimit - исчерпан дневной лимит SMS всей платформы.
+	ErrPlatformLimit = errors.New("otp: daily platform limit reached")
 )
 
 // Store хранит коды в виде HMAC.
 type Store interface {
-	SaveOTP(ctx context.Context, phone string, codeHMAC []byte, ttl time.Duration) error
+	// WithOTPSendTx выполняет fn в транзакции и не пускает в неё других.
+	WithOTPSendTx(ctx context.Context, fn func(q *queries.Queries) error) error
 	// UseOTP учитывает попытку и гасит верный код. Возвращает pgx.ErrNoRows,
 	// если действующего кода нет.
 	UseOTP(ctx context.Context, phone string, codeHMAC []byte, maxAttempts int32) (bool, error)
@@ -46,25 +51,32 @@ type Service struct {
 	store  Store
 	sms    sms.Provider
 	secret []byte
+	limits Limits
 }
 
 // NewService создаёт сервис. С ключом secret вычисляется HMAC кодов.
-func NewService(store Store, provider sms.Provider, secret string) *Service {
-	return &Service{store: store, sms: provider, secret: []byte(secret)}
+func NewService(store Store, provider sms.Provider, secret string, limits Limits) *Service {
+	return &Service{store: store, sms: provider, secret: []byte(secret), limits: limits}
 }
 
-// Send создаёт код, который заменяет прежний, и отправляет его на номер.
-//
-// TODO(stage-3): пауза между отправками, лимиты по номеру, IP и платформе.
-func (s *Service) Send(ctx context.Context, phone string) error {
+// Send проверяет лимиты, создаёт код взамен прежнего и отправляет его на номер.
+// Неудачная отправка тоже входит в лимиты: провайдер мог за неё взять деньги.
+func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix) error {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
 		return fmt.Errorf("generate otp: %w", err)
 	}
 	code := fmt.Sprintf("%06d", n)
-	if err := s.store.SaveOTP(ctx, phone, s.hash(phone, code), TTL); err != nil {
-		return fmt.Errorf("save otp: %w", err)
+	err = s.store.WithOTPSendTx(ctx, func(q *queries.Queries) error {
+		if err := s.checkLimits(ctx, q, phone, network); err != nil {
+			return err
+		}
+		return s.save(ctx, q, phone, network, code)
+	})
+	if err != nil {
+		return err
 	}
+	// SMS уходит после фиксации: провайдер не должен задерживать другие отправки.
 	// TODO(stage-3): язык сообщения по языку страницы входа.
 	text := fmt.Sprintf("Код для входа в Online Market: %s. Никому его не сообщайте.", code)
 	if err := s.sms.Send(ctx, phone, text); err != nil {
@@ -72,6 +84,27 @@ func (s *Service) Send(ctx context.Context, phone string) error {
 		// поэтому в лог идёт только её текст без них.
 		reason := strings.NewReplacer(code, "***", strings.TrimPrefix(phone, "+"), "***").Replace(err.Error())
 		return fmt.Errorf("%w: %s", ErrNotSent, reason)
+	}
+	return nil
+}
+
+// save записывает отправку и код, заодно удаляя устаревшие записи.
+//
+// TODO(stage-9): перенести очистку в worker. Сейчас последние записи хранятся
+// до следующей отправки.
+func (s *Service) save(ctx context.Context, q *queries.Queries, phone string, network netip.Prefix, code string) error {
+	if err := q.DeleteOldOTPSends(ctx, interval(day)); err != nil {
+		return fmt.Errorf("delete old otp sends: %w", err)
+	}
+	if err := q.DeleteExpiredOTPs(ctx); err != nil {
+		return fmt.Errorf("delete expired otps: %w", err)
+	}
+	if err := q.RecordOTPSend(ctx, queries.RecordOTPSendParams{Phone: phone, IpNetwork: network}); err != nil {
+		return fmt.Errorf("record otp send: %w", err)
+	}
+	err := q.SaveOTP(ctx, queries.SaveOTPParams{Phone: phone, CodeHmac: s.hash(phone, code), Ttl: interval(TTL)})
+	if err != nil {
+		return fmt.Errorf("save otp: %w", err)
 	}
 	return nil
 }

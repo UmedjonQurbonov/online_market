@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"strings"
 	"sync"
@@ -29,15 +30,29 @@ func (in inbox) Send(_ context.Context, phone, text string) error {
 	return nil
 }
 
+// Лимиты, которые не мешают тестам самих кодов.
+var wideLimits = otp.Limits{PerNetworkHour: 1000, PerDay: 1000}
+
+var network = netip.MustParsePrefix("192.0.2.1/32")
+
 func setup(t *testing.T) (*otp.Service, inbox, testdb.DB) {
 	t.Helper()
 	db, in := testdb.New(t), inbox{}
-	return otp.NewService(db.App, in, secret), in, db
+	return otp.NewService(db.App, in, secret, wideLimits), in, db
 }
 
-func send(t *testing.T, s *otp.Service, phone string) {
+// send отправляет код, даже если предыдущий отправлен только что.
+func send(t *testing.T, s *otp.Service, db testdb.DB, phone string) {
 	t.Helper()
-	if err := s.Send(t.Context(), phone); err != nil {
+	exec(t, db, "DELETE FROM otp_sends")
+	if err := s.Send(t.Context(), phone, network); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func exec(t *testing.T, db testdb.DB, sql string, args ...any) {
+	t.Helper()
+	if _, err := db.Owner.Exec(t.Context(), sql, args...); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -58,8 +73,8 @@ func wrongCode(code string) string {
 }
 
 func TestCodeWorksOnce(t *testing.T) {
-	s, in, _ := setup(t)
-	send(t, s, phoneA)
+	s, in, db := setup(t)
+	send(t, s, db, phoneA)
 	if len(in[phoneA]) != 6 {
 		t.Fatalf("code = %q, want 6 digits", in[phoneA])
 	}
@@ -70,7 +85,7 @@ func TestCodeWorksOnce(t *testing.T) {
 
 func TestCodeBelongsToPhone(t *testing.T) {
 	s, in, db := setup(t)
-	send(t, s, phoneA)
+	send(t, s, db, phoneA)
 	verify(t, s, phoneB, in[phoneA], otp.ErrInvalidCode) // не запрашивал код
 
 	// HMAC зависит от номера: запись, перенесённая на другой номер, не подходит.
@@ -81,23 +96,23 @@ func TestCodeBelongsToPhone(t *testing.T) {
 }
 
 func TestNewCodeReplacesOld(t *testing.T) {
-	s, in, _ := setup(t)
-	send(t, s, phoneA)
+	s, in, db := setup(t)
+	send(t, s, db, phoneA)
 	old := in[phoneA]
 	for in[phoneA] == old {
-		send(t, s, phoneA)
+		send(t, s, db, phoneA)
 	}
 	verify(t, s, phoneA, old, otp.ErrInvalidCode)
 	verify(t, s, phoneA, in[phoneA], nil)
 
 	// Использованный код не мешает запросить следующий.
-	send(t, s, phoneA)
+	send(t, s, db, phoneA)
 	verify(t, s, phoneA, in[phoneA], nil)
 }
 
 func TestCodeExpiresInFiveMinutes(t *testing.T) {
 	s, in, db := setup(t)
-	send(t, s, phoneA)
+	send(t, s, db, phoneA)
 
 	var fiveMinutes bool
 	err := db.Owner.QueryRow(t.Context(),
@@ -121,21 +136,21 @@ func TestCodeExpiresInFiveMinutes(t *testing.T) {
 }
 
 func TestAttemptsAreLimited(t *testing.T) {
-	s, in, _ := setup(t)
+	s, in, db := setup(t)
 	wrong := func(n int) {
 		for range n {
 			verify(t, s, phoneA, wrongCode(in[phoneA]), otp.ErrInvalidCode)
 		}
 	}
 
-	send(t, s, phoneA)
+	send(t, s, db, phoneA)
 	for _, code := range []string{"", "12345", "1234567", "abcdef", "12345\n", "١٢٣٤٥٦"} {
 		verify(t, s, phoneA, code, otp.ErrInvalidCode) // попытка не тратится
 	}
 	wrong(otp.MaxAttempts - 1)
 	verify(t, s, phoneA, in[phoneA], nil)
 
-	send(t, s, phoneA)
+	send(t, s, db, phoneA)
 	wrong(otp.MaxAttempts)
 	verify(t, s, phoneA, in[phoneA], otp.ErrInvalidCode)
 }
@@ -143,7 +158,7 @@ func TestAttemptsAreLimited(t *testing.T) {
 // Параллельные запросы не обходят лимит попыток.
 func TestParallelGuesses(t *testing.T) {
 	s, in, db := setup(t)
-	send(t, s, phoneA)
+	send(t, s, db, phoneA)
 	var wg sync.WaitGroup
 	for i := range 50 {
 		code := fmt.Sprintf("%06d", i)
@@ -165,8 +180,8 @@ func TestParallelGuesses(t *testing.T) {
 
 // Из параллельных запросов с верным кодом проходит один.
 func TestParallelCorrectCode(t *testing.T) {
-	s, in, _ := setup(t)
-	send(t, s, phoneA)
+	s, in, db := setup(t)
+	send(t, s, db, phoneA)
 	code := in[phoneA]
 	var accepted atomic.Int32
 	var wg sync.WaitGroup
@@ -185,7 +200,7 @@ func TestParallelCorrectCode(t *testing.T) {
 
 func TestCodeIsStoredOnlyAsHMAC(t *testing.T) {
 	s, in, db := setup(t)
-	send(t, s, phoneA)
+	send(t, s, db, phoneA)
 	var stored []byte
 	if err := db.Owner.QueryRow(t.Context(), "SELECT code_hmac FROM otp_codes").Scan(&stored); err != nil {
 		t.Fatal(err)
@@ -194,7 +209,7 @@ func TestCodeIsStoredOnlyAsHMAC(t *testing.T) {
 		t.Errorf("stored value is not an HMAC: %x", stored)
 	}
 	// С другим секретом тот же код не подходит.
-	other := otp.NewService(db.App, in, secret+"x")
+	other := otp.NewService(db.App, in, secret+"x", wideLimits)
 	verify(t, other, phoneA, in[phoneA], otp.ErrInvalidCode)
 }
 
@@ -208,8 +223,8 @@ func (p *leakyProvider) Send(_ context.Context, phone, text string) error {
 
 func TestProviderErrorHidesCodeAndPhone(t *testing.T) {
 	provider := &leakyProvider{}
-	s := otp.NewService(testdb.New(t).App, provider, secret)
-	err := s.Send(t.Context(), phoneA)
+	s := otp.NewService(testdb.New(t).App, provider, secret, wideLimits)
+	err := s.Send(t.Context(), phoneA, network)
 	if !errors.Is(err, otp.ErrNotSent) {
 		t.Fatalf("Send = %v, want %v", err, otp.ErrNotSent)
 	}

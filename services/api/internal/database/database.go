@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -61,12 +60,16 @@ func (db *DB) GetPublicStoreBySlug(ctx context.Context, slug string) (queries.Ge
 	return queries.New(db.pool).GetPublicStoreBySlug(ctx, slug)
 }
 
-// SaveOTP сохраняет код входа вместо прежнего кода этого номера.
-func (db *DB) SaveOTP(ctx context.Context, phone string, codeHMAC []byte, ttl time.Duration) error {
-	return queries.New(db.pool).SaveOTP(ctx, queries.SaveOTPParams{
-		Phone:    phone,
-		CodeHmac: codeHMAC,
-		Ttl:      pgtype.Interval{Microseconds: ttl.Microseconds(), Valid: true},
+// WithOTPSendTx выполняет fn в транзакции, пока другие отправки кодов ждут
+// своей очереди: между проверкой лимитов и записью никто не вмешается.
+// Внутри нельзя обращаться к внешним сервисам, иначе очередь остановится.
+func (db *DB) WithOTPSendTx(ctx context.Context, fn func(q *queries.Queries) error) error {
+	return pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
+		q := queries.New(tx)
+		if err := q.LockOTPSends(ctx); err != nil {
+			return fmt.Errorf("lock otp sends: %w", err)
+		}
+		return fn(q)
 	})
 }
 

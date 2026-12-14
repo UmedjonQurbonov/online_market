@@ -7,7 +7,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -40,7 +42,7 @@ func TestOTPFlow(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	db, sms := testdb.New(t), &smsStub{}
-	codes := otp.NewService(db.App, sms, "test-otp-secret-0123456789abcdef")
+	codes := otp.NewService(db.App, sms, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 2, PerDay: 100})
 	router := NewRouter(db.App, db.App, codes, testInternalKey)
 
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918 12-34-56"}`), 204, "")
@@ -58,6 +60,22 @@ func TestOTPFlow(t *testing.T) {
 	expect(t, post(t, router, "/auth/otp/verify", right), 400, `{"code":"invalid_code"}`)
 
 	firstCode := sms.code
+	rec := post(t, router, "/auth/otp", `{"phone":"918123456"}`)
+	expect(t, rec, 429, `{"code":"too_many_requests"}`)
+	if seconds, err := strconv.Atoi(rec.Header().Get("Retry-After")); err != nil || seconds < 1 || seconds > 60 {
+		t.Errorf("Retry-After = %q, want 1-60", rec.Header().Get("Retry-After"))
+	}
+	// Лимит IP считается по сети из X-Client-IP.
+	expect(t, post(t, router, "/auth/otp", `{"phone":"918123457"}`), 204, "")
+	expect(t, post(t, router, "/auth/otp", `{"phone":"918123458"}`), 429, `{"code":"too_many_requests"}`)
+	var network string
+	if err := db.Owner.QueryRow(t.Context(), "SELECT DISTINCT ip_network::text FROM otp_sends").Scan(&network); err != nil || network != "2001:db8::/64" {
+		t.Errorf("network = %q, %v", network, err)
+	}
+
+	if _, err := db.Owner.Exec(t.Context(), "DELETE FROM otp_sends"); err != nil {
+		t.Fatal(err)
+	}
 	sms.err = errors.New("provider rejected " + sms.phone)
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 503, `{"code":"sms_unavailable"}`)
 
@@ -73,13 +91,41 @@ func TestOTPFlow(t *testing.T) {
 
 type brokenOTP struct{}
 
-func (brokenOTP) Send(context.Context, string) error           { return errors.New("secret details") }
+func (brokenOTP) Send(context.Context, string, netip.Prefix) error {
+	return errors.New("secret details")
+}
 func (brokenOTP) Verify(context.Context, string, string) error { return errors.New("secret details") }
 
 func TestOTPInternalError(t *testing.T) {
 	router := NewRouter(fakeDatabase{}, nil, brokenOTP{}, testInternalKey)
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 500, `{"code":"internal"}`)
 	expect(t, post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"123456"}`), 500, `{"code":"internal"}`)
+}
+
+type limitedOTP struct {
+	brokenOTP
+	err error
+}
+
+func (l limitedOTP) Send(context.Context, string, netip.Prefix) error { return l.err }
+
+// Пользователь не виноват в лимите платформы, поэтому это не 429.
+func TestOTPPlatformLimit(t *testing.T) {
+	router := NewRouter(fakeDatabase{}, nil, limitedOTP{err: otp.ErrPlatformLimit}, testInternalKey)
+	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 503, `{"code":"sms_unavailable"}`)
+}
+
+// Без IP лимит не посчитать, и код не отправляется.
+func TestOTPRequiresClientIP(t *testing.T) {
+	router := NewRouter(fakeDatabase{}, nil, limitedOTP{}, testInternalKey)
+	for _, ip := range []string{"", "unknown", "192.0.2.1, 198.51.100.1"} {
+		req := httptest.NewRequest(http.MethodPost, "/auth/otp", strings.NewReader(`{"phone":"918123456"}`))
+		req.Header.Set(internalKeyHeader, testInternalKey)
+		req.Header.Set(clientIPHeader, ip)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		expect(t, rec, 500, `{"code":"internal"}`)
+	}
 }
 
 func TestOTPRejectsBadInput(t *testing.T) {

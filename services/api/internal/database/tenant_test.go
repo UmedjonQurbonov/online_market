@@ -254,7 +254,7 @@ func unprotectedTables(t *testing.T, owner *pgxpool.Pool) []string {
 		  AND c.relname NOT IN (
 			'goose_db_version',
 			'stores',   -- проверяется отдельно
-			'otp_codes' -- общая для платформы, без данных магазинов
+			'otp_codes', 'otp_sends' -- общие для платформы, без данных магазинов
 		  )
 		  AND NOT (
 			c.relrowsecurity

@@ -5,6 +5,8 @@
 package queries
 
 import (
+	"net/netip"
+
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -15,6 +17,13 @@ type OtpCode struct {
 	ExpiresAt  pgtype.Timestamptz
 	ConsumedAt pgtype.Timestamptz
 	CreatedAt  pgtype.Timestamptz
+}
+
+type OtpSend struct {
+	ID        int64
+	Phone     string
+	IpNetwork netip.Prefix
+	CreatedAt pgtype.Timestamptz
 }
 
 type Store struct {

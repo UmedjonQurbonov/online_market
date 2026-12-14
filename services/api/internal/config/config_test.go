@@ -31,9 +31,16 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Addr: defaultAddr, DatabaseURL: "postgres://db", InternalKey: keyA, OTPSecret: keyB}
+	want := Config{Addr: defaultAddr, DatabaseURL: "postgres://db", InternalKey: keyA, OTPSecret: keyB, OTPMaxPerIPHour: 20, OTPMaxPerDay: 500}
 	if cfg != want {
 		t.Errorf("config = %+v, want %+v", cfg, want)
+	}
+}
+
+func TestLimitsCanBeChanged(t *testing.T) {
+	cfg, err := Load(settings(map[string]string{"OTP_MAX_PER_IP_HOUR": "7", "OTP_MAX_PER_DAY": "1000"}))
+	if err != nil || cfg.OTPMaxPerIPHour != 7 || cfg.OTPMaxPerDay != 1000 {
+		t.Errorf("config = %+v, %v", cfg, err)
 	}
 }
 
@@ -49,6 +56,9 @@ func TestLoadRejects(t *testing.T) {
 		{"no otp secret", map[string]string{"OTP_SECRET": ""}, "OTP_SECRET"},
 		{"short otp secret", map[string]string{"OTP_SECRET": keyB[1:]}, "OTP_SECRET"},
 		{"same secrets", map[string]string{"OTP_SECRET": keyA}, "must differ"},
+		{"zero ip limit", map[string]string{"OTP_MAX_PER_IP_HOUR": "0"}, "OTP_MAX_PER_IP_HOUR"},
+		{"negative ip limit", map[string]string{"OTP_MAX_PER_IP_HOUR": "-1"}, "OTP_MAX_PER_IP_HOUR"},
+		{"daily limit is not a number", map[string]string{"OTP_MAX_PER_DAY": "many"}, "OTP_MAX_PER_DAY"},
 		{"no sms provider", map[string]string{"SMS_PROVIDER": ""}, "SMS_PROVIDER"},
 		{"unknown sms provider", map[string]string{"SMS_PROVIDER": "real"}, "SMS_PROVIDER"},
 		{"fake sms in production", map[string]string{"APP_ENV": "production"}, "SMS_PROVIDER=fake"},

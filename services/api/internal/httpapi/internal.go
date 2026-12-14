@@ -36,8 +36,6 @@ var errNoClientIP = errors.New("X-Client-IP is missing or invalid")
 // IPv4 или /64 для IPv6, потому что клиент обычно получает такую сеть целиком.
 // Ошибка означает неверную настройку: обработчик отвечает 500, а не пропускает
 // лимит. Доверять адресу можно только после requireInternalKey.
-//
-// TODO(stage-3): подключить к лимитам отправки OTP.
 func clientNetwork(r *http.Request) (netip.Prefix, error) {
 	values := r.Header.Values(clientIPHeader)
 	if len(values) != 1 {

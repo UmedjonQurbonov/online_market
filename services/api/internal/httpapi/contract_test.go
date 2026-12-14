@@ -15,7 +15,10 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const testInternalKey = "test-internal-key-0123456789abcdef"
+const (
+	testInternalKey = "test-internal-key-0123456789abcdef"
+	testClientIP    = "2001:db8::1"
+)
 
 func loadContract(t *testing.T) *openapi3.T {
 	t.Helper()
@@ -74,6 +77,7 @@ func requestWithKey(t *testing.T, router http.Handler, method, path, body, key s
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	req.Header.Set(clientIPHeader, testClientIP)
 	if key != "" {
 		req.Header.Set(internalKeyHeader, key)
 	}

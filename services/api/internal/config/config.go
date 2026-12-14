@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -21,6 +22,9 @@ type Config struct {
 	DatabaseURL string
 	InternalKey string
 	OTPSecret   string
+	// Лимиты отправки SMS с кодами.
+	OTPMaxPerIPHour int32
+	OTPMaxPerDay    int32
 }
 
 // Load читает и проверяет настройки. Без APP_ENV действуют правила production:
@@ -51,6 +55,13 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("API_INTERNAL_KEY and OTP_SECRET must differ")
 	}
 
+	if cfg.OTPMaxPerIPHour, err = limit(getenv, "OTP_MAX_PER_IP_HOUR", 20); err != nil {
+		return Config{}, err
+	}
+	if cfg.OTPMaxPerDay, err = limit(getenv, "OTP_MAX_PER_DAY", 500); err != nil {
+		return Config{}, err
+	}
+
 	// TODO(stage-8): настоящий провайдер. До него API в production не запускается.
 	if provider := getenv("SMS_PROVIDER"); provider != "fake" {
 		return Config{}, fmt.Errorf("SMS_PROVIDER must be fake (other providers are not implemented yet), got %q", provider)
@@ -59,6 +70,20 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("SMS_PROVIDER=fake is not allowed in production: it prints login codes")
 	}
 	return cfg, nil
+}
+
+// limit читает положительное число. Ноль не означает «без лимита»: отключить
+// защиту настройкой нельзя.
+func limit(getenv func(string) string, name string, fallback int32) (int32, error) {
+	value := getenv(name)
+	if value == "" {
+		return fallback, nil
+	}
+	n, err := strconv.ParseInt(value, 10, 32)
+	if err != nil || n < 1 {
+		return 0, fmt.Errorf("%s must be a positive number, got %q", name, value)
+	}
+	return int32(n), nil
 }
 
 func secret(getenv func(string) string, name string, production bool) (string, error) {

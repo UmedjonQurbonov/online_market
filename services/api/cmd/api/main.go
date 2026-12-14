@@ -44,7 +44,10 @@ func run() error {
 	defer db.Close()
 
 	// config.Load допускает этот провайдер только в разработке.
-	codes := otp.NewService(db, sms.Fake{Out: os.Stdout}, cfg.OTPSecret)
+	codes := otp.NewService(db, sms.Fake{Out: os.Stdout}, cfg.OTPSecret, otp.Limits{
+		PerNetworkHour: cfg.OTPMaxPerIPHour,
+		PerDay:         cfg.OTPMaxPerDay,
+	})
 
 	server := &http.Server{
 		Addr:              cfg.Addr,

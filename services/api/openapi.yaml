@@ -58,7 +58,7 @@ paths:
     post:
       operationId: sendOtp
       summary: Отправить код входа на номер телефона
-      description: Новый код заменяет прежний. Ответ не зависит от того, зарегистрирован ли номер.
+      description: Новый код заменяет прежний. Нужен заголовок X-Client-IP. Ответ не зависит от того, зарегистрирован ли номер.
       security:
         - internalKey: []
       requestBody:
@@ -84,8 +84,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          description: Исчерпан лимит отправок на номер или с IP (too_many_requests)
+          headers:
+            Retry-After:
+              description: Через сколько секунд можно повторить
+              required: true
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "503":
-          description: Провайдер не принял SMS (sms_unavailable)
+          description: Провайдер не принял SMS или исчерпан дневной лимит платформы (sms_unavailable)
           content:
             application/json:
               schema:
@@ -153,6 +166,7 @@ components:
             - unsupported_country
             - invalid_code
             - sms_unavailable
+            - too_many_requests
     SendOtpRequest:
       type: object
       additionalProperties: false

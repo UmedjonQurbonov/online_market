@@ -15,7 +15,7 @@ export function parseClientIp(forwardedFor: string | null): string {
 
 /**
  * Заголовок для запросов, которые Go API ограничивает по IP.
- * TODO(stage-3): подключить к отправке и проверке OTP.
+ * TODO(stage-3): подключить к запросу кода на странице входа.
  */
 export async function clientIpHeader() {
   const forwardedFor = (await headers()).get("x-forwarded-for");

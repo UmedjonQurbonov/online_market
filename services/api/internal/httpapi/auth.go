@@ -7,6 +7,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
+	"strconv"
+	"time"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/phone"
@@ -16,7 +19,7 @@ const maxAuthBody = 1 << 10
 
 // OTP выдаёт и проверяет коды входа.
 type OTP interface {
-	Send(ctx context.Context, phone string) error
+	Send(ctx context.Context, phone string, network netip.Prefix) error
 	Verify(ctx context.Context, phone, code string) error
 }
 
@@ -40,16 +43,24 @@ func handleSendOTP(codes OTP) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if err := codes.Send(r.Context(), number); err != nil {
-			slog.Error("send otp", "error", err)
-			if errors.Is(err, otp.ErrNotSent) {
-				writeError(w, http.StatusServiceUnavailable, codeSMSUnavailable)
-			} else {
-				writeError(w, http.StatusInternalServerError, codeInternal)
-			}
-			return
+		network, err := clientNetwork(r)
+		if err == nil {
+			err = codes.Send(r.Context(), number, network)
 		}
-		w.WriteHeader(http.StatusNoContent)
+		var limit *otp.LimitError
+		switch {
+		case err == nil:
+			w.WriteHeader(http.StatusNoContent)
+		case errors.As(err, &limit):
+			w.Header().Set("Retry-After", strconv.FormatInt(int64(limit.RetryAfter/time.Second), 10))
+			writeError(w, http.StatusTooManyRequests, codeTooManyRequests)
+		case errors.Is(err, otp.ErrNotSent), errors.Is(err, otp.ErrPlatformLimit):
+			slog.Error("send otp", "error", err)
+			writeError(w, http.StatusServiceUnavailable, codeSMSUnavailable)
+		default:
+			slog.Error("send otp", "error", err)
+			writeError(w, http.StatusInternalServerError, codeInternal)
+		}
 	}
 }
 
