@@ -49,9 +49,11 @@ CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверя�
 
 ## Изменение базы
 
-1. Добавьте миграцию в [db/migrations](db/migrations) и выдайте в ней права роли `market_app`.
+1. Добавьте миграцию в [db/migrations](db/migrations): выдайте права роли `market_app`, а таблицу с данными магазина закройте RLS по образцу из [00003_tenant_rls.sql](db/migrations/00003_tenant_rls.sql). Незащищённую таблицу найдут тесты.
 2. Добавьте запрос в [db/queries](db/queries) и выполните `npm run generate`.
 3. Выполните `npm run db:migrate`.
+
+Данные магазина доступны только внутри `WithTenantTx` ([database.go](services/api/internal/database/database.go)).
 
 ## Настройки
 

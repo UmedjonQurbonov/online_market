@@ -25,7 +25,7 @@ func TestPublicStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	router := NewRouter(db.App, queries.New(db.App))
+	router := NewRouter(db.App, db.App)
 
 	t.Run("published", func(t *testing.T) {
 		rec := request(t, router, http.MethodGet, "/public/stores/open-store")

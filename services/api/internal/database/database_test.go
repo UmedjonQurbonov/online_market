@@ -32,7 +32,7 @@ func TestAppRoleIsRestricted(t *testing.T) {
 	ctx := t.Context()
 
 	var privileged, ownsDatabase bool
-	err := db.App.QueryRow(ctx, `
+	err := db.App.Pool().QueryRow(ctx, `
 		SELECT r.rolsuper OR r.rolbypassrls OR r.rolcreaterole,
 		       pg_has_role(current_user, d.datdba, 'MEMBER')
 		FROM pg_roles r, pg_database d
@@ -52,7 +52,7 @@ func TestAppRoleIsRestricted(t *testing.T) {
 		"CREATE TABLE public.must_not_exist (id int)",
 		"INSERT INTO stores (slug, name) VALUES ('by-app', 'x')",
 	} {
-		if _, err := db.App.Exec(ctx, sql); pgError(err).Code != insufficientPrivilege {
+		if _, err := db.App.Pool().Exec(ctx, sql); pgError(err).Code != insufficientPrivilege {
 			t.Errorf("%s: error = %v, want %s", sql, err, insufficientPrivilege)
 		}
 	}

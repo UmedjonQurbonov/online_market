@@ -16,11 +16,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
 )
 
 // DB - тестовая база, открытая под двумя ролями.
 type DB struct {
-	App   *pgxpool.Pool // market_app: так к базе обращается API
+	App   *database.DB  // market_app: так к базе обращается API
 	Owner *pgxpool.Pool // market_migrator: подготовка данных теста
 }
 
@@ -45,9 +47,19 @@ func New(t *testing.T) DB {
 		}
 	})
 
-	owner := open(t, env(t, "GOOSE_DBSTRING"), name)
+	owner, err := pgxpool.New(ctx, databaseURL(t, "GOOSE_DBSTRING", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(owner.Close)
 	migrate(t, owner)
-	return DB{App: open(t, env(t, "DATABASE_URL"), name), Owner: owner}
+
+	app, err := database.Open(ctx, databaseURL(t, "DATABASE_URL", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Close)
+	return DB{App: app, Owner: owner}
 }
 
 func env(t *testing.T, key string) string {
@@ -59,19 +71,18 @@ func env(t *testing.T, key string) string {
 	return value
 }
 
-func open(t *testing.T, rawURL, database string) *pgxpool.Pool {
+// databaseURL берёт адрес из окружения и заменяет в нём базу на тестовую.
+func databaseURL(t *testing.T, key, database string) string {
 	t.Helper()
-	u, err := url.Parse(rawURL)
+	u, err := url.Parse(env(t, key))
 	if err != nil {
-		t.Fatal("invalid database URL") // ошибка url.Parse содержит пароль
+		t.Fatalf("%s is not a valid URL", key) // ошибка url.Parse содержит пароль
 	}
 	u.Path = "/" + database
-	pool, err := pgxpool.New(context.Background(), u.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-	return pool
+	query := u.Query()
+	query.Set("pool_max_conns", "4") // меньше, чем параллельных запросов в тестах
+	u.RawQuery = query.Encode()
+	return u.String()
 }
 
 func migrate(t *testing.T, pool *pgxpool.Pool) {
