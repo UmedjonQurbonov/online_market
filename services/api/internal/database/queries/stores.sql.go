@@ -11,6 +11,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countOwnedStores = `-- name: CountOwnedStores :one
+SELECT count(*)
+FROM store_members m
+JOIN stores s ON s.id = m.tenant_id
+WHERE m.user_id = current_user_id() AND m.role = 'owner' AND s.status <> 'deleted'
+`
+
+func (q *Queries) CountOwnedStores(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countOwnedStores)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createOwner = `-- name: CreateOwner :exec
+INSERT INTO store_members (tenant_id, user_id, role)
+VALUES (current_tenant_id(), current_user_id(), 'owner')
+`
+
+func (q *Queries) CreateOwner(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, createOwner)
+	return err
+}
+
+const createStore = `-- name: CreateStore :exec
+INSERT INTO stores (id, slug, name) VALUES (current_tenant_id(), $1, $2)
+`
+
+type CreateStoreParams struct {
+	Slug string
+	Name string
+}
+
+func (q *Queries) CreateStore(ctx context.Context, arg CreateStoreParams) error {
+	_, err := q.db.Exec(ctx, createStore, arg.Slug, arg.Name)
+	return err
+}
+
 const getMyStore = `-- name: GetMyStore :one
 SELECT s.id, s.slug, s.name, s.status,
        (s.published_at IS NOT NULL AND s.published_at <= now())::boolean AS published,
@@ -109,6 +147,27 @@ func (q *Queries) ListMyStores(ctx context.Context) ([]ListMyStoresRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockStoreCreation = `-- name: LockStoreCreation :exec
+SELECT pg_advisory_xact_lock(hashtextextended('create_store:' || current_user_id()::text, 0))
+`
+
+// Параллельные запросы одного пользователя не превысят лимит магазинов.
+func (q *Queries) LockStoreCreation(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockStoreCreation)
+	return err
+}
+
+const newStoreID = `-- name: NewStoreID :one
+SELECT uuidv7()::uuid AS id
+`
+
+func (q *Queries) NewStoreID(ctx context.Context) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, newStoreID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const renameStore = `-- name: RenameStore :execrows

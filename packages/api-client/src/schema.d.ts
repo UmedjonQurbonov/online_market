@@ -106,7 +106,11 @@ export interface paths {
         /** Магазины текущего пользователя */
         get: operations["listStores"];
         put?: never;
-        post?: never;
+        /**
+         * Создать магазин и стать его владельцем
+         * @description Новый магазин не опубликован.
+         */
+        post: operations["createStore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -139,7 +143,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached";
         };
         Store: {
             /** Format: uuid */
@@ -151,9 +155,16 @@ export interface components {
             published: boolean;
             /** @enum {string} */
             role: "owner" | "admin" | "manager" | "catalog_manager" | "analyst";
+            permissions: ("store.view" | "settings.edit")[];
         };
         StoreList: {
             stores: components["schemas"]["Store"][];
+        };
+        CreateStoreRequest: {
+            /** @description От 1 до 100 символов */
+            name: string;
+            /** @description Поддомен магазина, от 3 до 40 латинских букв, цифр и дефисов */
+            slug: string;
         };
         UpdateStoreRequest: {
             /** @description От 1 до 100 символов */
@@ -480,6 +491,67 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Магазин создан */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"];
+                };
+            };
+            /** @description invalid_name, invalid_slug или invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Достигнут лимит магазинов (store_limit_reached) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Адрес занят или зарезервирован (slug_taken) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Внутренняя ошибка */
             500: {
                 headers: {

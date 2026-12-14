@@ -22,12 +22,11 @@ export async function saveSession(token: string, expiresAt: string) {
  * исключение: иначе при сбое пользователь увидел бы страницу входа.
  */
 export const getSession = cache(async () => {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) {
+  if (!(await cookies()).get(SESSION_COOKIE)?.value) {
     return null;
   }
   const { data, error, response } = await serverApi().GET("/auth/session", {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: await userHeaders(),
     ...requestOptions(),
   });
   if (error?.code === "unauthenticated") {
@@ -39,24 +38,35 @@ export const getSession = cache(async () => {
   return data;
 });
 
+/**
+ * Заголовки запроса от имени пользователя. Для изменяющего запроса передаётся
+ * форма: CSRF-токен берётся из неё, вычислять его здесь нельзя, иначе проверка
+ * ничего не доказывает (ADR-003).
+ */
+export async function userHeaders(
+  form?: FormData,
+): Promise<Record<string, string>> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const headers: Record<string, string> = token
+    ? { Authorization: `Bearer ${token}` }
+    : {};
+  if (form) {
+    headers["X-CSRF-Token"] = String(form.get("csrf_token") ?? "");
+  }
+  return headers;
+}
+
 /** Для страниц админки: без сессии открывает страницу входа. */
 export async function requireSession() {
   return (await getSession()) ?? redirect("/login");
 }
 
-/**
- * Завершает сессию в Go API и удаляет cookie. csrfToken приходит из формы:
- * вычислять его здесь нельзя, иначе проверка ничего не доказывает (ADR-003).
- */
-export async function endSession(csrfToken: string) {
+/** Завершает сессию в Go API и удаляет cookie. */
+export async function endSession(form: FormData) {
   const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
-  if (token) {
+  if (jar.get(SESSION_COOKIE)?.value) {
     const { error, response } = await serverApi().DELETE("/auth/session", {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "X-CSRF-Token": csrfToken,
-      },
+      headers: await userHeaders(form),
       ...requestOptions(),
     });
     // Истёкшая сессия уже не действует, остаётся убрать cookie.

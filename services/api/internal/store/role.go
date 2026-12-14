@@ -1,6 +1,9 @@
 package store
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // Role - роль сотрудника в магазине.
 type Role string
@@ -29,6 +32,17 @@ const (
 var permissions = map[Permission][]Role{
 	ViewStore:    {Owner, Admin, Manager, CatalogManager, Analyst},
 	EditSettings: {Owner, Admin},
+}
+
+// Permissions возвращает все разрешения роли по алфавиту.
+func (r Role) Permissions() []Permission {
+	allowed := []Permission{}
+	for _, p := range slices.Sorted(maps.Keys(permissions)) {
+		if r.Can(p) {
+			allowed = append(allowed, p)
+		}
+	}
+	return allowed
 }
 
 // Can сообщает, разрешено ли роли действие.

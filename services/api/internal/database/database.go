@@ -55,17 +55,40 @@ func (db *DB) WithUserTx(ctx context.Context, userID pgtype.UUID, fn func(q *que
 	})
 }
 
+// WithNewStoreTx выполняет fn для ещё не созданного магазина с новым ID. Только
+// здесь установлены оба контекста: владельца и магазина, в котором нет данных.
+func (db *DB) WithNewStoreTx(ctx context.Context, userID pgtype.UUID, fn func(q *queries.Queries, storeID pgtype.UUID) error) error {
+	return db.withContextTx(ctx, "app.user_id", userID, func(tx pgx.Tx) error {
+		q := queries.New(tx)
+		storeID, err := q.NewStoreID(ctx)
+		if err != nil {
+			return fmt.Errorf("new store id: %w", err)
+		}
+		if err := setContext(ctx, tx, "app.tenant_id", storeID); err != nil {
+			return err
+		}
+		return fn(q, storeID)
+	})
+}
+
 func (db *DB) withContextTx(ctx context.Context, setting string, id pgtype.UUID, fn func(tx pgx.Tx) error) error {
-	if !id.Valid {
-		return fmt.Errorf("%s is required", setting)
-	}
 	return pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
-		// true: значение действует до конца транзакции и не остаётся в пуле.
-		if _, err := tx.Exec(ctx, "SELECT set_config($1, $2, true)", setting, id.String()); err != nil {
-			return fmt.Errorf("set %s: %w", setting, err)
+		if err := setContext(ctx, tx, setting, id); err != nil {
+			return err
 		}
 		return fn(tx)
 	})
+}
+
+func setContext(ctx context.Context, tx pgx.Tx, setting string, id pgtype.UUID) error {
+	if !id.Valid {
+		return fmt.Errorf("%s is required", setting)
+	}
+	// true: значение действует до конца транзакции и не остаётся в пуле.
+	if _, err := tx.Exec(ctx, "SELECT set_config($1, $2, true)", setting, id.String()); err != nil {
+		return fmt.Errorf("set %s: %w", setting, err)
+	}
+	return nil
 }
 
 // GetPublicStoreBySlug ищет опубликованный магазин до установки контекста.

@@ -27,3 +27,23 @@ WHERE m.user_id = current_user_id() AND m.tenant_id = @store_id AND s.status <> 
 -- name: RenameStore :execrows
 -- Выполняется в WithTenantTx.
 UPDATE stores SET name = @name WHERE id = current_tenant_id();
+
+-- name: NewStoreID :one
+SELECT uuidv7()::uuid AS id;
+
+-- name: LockStoreCreation :exec
+-- Параллельные запросы одного пользователя не превысят лимит магазинов.
+SELECT pg_advisory_xact_lock(hashtextextended('create_store:' || current_user_id()::text, 0));
+
+-- name: CountOwnedStores :one
+SELECT count(*)
+FROM store_members m
+JOIN stores s ON s.id = m.tenant_id
+WHERE m.user_id = current_user_id() AND m.role = 'owner' AND s.status <> 'deleted';
+
+-- name: CreateStore :exec
+INSERT INTO stores (id, slug, name) VALUES (current_tenant_id(), @slug, @name);
+
+-- name: CreateOwner :exec
+INSERT INTO store_members (tenant_id, user_id, role)
+VALUES (current_tenant_id(), current_user_id(), 'owner');

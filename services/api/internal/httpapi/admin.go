@@ -19,6 +19,7 @@ type StoreAdmin interface {
 	List(ctx context.Context, userID pgtype.UUID) ([]store.Store, error)
 	// Get возвращает store.ErrNotFound, если пользователь не состоит в магазине.
 	Get(ctx context.Context, userID, storeID pgtype.UUID) (store.Store, error)
+	Create(ctx context.Context, userID pgtype.UUID, slug, name string) (store.Store, error)
 	Rename(ctx context.Context, storeID pgtype.UUID, name string) (string, error)
 }
 
@@ -67,12 +68,15 @@ type storeResponse struct {
 	Status    string     `json:"status"`
 	Published bool       `json:"published"`
 	Role      store.Role `json:"role"`
+	// Permissions нужны интерфейсу, чтобы не показывать недоступное. Права
+	// всё равно проверяются при каждом запросе.
+	Permissions []store.Permission `json:"permissions"`
 }
 
 func newStoreResponse(s store.Store) storeResponse {
 	return storeResponse{
 		ID: s.ID.String(), Slug: s.Slug, Name: s.Name, Status: s.Status,
-		Published: s.Published, Role: s.Role,
+		Published: s.Published, Role: s.Role, Permissions: s.Role.Permissions(),
 	}
 }
 
@@ -94,6 +98,37 @@ func handleListStores(stores StoreAdmin) http.HandlerFunc {
 			response.Stores = append(response.Stores, newStoreResponse(s))
 		}
 		writeJSON(w, http.StatusOK, response)
+	}
+}
+
+type createStoreRequest struct {
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+// handleCreateStore создаёт магазин текущему пользователю.
+func handleCreateStore(stores StoreAdmin) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body createStoreRequest
+		if !readJSON(w, r, maxSettingsBody, &body) {
+			return
+		}
+		created, err := stores.Create(r.Context(), sessionFrom(r.Context()).userID, body.Slug, body.Name)
+		switch {
+		case err == nil:
+			writeJSON(w, http.StatusCreated, newStoreResponse(created))
+		case errors.Is(err, store.ErrInvalidName):
+			writeError(w, http.StatusBadRequest, codeInvalidName)
+		case errors.Is(err, store.ErrInvalidSlug):
+			writeError(w, http.StatusBadRequest, codeInvalidSlug)
+		case errors.Is(err, store.ErrSlugTaken):
+			writeError(w, http.StatusConflict, codeSlugTaken)
+		case errors.Is(err, store.ErrLimitReached):
+			writeError(w, http.StatusForbidden, codeStoreLimitReached)
+		default:
+			slog.Error("create store", "error", err)
+			writeError(w, http.StatusInternalServerError, codeInternal)
+		}
 	}
 }
 

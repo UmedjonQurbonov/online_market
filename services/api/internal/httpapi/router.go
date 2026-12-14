@@ -49,6 +49,7 @@ func NewRouter(d Deps) http.Handler {
 			r.Delete("/auth/session", handleDeleteSession(d.Sessions))
 
 			r.Get("/admin/stores", handleListStores(d.StoreAdmin))
+			r.Post("/admin/stores", handleCreateStore(d.StoreAdmin))
 			r.Get("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.ViewStore, handleGetStore))
 			r.Patch("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.EditSettings, handleUpdateStore(d.StoreAdmin)))
 		})
@@ -93,6 +94,9 @@ const (
 	codeForbidden          = "forbidden"
 	codeStoreInactive      = "store_inactive"
 	codeInvalidName        = "invalid_name"
+	codeInvalidSlug        = "invalid_slug"
+	codeSlugTaken          = "slug_taken"
+	codeStoreLimitReached  = "store_limit_reached"
 )
 
 type errorResponse struct {

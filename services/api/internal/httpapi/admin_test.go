@@ -96,8 +96,12 @@ func TestRolesOnStoreSettings(t *testing.T) {
 		t.Run(role, func(t *testing.T) {
 			s.exec(t, "UPDATE stores SET name = slug")
 			token := s.member(t, s.a, role)
+			permissions := `["store.view"]`
+			if canEdit {
+				permissions = `["settings.edit","store.view"]`
+			}
 			want := func(name string) string {
-				return `{"id":"` + s.a + `","slug":"store-a","name":"` + name + `","status":"active","published":false,"role":"` + role + `"}`
+				return `{"id":"` + s.a + `","slug":"store-a","name":"` + name + `","status":"active","published":false,"role":"` + role + `","permissions":` + permissions + `}`
 			}
 			expect(t, s.call(t, token, "GET", "/admin/stores/"+s.a, ""), 200, want("store-a"))
 			if canEdit {
@@ -240,6 +244,10 @@ func (b brokenStoreAdmin) Get(context.Context, pgtype.UUID, pgtype.UUID) (store.
 	return store.Store{}, errors.New("secret details")
 }
 
+func (brokenStoreAdmin) Create(context.Context, pgtype.UUID, string, string) (store.Store, error) {
+	return store.Store{}, errors.New("secret details")
+}
+
 func (brokenStoreAdmin) Rename(context.Context, pgtype.UUID, string) (string, error) {
 	return "", errors.New("secret details")
 }
@@ -249,6 +257,7 @@ func TestStoreAdminDatabaseError(t *testing.T) {
 	for _, admin := range []brokenStoreAdmin{{}, {getWorks: true}} {
 		s := &shop{router: NewRouter(Deps{Sessions: stubSessions{}, StoreAdmin: admin, InternalKey: testInternalKey})}
 		expect(t, s.call(t, "good", "GET", "/admin/stores", ""), 500, internal)
+		expect(t, s.call(t, "good", "POST", "/admin/stores", `{"name":"x","slug":"abc"}`), 500, internal)
 		expect(t, s.call(t, "good", "PATCH", id, rename), 500, internal)
 	}
 }

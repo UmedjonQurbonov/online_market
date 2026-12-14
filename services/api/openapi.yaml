@@ -203,6 +203,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+    post:
+      operationId: createStore
+      summary: Создать магазин и стать его владельцем
+      description: Новый магазин не опубликован.
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStoreRequest"
+      responses:
+        "201":
+          description: Магазин создан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Store"
+        "400":
+          description: invalid_name, invalid_slug или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Достигнут лимит магазинов (store_limit_reached) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Адрес занят или зарезервирован (slug_taken)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/stores/{storeId}:
     parameters:
       - name: storeId
@@ -347,10 +394,13 @@ components:
             - forbidden
             - store_inactive
             - invalid_name
+            - invalid_slug
+            - slug_taken
+            - store_limit_reached
     Store:
       type: object
       additionalProperties: false
-      required: [id, slug, name, status, published, role]
+      required: [id, slug, name, status, published, role, permissions]
       properties:
         id:
           type: string
@@ -367,6 +417,11 @@ components:
         role:
           type: string
           enum: [owner, admin, manager, catalog_manager, analyst]
+        permissions:
+          type: array
+          items:
+            type: string
+            enum: [store.view, settings.edit]
     StoreList:
       type: object
       additionalProperties: false
@@ -376,6 +431,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Store"
+    CreateStoreRequest:
+      type: object
+      additionalProperties: false
+      required: [name, slug]
+      properties:
+        name:
+          type: string
+          description: От 1 до 100 символов
+        slug:
+          type: string
+          description: Поддомен магазина, от 3 до 40 латинских букв, цифр и дефисов
     UpdateStoreRequest:
       type: object
       additionalProperties: false

@@ -5,17 +5,27 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 )
 
-const maxNameLength = 100
+const (
+	maxNameLength = 100
+	minSlugLength = 3
+	maxSlugLength = 40
+
+	// MaxOwned - сколько магазинов может создать один человек. Иначе он занял
+	// бы сколько угодно адресов.
+	MaxOwned = 3
+)
 
 // StatusActive - магазин работает. В остальных состояниях его нельзя менять.
 const StatusActive = "active"
@@ -25,6 +35,12 @@ var (
 	ErrNotFound = errors.New("store: not found")
 	// ErrInvalidName - пустое, слишком длинное или содержит управляющие символы.
 	ErrInvalidName = errors.New("store: invalid name")
+	// ErrInvalidSlug - адрес не подходит по формату.
+	ErrInvalidSlug = errors.New("store: invalid slug")
+	// ErrSlugTaken - адрес занят или зарезервирован платформой.
+	ErrSlugTaken = errors.New("store: slug is taken")
+	// ErrLimitReached - у пользователя уже MaxOwned магазинов.
+	ErrLimitReached = errors.New("store: limit reached")
 )
 
 // Store - магазин глазами сотрудника.
@@ -40,6 +56,7 @@ type Store struct {
 // Database открывает транзакции от имени пользователя или магазина.
 type Database interface {
 	WithUserTx(ctx context.Context, userID pgtype.UUID, fn func(q *queries.Queries) error) error
+	WithNewStoreTx(ctx context.Context, userID pgtype.UUID, fn func(q *queries.Queries, storeID pgtype.UUID) error) error
 	WithTenantTx(ctx context.Context, tenantID pgtype.UUID, fn func(tx pgx.Tx) error) error
 }
 
@@ -82,18 +99,74 @@ func (s *Service) Get(ctx context.Context, userID, storeID pgtype.UUID) (Store, 
 	return found, nil
 }
 
+// Create создаёт неопубликованный магазин, владельцем становится userID.
+//
+// TODO(stage-3): запись в аудит-лог.
+func (s *Service) Create(ctx context.Context, userID pgtype.UUID, slug, name string) (Store, error) {
+	name, err := cleanName(name)
+	if err != nil {
+		return Store{}, err
+	}
+	slug = strings.ToLower(strings.TrimSpace(slug))
+	if !ValidSlug(slug) {
+		return Store{}, ErrInvalidSlug
+	}
+	created := Store{Slug: slug, Name: name, Status: StatusActive, Role: Owner}
+	err = s.db.WithNewStoreTx(ctx, userID, func(q *queries.Queries, storeID pgtype.UUID) error {
+		if err := q.LockStoreCreation(ctx); err != nil {
+			return fmt.Errorf("lock store creation: %w", err)
+		}
+		owned, err := q.CountOwnedStores(ctx)
+		if err != nil {
+			return fmt.Errorf("count stores: %w", err)
+		}
+		if owned >= MaxOwned {
+			return ErrLimitReached
+		}
+		if err := q.CreateStore(ctx, queries.CreateStoreParams{Slug: slug, Name: name}); err != nil {
+			if slugTaken(err) {
+				return ErrSlugTaken
+			}
+			return fmt.Errorf("create store: %w", err)
+		}
+		if err := q.CreateOwner(ctx); err != nil {
+			return fmt.Errorf("create owner: %w", err)
+		}
+		created.ID = storeID
+		return nil
+	})
+	if err != nil {
+		return Store{}, err
+	}
+	return created, nil
+}
+
+// slugTaken узнаёт отказ по ограничениям таблицы stores: проверка в коде
+// пропустила бы два одновременных запроса с одним адресом.
+func slugTaken(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) &&
+		(pgErr.ConstraintName == "stores_slug_key" || pgErr.ConstraintName == "stores_slug_reserved")
+}
+
+// Тот же формат, что в ограничении stores_slug_format.
+var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// ValidSlug проверяет формат адреса магазина, но не то, свободен ли он.
+func ValidSlug(slug string) bool {
+	return len(slug) >= minSlugLength && len(slug) <= maxSlugLength && slugPattern.MatchString(slug)
+}
+
 // Rename меняет название и возвращает его в сохранённом виде. Право
 // EditSettings проверяет вызывающий код.
 //
 // TODO(stage-3): запись в аудит-лог.
 func (s *Service) Rename(ctx context.Context, storeID pgtype.UUID, name string) (string, error) {
-	name = strings.TrimSpace(name)
-	// encoding/json заменяет байты не в UTF-8 на RuneError, то есть текст уже испорчен.
-	if name == "" || strings.ContainsRune(name, utf8.RuneError) || utf8.RuneCountInString(name) > maxNameLength ||
-		strings.ContainsFunc(name, unicode.IsControl) {
-		return "", ErrInvalidName
+	name, err := cleanName(name)
+	if err != nil {
+		return "", err
 	}
-	err := s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
+	err = s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
 		changed, err := queries.New(tx).RenameStore(ctx, name)
 		if err == nil && changed != 1 {
 			err = ErrNotFound
@@ -102,6 +175,16 @@ func (s *Service) Rename(ctx context.Context, storeID pgtype.UUID, name string) 
 	})
 	if err != nil {
 		return "", fmt.Errorf("rename store: %w", err)
+	}
+	return name, nil
+}
+
+func cleanName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	// encoding/json заменяет байты не в UTF-8 на RuneError, то есть текст уже испорчен.
+	if name == "" || strings.ContainsRune(name, utf8.RuneError) || utf8.RuneCountInString(name) > maxNameLength ||
+		strings.ContainsFunc(name, unicode.IsControl) {
+		return "", ErrInvalidName
 	}
 	return name, nil
 }

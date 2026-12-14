@@ -6,7 +6,7 @@ import { saveLang } from "../../lib/language";
 import { endSession } from "../../lib/session";
 
 export async function logout(form: FormData) {
-  await endSession(String(form.get("csrf_token") ?? ""));
+  await endSession(form);
   redirect("/login");
 }
 
