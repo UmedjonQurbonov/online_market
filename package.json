@@ -1,0 +1,25 @@
+{
+  "name": "online-market",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others --names api,web \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "go -C services/api run ./cmd/api",
+    "dev:web": "npm run dev --workspace apps/web",
+    "build": "npm run build:api && npm run build:web",
+    "build:api": "go -C services/api build -o bin/ ./cmd/api",
+    "build:web": "npm run build --workspace apps/web",
+    "lint": "go -C services/api vet ./... && npm run lint --workspace apps/web",
+    "typecheck": "npm run typecheck --workspace apps/web",
+    "test": "go -C services/api test ./... && npm run test --workspace apps/web",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
