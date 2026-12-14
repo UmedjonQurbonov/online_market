@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/testdb"
@@ -36,7 +37,7 @@ func newShop(t *testing.T) *shop {
 	db := testdb.New(t)
 	s := &shop{db: db, sessions: session.NewService(db.App, session.User)}
 	s.router = NewRouter(Deps{
-		DB: db.App, Sessions: s.sessions, StoreAdmin: store.NewService(db.App), InternalKey: testInternalKey,
+		DB: db.App, Sessions: s.sessions, StoreAdmin: store.NewService(db.App), Catalog: catalog.NewService(db.App), InternalKey: testInternalKey,
 	})
 	for slug, id := range map[string]*string{"store-a": &s.a, "store-b": &s.b} {
 		err := db.Owner.QueryRow(t.Context(), "INSERT INTO stores (slug, name) VALUES ($1, $1) RETURNING id::text", slug).Scan(id)
@@ -98,7 +99,9 @@ func TestRolesOnStoreSettings(t *testing.T) {
 			token := s.member(t, s.a, role)
 			permissions := `["store.view"]`
 			if canEdit {
-				permissions = `["settings.edit","store.view"]`
+				permissions = `["catalog.edit","settings.edit","store.view"]`
+			} else if role == "catalog_manager" {
+				permissions = `["catalog.edit","store.view"]`
 			}
 			want := func(name string) string {
 				return `{"id":"` + s.a + `","slug":"store-a","name":"` + name + `","status":"active","published":false,"role":"` + role + `","permissions":` + permissions + `}`

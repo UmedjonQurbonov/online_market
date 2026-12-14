@@ -5,6 +5,13 @@ import { sessionHeaders } from "./session";
 
 export type MyStore = components["schemas"]["Store"];
 
+/** Показывать ли формы каталога. Само изменение проверяет Go API. */
+export function canEditCatalog(store: MyStore): boolean {
+  return (
+    store.status === "active" && store.permissions.includes("catalog.edit")
+  );
+}
+
 /** Магазины пользователя. Сбой API - исключение, а не пустой список. */
 export async function listMyStores(): Promise<MyStore[]> {
   const { data, error, response } = await serverApi().GET("/admin/stores", {

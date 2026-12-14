@@ -28,6 +28,7 @@ type Deps struct {
 	OTP         OTP
 	Sessions    Sessions
 	StoreAdmin  StoreAdmin
+	Catalog     Catalog
 	Platform    Platform
 	InternalKey string
 }
@@ -54,6 +55,12 @@ func NewRouter(d Deps) http.Handler {
 			r.Post("/admin/stores", handleCreateStore(d.StoreAdmin))
 			r.Get("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.ViewStore, handleGetStore))
 			r.Patch("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.EditSettings, handleUpdateStore(d.StoreAdmin)))
+
+			const categories = "/admin/stores/{storeId}/categories"
+			r.Get(categories, inStore(d.StoreAdmin, store.ViewStore, handleListCategories(d.Catalog)))
+			r.Post(categories, inStore(d.StoreAdmin, store.EditCatalog, handleCreateCategory(d.Catalog)))
+			r.Put(categories+"/{categoryId}", inStore(d.StoreAdmin, store.EditCatalog, handleUpdateCategory(d.Catalog)))
+			r.Delete(categories+"/{categoryId}", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteCategory(d.Catalog)))
 		})
 
 		r.Group(func(r chi.Router) {
@@ -105,6 +112,13 @@ const (
 	codeInvalidSlug        = "invalid_slug"
 	codeSlugTaken          = "slug_taken"
 	codeStoreLimitReached  = "store_limit_reached"
+
+	codeInvalidNameTG        = "invalid_name_tg"
+	codeInvalidParent        = "invalid_parent"
+	codeCategoryTooDeep      = "category_too_deep"
+	codeCategoryExists       = "category_exists"
+	codeCategoryNotEmpty     = "category_not_empty"
+	codeCategoryLimitReached = "category_limit_reached"
 )
 
 type errorResponse struct {

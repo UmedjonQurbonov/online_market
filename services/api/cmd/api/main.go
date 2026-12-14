@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/config"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
@@ -60,6 +61,7 @@ func run() error {
 			OTP:         codes,
 			Sessions:    session.NewService(db, session.User),
 			StoreAdmin:  store.NewService(db),
+			Catalog:     catalog.NewService(db),
 			Platform:    platform.NewService(cfg.PlatformAdmins, codes, session.NewService(db, session.Platform), db),
 			InternalKey: cfg.InternalKey,
 		}),

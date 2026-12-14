@@ -25,6 +25,8 @@ const (
 	ViewStore Permission = "store.view"
 	// EditSettings - менять настройки магазина.
 	EditSettings Permission = "settings.edit"
+	// EditCatalog - менять каталог. Смотреть его можно с ViewStore.
+	EditCatalog Permission = "catalog.edit"
 )
 
 // permissions перечисляет роли, которым разрешено действие. Чего здесь нет,
@@ -32,6 +34,7 @@ const (
 var permissions = map[Permission][]Role{
 	ViewStore:    {Owner, Admin, Manager, CatalogManager, Analyst},
 	EditSettings: {Owner, Admin},
+	EditCatalog:  {Owner, Admin, CatalogManager},
 }
 
 // Permissions возвращает все разрешения роли по алфавиту.

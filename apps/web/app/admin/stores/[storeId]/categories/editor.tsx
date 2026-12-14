@@ -1,0 +1,61 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import {
+  categoryName,
+  listCategories,
+  possibleParents,
+  toTree,
+} from "../../../../../lib/categories";
+import { getLang, getMessages } from "../../../../../lib/language";
+import { canEditCatalog, getMyStore } from "../../../../../lib/my-stores";
+import { requireSession } from "../../../../../lib/session";
+import { AdminHeader } from "../../../header";
+import { CategoryForm, DeleteCategoryForm } from "./form";
+
+type Props = { storeId: string; categoryId?: string };
+
+/** Страница новой (без categoryId) или существующей категории. */
+export async function CategoryEditor({ storeId, categoryId }: Props) {
+  const session = await requireSession("user");
+  const store = (await getMyStore(storeId)) ?? notFound();
+  const list = `/stores/${store.id}/categories`;
+  if (!canEditCatalog(store)) {
+    redirect(list);
+  }
+  const lang = await getLang();
+  const t = await getMessages();
+  const tree = toTree(await listCategories(store.id), lang);
+  const category = tree.find((item) => item.id === categoryId);
+  if (categoryId && !category) {
+    notFound();
+  }
+  const ids = {
+    csrfToken: session.csrf_token,
+    storeId: store.id,
+    categoryId: category?.id,
+  };
+  return (
+    <>
+      <AdminHeader session={session} />
+      <main className="narrow">
+        <Link href={list}>{t.categories}</Link>
+        <h1>{category ? categoryName(category, lang) : t.newCategory}</h1>
+        <CategoryForm
+          key={category?.id}
+          {...ids}
+          initial={{
+            nameRu: category?.name_ru ?? "",
+            nameTg: category?.name_tg ?? "",
+            parentId: category?.parent_id ?? "",
+          }}
+          parents={possibleParents(tree, category?.id).map((item) => ({
+            id: item.id,
+            // Отступ в списке выбора: CSS на option действует не везде.
+            name: "— ".repeat(item.level - 1) + categoryName(item, lang),
+          }))}
+        />
+        {category && <DeleteCategoryForm {...ids} />}
+      </main>
+    </>
+  );
+}

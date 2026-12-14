@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  categoryName,
+  listCategories,
+  toTree,
+} from "../../../../../lib/categories";
+import { getLang, getMessages } from "../../../../../lib/language";
+import { canEditCatalog, getMyStore } from "../../../../../lib/my-stores";
+import { requireSession } from "../../../../../lib/session";
+import { AdminHeader } from "../../../header";
+import { StoreHeader } from "../store-header";
+
+type Props = { params: Promise<{ storeId: string }> };
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getMessages()).categories };
+}
+
+export default async function CategoriesPage({ params }: Props) {
+  const session = await requireSession("user");
+  const store = (await getMyStore((await params).storeId)) ?? notFound();
+  const lang = await getLang();
+  const t = await getMessages();
+  const tree = toTree(await listCategories(store.id), lang);
+  const canEdit = canEditCatalog(store);
+  const path = `/stores/${store.id}/categories`;
+  return (
+    <>
+      <AdminHeader session={session} />
+      <main className="narrow">
+        <StoreHeader store={store} section="categories" />
+        {tree.length === 0 && <p>{t.noCategories}</p>}
+        <ul className="stores">
+          {tree.map((category) => (
+            <li key={category.id} data-level={category.level}>
+              {canEdit ? (
+                <Link href={`${path}/${category.id}`}>
+                  {categoryName(category, lang)}
+                </Link>
+              ) : (
+                <b>{categoryName(category, lang)}</b>
+              )}
+              {!category.name_tg && <span>{t.noTranslation}</span>}
+            </li>
+          ))}
+        </ul>
+        {canEdit && (
+          <Link href={`${path}/new`} className="button">
+            {t.addCategory}
+          </Link>
+        )}
+      </main>
+    </>
+  );
+}

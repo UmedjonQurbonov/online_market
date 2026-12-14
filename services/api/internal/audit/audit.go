@@ -22,9 +22,13 @@ const (
 	PlatformLogout Action = "platform.logout"
 	StoreCreate    Action = "store.create"
 	StoreUpdate    Action = "store.update"
+	CategoryCreate Action = "category.create"
+	CategoryUpdate Action = "category.update"
+	CategoryDelete Action = "category.delete"
 )
 
-// Change - прежнее и новое значение поля. У созданного объекта прежнего нет.
+// Change - прежнее и новое значение поля. У созданного
+// объекта прежнего нет, у удалённого новое - null.
 type Change struct {
 	Old any `json:"old,omitempty"`
 	New any `json:"new"`

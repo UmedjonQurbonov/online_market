@@ -102,7 +102,7 @@ func (s *Service) Get(ctx context.Context, userID, storeID pgtype.UUID) (Store, 
 
 // Create создаёт неопубликованный магазин, владельцем становится userID.
 func (s *Service) Create(ctx context.Context, userID pgtype.UUID, slug, name string) (Store, error) {
-	name, err := cleanName(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return Store{}, err
 	}
@@ -162,7 +162,7 @@ func ValidSlug(slug string) bool {
 // Rename меняет название от имени userID и возвращает его в сохранённом виде.
 // Право EditSettings проверяет вызывающий код.
 func (s *Service) Rename(ctx context.Context, userID, storeID pgtype.UUID, name string) (string, error) {
-	name, err := cleanName(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return "", err
 	}
@@ -189,7 +189,9 @@ func (s *Service) Rename(ctx context.Context, userID, storeID pgtype.UUID, name 
 	return name, nil
 }
 
-func cleanName(name string) (string, error) {
+// CleanName убирает пробелы по краям и проверяет название: от 1 до 100 символов
+// без управляющих. Иначе возвращает ErrInvalidName.
+func CleanName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	// encoding/json заменяет байты не в UTF-8 на RuneError, то есть текст уже испорчен.
 	if name == "" || strings.ContainsRune(name, utf8.RuneError) || utf8.RuneCountInString(name) > maxNameLength ||

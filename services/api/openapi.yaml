@@ -336,6 +336,199 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/categories:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCategories
+      summary: Все категории магазина
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Плоский список, возможно пустой
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или категории нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createCategory
+      summary: Создать категорию
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "201":
+          description: Категория создана
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          description: invalid_name (русское название), invalid_name_tg, invalid_parent, category_too_deep или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или достигнут лимит (category_limit_reached)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или категории нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: В этом разделе уже есть категория с таким названием (category_exists)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/categories/{categoryId}:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateCategory
+      summary: Заменить названия и место категории
+      description: Подкатегории переезжают вместе с категорией.
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "200":
+          description: Категория сохранена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          description: invalid_name (русское название), invalid_name_tg, invalid_parent, category_too_deep или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или категории нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: В этом разделе уже есть категория с таким названием (category_exists)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCategory
+      summary: Удалить категорию без подкатегорий
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Категория удалена
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или категории нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: У категории есть подкатегории (category_not_empty)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /platform/login:
     post:
       operationId: platformLogin
@@ -477,6 +670,12 @@ components:
             - invalid_slug
             - slug_taken
             - store_limit_reached
+            - invalid_name_tg
+            - invalid_parent
+            - category_too_deep
+            - category_exists
+            - category_not_empty
+            - category_limit_reached
     Store:
       type: object
       additionalProperties: false
@@ -501,7 +700,7 @@ components:
           type: array
           items:
             type: string
-            enum: [store.view, settings.edit]
+            enum: [store.view, settings.edit, catalog.edit]
     StoreList:
       type: object
       additionalProperties: false
@@ -511,6 +710,48 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Store"
+    Category:
+      type: object
+      additionalProperties: false
+      required: [id, parent_id, name_ru, name_tg]
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: null у категории верхнего уровня
+        name_ru:
+          type: string
+        name_tg:
+          type: string
+          description: Пустая строка, если перевода нет
+    CategoryList:
+      type: object
+      additionalProperties: false
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/Category"
+    CategoryRequest:
+      type: object
+      additionalProperties: false
+      required: [name_ru]
+      properties:
+        parent_id:
+          type: string
+          nullable: true
+          description: Без него категория окажется на верхнем уровне
+        name_ru:
+          type: string
+          description: От 1 до 100 символов
+        name_tg:
+          type: string
+          description: До 100 символов, можно не указывать
     CreateStoreRequest:
       type: object
       additionalProperties: false

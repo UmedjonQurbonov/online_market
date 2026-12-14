@@ -27,6 +27,15 @@ type AuthIdentity struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type Category struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	ParentID  pgtype.UUID
+	NameRu    string
+	NameTg    string
+	CreatedAt pgtype.Timestamptz
+}
+
 type OtpCode struct {
 	Phone      string
 	CodeHmac   []byte

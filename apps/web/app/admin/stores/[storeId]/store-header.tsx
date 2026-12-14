@@ -1,0 +1,35 @@
+import Link from "next/link";
+import { getMessages } from "../../../../lib/language";
+import type { MyStore } from "../../../../lib/my-stores";
+
+type Props = { store: MyStore; section: "settings" | "categories" };
+
+/** Название магазина и его разделы. */
+export async function StoreHeader({ store, section }: Props) {
+  const t = await getMessages();
+  const current = (name: Props["section"]) =>
+    name === section ? "page" : undefined;
+  return (
+    <>
+      <Link href="/">{t.allStores}</Link>
+      <h1>{store.name}</h1>
+      {store.status !== "active" && (
+        <p className="message">{t.statuses[store.status]}</p>
+      )}
+      <nav className="sections">
+        <Link
+          href={`/stores/${store.id}`}
+          aria-current={current("settings")}
+        >
+          {t.settingsShort}
+        </Link>
+        <Link
+          href={`/stores/${store.id}/categories`}
+          aria-current={current("categories")}
+        >
+          {t.categories}
+        </Link>
+      </nav>
+    </>
+  );
+}

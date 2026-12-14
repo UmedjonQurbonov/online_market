@@ -1,0 +1,124 @@
+import type { IncomingMessage } from "node:http";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { listCategories } from "../../../lib/categories";
+import { startApi, stopApi } from "../../../lib/test-api";
+import { deleteCategory, saveCategory } from "./categories";
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({ get: () => ({ value: "secret-token" }) }),
+}));
+
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
+}));
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(async () => {
+  await stopApi();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+async function apiResponds(status: number, body: object | null) {
+  const received: { request: IncomingMessage; body: string }[] = [];
+  await startApi(async (request, response) => {
+    let text = "";
+    for await (const chunk of request) text += chunk;
+    received.push({ request, body: text });
+    response.writeHead(status, { "Content-Type": "application/json" });
+    response.end(body ? JSON.stringify(body) : undefined);
+  });
+  return received;
+}
+
+const EMPTY = { nameRu: "", nameTg: "", parentId: "" };
+const fields = {
+  csrf_token: "csrf",
+  store_id: "s1",
+  category_id: "",
+  name_ru: "Цемент",
+  name_tg: "Семент",
+  parent_id: "",
+};
+
+function formOf(values: Record<string, string>) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(values)) form.set(name, value);
+  return form;
+}
+
+test.each([
+  ["", "", "POST /admin/stores/s1/categories", null],
+  ["c1", "p1", "PUT /admin/stores/s1/categories/c1", "p1"],
+])(
+  "сохранение: category_id=%j, parent_id=%j",
+  async (category_id, parent_id, line, parent) => {
+    const received = await apiResponds(200, { id: "c1" });
+    await expect(
+      saveCategory(EMPTY, formOf({ ...fields, category_id, parent_id })),
+    ).rejects.toThrow("REDIRECT /stores/s1/categories");
+    const [{ request, body }] = received;
+    expect(`${request.method} ${request.url}`).toBe(line);
+    expect(request.headers.authorization).toBe("Bearer secret-token");
+    expect(request.headers["x-csrf-token"]).toBe("csrf");
+    expect(JSON.parse(body)).toEqual({
+      name_ru: "Цемент",
+      name_tg: "Семент",
+      parent_id: parent,
+    });
+  },
+);
+
+test.each([
+  [400, "invalid_name"],
+  [400, "invalid_name_tg"],
+  [400, "invalid_parent"],
+  [400, "category_too_deep"],
+  [409, "category_exists"],
+  [403, "category_limit_reached"],
+])("ошибка %s %s сохраняет введённое", async (status, code) => {
+  await apiResponds(status, { code });
+  expect(
+    await saveCategory(EMPTY, formOf({ ...fields, parent_id: "p1" })),
+  ).toEqual({
+    nameRu: "Цемент",
+    nameTg: "Семент",
+    parentId: "p1",
+    error: code,
+  });
+});
+
+test("удаление", async () => {
+  const received = await apiResponds(204, null);
+  const form = formOf({ ...fields, category_id: "c1" });
+  await expect(deleteCategory({}, form)).rejects.toThrow(
+    "REDIRECT /stores/s1/categories",
+  );
+  const { request } = received[0];
+  expect(`${request.method} ${request.url}`).toBe(
+    "DELETE /admin/stores/s1/categories/c1",
+  );
+  expect(request.headers["x-csrf-token"]).toBe("csrf");
+  await stopApi();
+  await apiResponds(409, { code: "category_not_empty" });
+  expect(await deleteCategory({}, form)).toEqual({
+    error: "category_not_empty",
+  });
+});
+
+test("без сессии открывается вход, а сбой API - исключение", async () => {
+  await apiResponds(401, { code: "unauthenticated" });
+  await expect(listCategories("s1")).rejects.toThrow("REDIRECT /login");
+  await expect(saveCategory(EMPTY, formOf(fields))).rejects.toThrow(
+    "REDIRECT /login",
+  );
+  await stopApi();
+  await apiResponds(500, { code: "internal" });
+  await expect(listCategories("s1")).rejects.toThrow("HTTP 500");
+});
