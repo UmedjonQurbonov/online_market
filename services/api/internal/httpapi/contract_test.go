@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -36,7 +37,7 @@ func TestRoutesMatchContract(t *testing.T) {
 			documented = append(documented, method+" "+path)
 		}
 	}
-	err := chi.Walk(NewRouter(fakeDatabase{}, nil, testInternalKey).(chi.Routes),
+	err := chi.Walk(NewRouter(fakeDatabase{}, nil, nil, testInternalKey).(chi.Routes),
 		func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 			actual = append(actual, method+" "+route)
 			return nil
@@ -54,16 +55,25 @@ func TestRoutesMatchContract(t *testing.T) {
 // request выполняет запрос от имени Next.js и сверяет ответ с openapi.yaml.
 func request(t *testing.T, router http.Handler, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	return requestWithKey(t, router, method, path, testInternalKey)
+	return requestWithKey(t, router, method, path, "", testInternalKey)
 }
 
-func requestWithKey(t *testing.T, router http.Handler, method, path, key string) *httptest.ResponseRecorder {
+// post отправляет JSON от имени Next.js и сверяет ответ с openapi.yaml.
+func post(t *testing.T, router http.Handler, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	return requestWithKey(t, router, http.MethodPost, path, body, testInternalKey)
+}
+
+func requestWithKey(t *testing.T, router http.Handler, method, path, body, key string) *httptest.ResponseRecorder {
 	t.Helper()
 	contract, err := gorillamux.NewRouter(loadContract(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(method, path, nil)
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	if key != "" {
 		req.Header.Set(internalKeyHeader, key)
 	}

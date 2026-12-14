@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -58,4 +59,23 @@ func (db *DB) WithTenantTx(ctx context.Context, tenantID pgtype.UUID, fn func(tx
 // GetPublicStoreBySlug ищет опубликованный магазин до установки контекста.
 func (db *DB) GetPublicStoreBySlug(ctx context.Context, slug string) (queries.GetPublicStoreBySlugRow, error) {
 	return queries.New(db.pool).GetPublicStoreBySlug(ctx, slug)
+}
+
+// SaveOTP сохраняет код входа вместо прежнего кода этого номера.
+func (db *DB) SaveOTP(ctx context.Context, phone string, codeHMAC []byte, ttl time.Duration) error {
+	return queries.New(db.pool).SaveOTP(ctx, queries.SaveOTPParams{
+		Phone:    phone,
+		CodeHmac: codeHMAC,
+		Ttl:      pgtype.Interval{Microseconds: ttl.Microseconds(), Valid: true},
+	})
+}
+
+// UseOTP учитывает попытку и гасит верный код. Возвращает pgx.ErrNoRows, если
+// действующего кода нет.
+func (db *DB) UseOTP(ctx context.Context, phone string, codeHMAC []byte, maxAttempts int32) (bool, error) {
+	return queries.New(db.pool).UseOTP(ctx, queries.UseOTPParams{
+		Phone:       phone,
+		CodeHmac:    codeHMAC,
+		MaxAttempts: maxAttempts,
+	})
 }

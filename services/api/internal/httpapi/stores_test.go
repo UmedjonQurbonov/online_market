@@ -25,7 +25,7 @@ func TestPublicStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	router := NewRouter(db.App, db.App, testInternalKey)
+	router := NewRouter(db.App, db.App, nil, testInternalKey)
 
 	t.Run("published", func(t *testing.T) {
 		rec := request(t, router, http.MethodGet, "/public/stores/open-store")
@@ -62,7 +62,7 @@ func (brokenStores) GetPublicStoreBySlug(context.Context, string) (queries.GetPu
 }
 
 func TestPublicStoreDatabaseError(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, brokenStores{}, testInternalKey)
+	router := NewRouter(fakeDatabase{}, brokenStores{}, nil, testInternalKey)
 	rec := request(t, router, http.MethodGet, "/public/stores/open-store")
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want 500", rec.Code)

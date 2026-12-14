@@ -54,6 +54,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /auth/otp:
+    post:
+      operationId: sendOtp
+      summary: Отправить код входа на номер телефона
+      description: Новый код заменяет прежний. Ответ не зависит от того, зарегистрирован ли номер.
+      security:
+        - internalKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendOtpRequest"
+      responses:
+        "204":
+          description: Код отправлен
+        "400":
+          description: invalid_phone, unsupported_country или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Провайдер не принял SMS (sms_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/otp/verify:
+    post:
+      operationId: verifyOtp
+      summary: Проверить код входа
+      description: Верный код принимается один раз. Сессия пока не создаётся.
+      security:
+        - internalKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyOtpRequest"
+      responses:
+        "204":
+          description: Код верный
+        "400":
+          description: >-
+            invalid_code (неверный, истёкший или использованный код, исчерпаны
+            попытки), invalid_phone, unsupported_country или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     internalKey:
@@ -76,7 +144,33 @@ components:
       properties:
         code:
           type: string
-          enum: [not_found, internal, invalid_internal_key]
+          enum:
+            - not_found
+            - internal
+            - invalid_internal_key
+            - invalid_request
+            - invalid_phone
+            - unsupported_country
+            - invalid_code
+            - sms_unavailable
+    SendOtpRequest:
+      type: object
+      additionalProperties: false
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          description: Номер Таджикистана в любой обычной записи
+    VerifyOtpRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, code]
+      properties:
+        phone:
+          type: string
+        code:
+          type: string
+          description: 6 цифр из SMS
     PublicStore:
       type: object
       additionalProperties: false

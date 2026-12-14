@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	defaultAddr          = "127.0.0.1:8090"
-	minInternalKeyLength = 32
+	defaultAddr     = "127.0.0.1:8090"
+	minSecretLength = 32
 	// devPrefix отмечает секреты из .env.example. Они лежат в публичном
 	// репозитории, поэтому в production не принимаются.
 	devPrefix = "dev-"
@@ -20,6 +20,7 @@ type Config struct {
 	Addr        string
 	DatabaseURL string
 	InternalKey string
+	OTPSecret   string
 }
 
 // Load читает и проверяет настройки. Без APP_ENV действуют правила production:
@@ -34,19 +35,39 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("APP_ENV must be development or production, got %q", env)
 	}
 
-	cfg := Config{
-		Addr:        getenv("API_ADDR"),
-		DatabaseURL: getenv("DATABASE_URL"),
-		InternalKey: getenv("API_INTERNAL_KEY"),
-	}
+	cfg := Config{Addr: getenv("API_ADDR"), DatabaseURL: getenv("DATABASE_URL")}
 	if cfg.Addr == "" {
 		cfg.Addr = defaultAddr
 	}
-	if len(cfg.InternalKey) < minInternalKeyLength {
-		return Config{}, fmt.Errorf("API_INTERNAL_KEY must be at least %d bytes (see .env.example)", minInternalKeyLength)
+
+	var err error
+	if cfg.InternalKey, err = secret(getenv, "API_INTERNAL_KEY", production); err != nil {
+		return Config{}, err
 	}
-	if production && strings.HasPrefix(cfg.InternalKey, devPrefix) {
-		return Config{}, errors.New("API_INTERNAL_KEY from .env.example is not allowed in production (set APP_ENV=development for local work)")
+	if cfg.OTPSecret, err = secret(getenv, "OTP_SECRET", production); err != nil {
+		return Config{}, err
+	}
+	if cfg.InternalKey == cfg.OTPSecret {
+		return Config{}, errors.New("API_INTERNAL_KEY and OTP_SECRET must differ")
+	}
+
+	// TODO(stage-8): настоящий провайдер. До него API в production не запускается.
+	if provider := getenv("SMS_PROVIDER"); provider != "fake" {
+		return Config{}, fmt.Errorf("SMS_PROVIDER must be fake (other providers are not implemented yet), got %q", provider)
+	}
+	if production {
+		return Config{}, errors.New("SMS_PROVIDER=fake is not allowed in production: it prints login codes")
 	}
 	return cfg, nil
+}
+
+func secret(getenv func(string) string, name string, production bool) (string, error) {
+	value := getenv(name)
+	if len(value) < minSecretLength {
+		return "", fmt.Errorf("%s must be at least %d bytes (see .env.example)", name, minSecretLength)
+	}
+	if production && strings.HasPrefix(value, devPrefix) {
+		return "", fmt.Errorf("%s from .env.example is not allowed in production (set APP_ENV=development for local work)", name)
+	}
+	return value, nil
 }

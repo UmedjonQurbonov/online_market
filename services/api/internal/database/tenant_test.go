@@ -251,7 +251,11 @@ func unprotectedTables(t *testing.T, owner *pgxpool.Pool) []string {
 		FROM pg_class c
 		WHERE c.relnamespace = 'public'::regnamespace
 		  AND c.relkind IN ('r', 'p')
-		  AND c.relname NOT IN ('goose_db_version', 'stores') -- stores проверяется отдельно
+		  AND c.relname NOT IN (
+			'goose_db_version',
+			'stores',   -- проверяется отдельно
+			'otp_codes' -- общая для платформы, без данных магазинов
+		  )
 		  AND NOT (
 			c.relrowsecurity
 			AND c.relowner = 'market_migrator'::regrole

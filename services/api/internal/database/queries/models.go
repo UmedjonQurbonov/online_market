@@ -8,6 +8,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type OtpCode struct {
+	Phone      string
+	CodeHmac   []byte
+	Attempts   int32
+	ExpiresAt  pgtype.Timestamptz
+	ConsumedAt pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
+}
+
 type Store struct {
 	ID          pgtype.UUID
 	Slug        string

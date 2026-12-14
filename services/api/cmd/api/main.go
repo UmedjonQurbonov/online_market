@@ -15,6 +15,8 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/config"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -41,9 +43,12 @@ func run() error {
 	}
 	defer db.Close()
 
+	// config.Load допускает этот провайдер только в разработке.
+	codes := otp.NewService(db, sms.Fake{Out: os.Stdout}, cfg.OTPSecret)
+
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewRouter(db, db, cfg.InternalKey),
+		Handler:           httpapi.NewRouter(db, db, codes, cfg.InternalKey),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

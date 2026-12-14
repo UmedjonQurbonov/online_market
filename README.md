@@ -60,7 +60,9 @@ CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверя�
 
 Все переменные описаны в [.env.example](.env.example). Файл `.env` не попадает в git.
 
-Все маршруты API, кроме `/health`, принимают только запросы с заголовком `X-Internal-Key`. Значение `API_INTERNAL_KEY` должно совпадать у Next.js и Go. Ключ для production: `openssl rand -hex 32`.
+Все маршруты API, кроме `/health`, принимают только запросы с заголовком `X-Internal-Key`. Значение `API_INTERNAL_KEY` должно совпадать у Next.js и Go. Секреты для production: `openssl rand -hex 32`.
+
+SMS пока не отправляются: `SMS_PROVIDER=fake` печатает код входа в консоль `npm run dev`. Настоящий провайдер появится на этапе 8, до этого API с `APP_ENV=production` не запускается.
 
 ## База данных
 
