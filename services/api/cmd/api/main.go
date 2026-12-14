@@ -12,11 +12,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
 )
 
 const (
-	defaultAddr     = "127.0.0.1:8080"
+	defaultAddr     = "127.0.0.1:8090"
 	shutdownTimeout = 10 * time.Second
 )
 
@@ -36,9 +37,15 @@ func run() error {
 		addr = defaultAddr
 	}
 
+	db, err := database.Open(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.NewRouter(),
+		Handler:           httpapi.NewRouter(db),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

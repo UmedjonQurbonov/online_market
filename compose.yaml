@@ -1,0 +1,25 @@
+# Локальная разработка. Не использовать в production.
+name: online-market
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: online_market
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?скопируйте .env.example в .env}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?скопируйте .env.example в .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?скопируйте .env.example в .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h: во время инициализации сервер слушает только сокет и ещё не готов.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "online_market"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

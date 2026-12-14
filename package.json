@@ -9,17 +9,23 @@
   ],
   "scripts": {
     "dev": "concurrently --kill-others --names api,web \"npm run dev:api\" \"npm run dev:web\"",
-    "dev:api": "go -C services/api run ./cmd/api",
-    "dev:web": "npm run dev --workspace apps/web",
+    "dev:api": "dotenv -- go -C services/api run ./cmd/api",
+    "dev:web": "dotenv -- npm run dev --workspace apps/web",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "dotenv -- go -C services/api tool -modfile=tools.mod goose -dir ../../db/migrations up",
+    "db:rollback": "dotenv -- go -C services/api tool -modfile=tools.mod goose -dir ../../db/migrations down",
+    "db:status": "dotenv -- go -C services/api tool -modfile=tools.mod goose -dir ../../db/migrations status",
     "build": "npm run build:api && npm run build:web",
     "build:api": "go -C services/api build -o bin/ ./cmd/api",
     "build:web": "npm run build --workspace apps/web",
     "lint": "go -C services/api vet ./... && npm run lint --workspace apps/web",
     "typecheck": "npm run typecheck --workspace apps/web",
-    "test": "go -C services/api test ./... && npm run test --workspace apps/web",
+    "test": "dotenv -- go -C services/api test -count=1 ./... && npm run test --workspace apps/web",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "dotenv-cli": "^11.1.0"
   }
 }

@@ -6,17 +6,21 @@ SaaS-платформа интернет-магазинов. Сейчас идё
 
 ## Запуск
 
-Нужны Go 1.26.1+ и Node.js 22.12+.
+Нужны Go 1.26.1+, Node.js 22.12+ и запущенный Docker.
 
 ```sh
+cp .env.example .env
 npm ci
+npm run db:up
+npm run db:migrate
 npm run dev
 ```
 
-- Веб: http://localhost:3000 (показывает, отвечает ли API)
-- API: http://127.0.0.1:8080/health
+- Веб: http://localhost:3000 (показывает, работает ли API)
+- API: http://127.0.0.1:8090/health (`200`, если база отвечает, иначе `503`)
+- PostgreSQL: `127.0.0.1:5434`, база `online_market`
 
-Остановка: `Ctrl+C`.
+Остановка: `Ctrl+C`, затем `npm run db:down`. Данные базы сохраняются.
 
 ## Команды
 
@@ -24,17 +28,27 @@ npm run dev
 |---|---|
 | `npm run dev` | Запускает API и веб вместе |
 | `npm run dev:api`, `npm run dev:web` | Запускает одну часть |
-| `npm test` | Тесты Go и frontend |
+| `npm run db:up`, `npm run db:down` | Запускает и останавливает PostgreSQL |
+| `npm run db:migrate` | Применяет новые миграции |
+| `npm run db:rollback` | Откатывает последнюю миграцию |
+| `npm run db:status` | Показывает состояние миграций |
+| `npm test` | Тесты Go и frontend; нужна база с миграциями |
 | `npm run lint` | `go vet` и ESLint |
 | `npm run typecheck` | Проверка типов TypeScript |
 | `npm run build` | Production-сборка |
 | `npm run check` | Все проверки и сборка |
 
-## Переменные окружения
+## Настройки
 
-Обе необязательны.
+Все переменные описаны в [.env.example](.env.example). Файл `.env` не попадает в git.
 
-| Переменная | Кто читает | По умолчанию |
-|---|---|---|
-| `API_ADDR` | Go API: адрес, который он слушает | `127.0.0.1:8080` |
-| `API_URL` | Next.js: адрес Go API | `http://127.0.0.1:8080` |
+## База данных
+
+- `market_migrator` владеет базой и выполняет миграции.
+- `market_app` используется в Go API. Она не может менять схему и обходить RLS.
+
+Роли и их пароли создаются один раз, вместе с пустым томом. Если изменить пароли в `.env`, базу нужно создать заново. **Эта команда удаляет все локальные данные Online Market:**
+
+```sh
+docker compose down --volumes
+```

@@ -2,19 +2,28 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
+const healthTimeout = 2 * time.Second
+
+// Database - то, что нужно маршрутам от базы данных.
+type Database interface {
+	Ping(ctx context.Context) error
+}
+
 // NewRouter собирает маршруты API.
-func NewRouter() http.Handler {
+func NewRouter(db Database) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
-	r.Get("/health", handleHealth)
+	r.Get("/health", handleHealth(db))
 	return r
 }
 
@@ -22,11 +31,21 @@ type healthResponse struct {
 	Status string `json:"status"`
 }
 
-// handleHealth сообщает, что процесс API запущен и отвечает.
-// TODO(stage-1): проверка PostgreSQL появится вместе с базой в Foundation-02.
-func handleHealth(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
+// handleHealth сообщает, готов ли API работать: отвечает ли PostgreSQL.
+// Причина сбоя попадает только в лог, а не в ответ.
+func handleHealth(db Database) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), healthTimeout)
+		defer cancel()
+
+		w.Header().Set("Cache-Control", "no-store")
+		if err := db.Ping(ctx); err != nil {
+			slog.Error("health check: database unavailable", "error", err)
+			writeJSON(w, http.StatusServiceUnavailable, healthResponse{Status: "unavailable"})
+			return
+		}
+		writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
+	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

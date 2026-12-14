@@ -1,8 +1,8 @@
-const DEFAULT_API_URL = "http://127.0.0.1:8080";
+const DEFAULT_API_URL = "http://127.0.0.1:8090";
 const TIMEOUT_MS = 3000;
 
 /**
- * Проверяет, отвечает ли Go API. Вызывается только на сервере Next.js.
+ * Проверяет, работает ли Go API вместе с базой данных. Вызывается только на сервере Next.js.
  * TODO(stage-1): заменить на клиент, сгенерированный из OpenAPI (Foundation-03).
  */
 export async function isApiHealthy(): Promise<boolean> {
