@@ -1,40 +1,43 @@
-package database
+package database_test
 
 import (
 	"errors"
-	"os"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/testdb"
 )
 
+const insufficientPrivilege = "42501"
+
+func pgError(err error) pgconn.PgError {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return *pgErr
+	}
+	return pgconn.PgError{}
+}
+
 func TestOpenRequiresURL(t *testing.T) {
-	if _, err := Open(t.Context(), ""); err == nil {
+	if _, err := database.Open(t.Context(), ""); err == nil {
 		t.Fatal("Open with empty URL succeeded, want error")
 	}
 }
 
-// Проверяет роль приложения на настоящей базе с применёнными миграциями.
 func TestAppRoleIsRestricted(t *testing.T) {
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		t.Skip("DATABASE_URL is not set")
-	}
+	db := testdb.New(t)
 	ctx := t.Context()
-	pool, err := Open(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
 
-	var privileged, ownsDatabase, canUseSchema bool
-	err = pool.QueryRow(ctx, `
+	var privileged, ownsDatabase bool
+	err := db.App.QueryRow(ctx, `
 		SELECT r.rolsuper OR r.rolbypassrls OR r.rolcreaterole,
-		       pg_has_role(current_user, d.datdba, 'MEMBER'),
-		       has_schema_privilege('public', 'USAGE')
+		       pg_has_role(current_user, d.datdba, 'MEMBER')
 		FROM pg_roles r, pg_database d
 		WHERE r.rolname = current_user AND d.datname = current_database()`,
-	).Scan(&privileged, &ownsDatabase, &canUseSchema)
+	).Scan(&privileged, &ownsDatabase)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,18 +47,43 @@ func TestAppRoleIsRestricted(t *testing.T) {
 	if ownsDatabase {
 		t.Error("app role owns the database")
 	}
-	if !canUseSchema {
-		t.Error("app role cannot use schema public: are migrations applied?")
-	}
 
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
+	for _, sql := range []string{
+		"CREATE TABLE public.must_not_exist (id int)",
+		"INSERT INTO stores (slug, name) VALUES ('by-app', 'x')",
+	} {
+		if _, err := db.App.Exec(ctx, sql); pgError(err).Code != insufficientPrivilege {
+			t.Errorf("%s: error = %v, want %s", sql, err, insufficientPrivilege)
+		}
 	}
-	defer tx.Rollback(ctx)
-	_, err = tx.Exec(ctx, "CREATE TABLE public.must_not_exist (id int)")
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
-		t.Errorf("CREATE TABLE error = %v, want insufficient_privilege (42501)", err)
+}
+
+func TestStoreSlugRules(t *testing.T) {
+	db := testdb.New(t)
+	tests := []struct{ slug, constraint string }{
+		{"abc", ""},
+		{"stroy-market-24", ""},
+		{strings.Repeat("a", 40), ""},
+		{"abc", "stores_slug_key"},
+		{"ab", "stores_slug_format"},
+		{strings.Repeat("a", 41), "stores_slug_format"},
+		{"Abc", "stores_slug_format"},
+		{"магазин", "stores_slug_format"},
+		{"-abc", "stores_slug_format"},
+		{"abc-", "stores_slug_format"},
+		{"xn--abc", "stores_slug_format"},
+		{"a.bc", "stores_slug_format"},
+		{"abc\n", "stores_slug_format"},
+		{"app", "stores_slug_reserved"},
+		{"www", "stores_slug_reserved"},
+	}
+	for _, tt := range tests {
+		_, err := db.Owner.Exec(t.Context(), "INSERT INTO stores (slug, name) VALUES ($1, 'x')", tt.slug)
+		if tt.constraint == "" && err != nil {
+			t.Errorf("slug %q rejected: %v", tt.slug, err)
+		}
+		if got := pgError(err).ConstraintName; got != tt.constraint {
+			t.Errorf("slug %q: constraint = %q, want %q", tt.slug, got, tt.constraint)
+		}
 	}
 }

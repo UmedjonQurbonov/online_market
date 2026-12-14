@@ -20,10 +20,11 @@ type Database interface {
 }
 
 // NewRouter собирает маршруты API.
-func NewRouter(db Database) http.Handler {
+func NewRouter(db Database, stores StoreFinder) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Get("/health", handleHealth(db))
+	r.Get("/public/stores/{slug}", handlePublicStore(stores))
 	return r
 }
 
@@ -46,6 +47,20 @@ func handleHealth(db Database) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
 	}
+}
+
+// Коды ошибок API. Текст для пользователя выбирает frontend на нужном языке.
+const (
+	codeNotFound = "not_found"
+	codeInternal = "internal"
+)
+
+type errorResponse struct {
+	Code string `json:"code"`
+}
+
+func writeError(w http.ResponseWriter, status int, code string) {
+	writeJSON(w, status, errorResponse{Code: code})
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

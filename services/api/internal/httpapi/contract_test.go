@@ -1,7 +1,8 @@
 package httpapi
 
 import (
-	"errors"
+	"bytes"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -33,7 +34,7 @@ func TestRoutesMatchContract(t *testing.T) {
 			documented = append(documented, method+" "+path)
 		}
 	}
-	err := chi.Walk(NewRouter(fakeDatabase{}).(chi.Routes),
+	err := chi.Walk(NewRouter(fakeDatabase{}, nil).(chi.Routes),
 		func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 			actual = append(actual, method+" "+route)
 			return nil
@@ -48,34 +49,31 @@ func TestRoutesMatchContract(t *testing.T) {
 	}
 }
 
-func TestHealthResponsesMatchContract(t *testing.T) {
+// request выполняет запрос и сверяет ответ с openapi.yaml.
+func request(t *testing.T, router http.Handler, method, path string) *httptest.ResponseRecorder {
+	t.Helper()
 	contract, err := gorillamux.NewRouter(loadContract(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, db := range map[string]Database{
-		"ok":          fakeDatabase{},
-		"unavailable": fakeDatabase{err: errors.New("down")},
-	} {
-		t.Run(name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/health", nil)
-			route, params, err := contract.FindRoute(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			rec := request(db, http.MethodGet, "/health")
-			err = openapi3filter.ValidateResponse(t.Context(), &openapi3filter.ResponseValidationInput{
-				RequestValidationInput: &openapi3filter.RequestValidationInput{
-					Request: req, PathParams: params, Route: route,
-				},
-				Status:  rec.Code,
-				Header:  rec.Header(),
-				Body:    rec.Result().Body,
-				Options: &openapi3filter.Options{IncludeResponseStatus: true},
-			})
-			if err != nil {
-				t.Error(err)
-			}
-		})
+	req := httptest.NewRequest(method, path, nil)
+	route, params, err := contract.FindRoute(req)
+	if err != nil {
+		t.Fatal(err)
 	}
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	err = openapi3filter.ValidateResponse(t.Context(), &openapi3filter.ResponseValidationInput{
+		RequestValidationInput: &openapi3filter.RequestValidationInput{
+			Request: req, PathParams: params, Route: route,
+		},
+		Status:  rec.Code,
+		Header:  rec.Header(),
+		Body:    io.NopCloser(bytes.NewReader(rec.Body.Bytes())),
+		Options: &openapi3filter.Options{IncludeResponseStatus: true},
+	})
+	if err != nil {
+		t.Errorf("response does not match openapi.yaml: %v", err)
+	}
+	return rec
 }

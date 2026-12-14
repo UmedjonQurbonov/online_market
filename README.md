@@ -32,8 +32,8 @@ npm run dev
 | `npm run db:migrate` | Применяет новые миграции |
 | `npm run db:rollback` | Откатывает последнюю миграцию |
 | `npm run db:status` | Показывает состояние миграций |
-| `npm run generate` | Обновляет TypeScript-клиент из OpenAPI |
-| `npm test` | Тесты Go и frontend; нужна база с миграциями |
+| `npm run generate` | Обновляет TypeScript-клиент (OpenAPI) и Go-код запросов (sqlc) |
+| `npm test` | Тесты Go и frontend; нужен запущенный PostgreSQL |
 | `npm run lint` | `go vet` и ESLint |
 | `npm run typecheck` | Проверка типов TypeScript |
 | `npm run build` | Production-сборка |
@@ -47,6 +47,12 @@ npm run dev
 
 CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверяет форматирование, актуальность клиента, миграции на пустой базе, lint, типы, тесты и сборку.
 
+## Изменение базы
+
+1. Добавьте миграцию в [db/migrations](db/migrations) и выдайте в ней права роли `market_app`.
+2. Добавьте запрос в [db/queries](db/queries) и выполните `npm run generate`.
+3. Выполните `npm run db:migrate`.
+
 ## Настройки
 
 Все переменные описаны в [.env.example](.env.example). Файл `.env` не попадает в git.
@@ -54,6 +60,7 @@ CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверя�
 ## База данных
 
 - `market_migrator` владеет базой и выполняет миграции.
+- Тесты создают отдельные базы `test_*` и удаляют их, база разработки не меняется.
 - `market_app` используется в Go API. Она не может менять схему и обходить RLS.
 
 Роли и их пароли создаются один раз, вместе с пустым томом. Если изменить пароли в `.env`, базу нужно создать заново. **Эта команда удаляет все локальные данные Online Market:**

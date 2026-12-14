@@ -21,8 +21,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /public/stores/{slug}:
+    get:
+      operationId: getPublicStore
+      summary: Данные магазина для витрины
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Магазин опубликован
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicStore"
+        "404":
+          description: Магазина нет, он не опубликован или заблокирован
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [not_found, internal]
+    PublicStore:
+      type: object
+      additionalProperties: false
+      required: [slug, name]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
     Health:
       type: object
       additionalProperties: false

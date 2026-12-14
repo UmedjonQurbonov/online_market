@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
 )
 
@@ -45,7 +46,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.NewRouter(db),
+		Handler:           httpapi.NewRouter(db, queries.New(db)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

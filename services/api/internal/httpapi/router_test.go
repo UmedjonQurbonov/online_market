@@ -13,14 +13,8 @@ type fakeDatabase struct{ err error }
 
 func (db fakeDatabase) Ping(context.Context) error { return db.err }
 
-func request(db Database, method, path string) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	NewRouter(db).ServeHTTP(rec, httptest.NewRequest(method, path, nil))
-	return rec
-}
-
 func TestHealth(t *testing.T) {
-	rec := request(fakeDatabase{}, http.MethodGet, "/health")
+	rec := request(t, NewRouter(fakeDatabase{}, nil), http.MethodGet, "/health")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -38,7 +32,7 @@ func TestHealth(t *testing.T) {
 
 func TestHealthDatabaseUnavailable(t *testing.T) {
 	db := fakeDatabase{err: errors.New("secret connection details")}
-	rec := request(db, http.MethodGet, "/health")
+	rec := request(t, NewRouter(db, nil), http.MethodGet, "/health")
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
@@ -58,8 +52,10 @@ func TestRouterRejectsUnknownRequests(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := request(fakeDatabase{}, tt.method, tt.path).Code; got != tt.want {
-				t.Errorf("status = %d, want %d", got, tt.want)
+			rec := httptest.NewRecorder()
+			NewRouter(fakeDatabase{}, nil).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+			if rec.Code != tt.want {
+				t.Errorf("status = %d, want %d", rec.Code, tt.want)
 			}
 		})
 	}
