@@ -1,10 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { resolveSite } from "./lib/host";
 
+const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
+
 /**
  * Направляет запрос в раздел app/store или app/admin по домену. Внутренний
  * префикс добавляется всегда, поэтому открыть чужой раздел по прямому пути
- * нельзя. Это только маршрутизация: права доступа проверяет Go API.
+ * нельзя. Права доступа проверяет Go API.
+ *
+ * Изменяющие запросы принимаются только со страниц того же сайта (ADR-003).
+ * Встроенной проверки Server Actions мало: она пропускает запросы без Origin.
  */
 export function proxy(request: NextRequest) {
   const platformDomain = process.env.PLATFORM_DOMAIN;
@@ -18,6 +23,12 @@ export function proxy(request: NextRequest) {
     return new NextResponse("Not found", { status: 404 });
   }
   if (site.kind === "root") {
+    // Обычный переход в браузере не имеет Origin. С ним на localhost приходит
+    // сам Next.js, когда готовит ответ на redirect() из Server Action. После
+    // 404 он отвечает обычным перенаправлением.
+    if (request.headers.has("origin")) {
+      return new NextResponse("Not found", { status: 404 });
+    }
     const port = /:\d+$/.exec(host)?.[0] ?? "";
     // Схема берётся из X-Forwarded-Proto, его задаёт внешний reverse proxy.
     const { protocol } = request.nextUrl;
@@ -26,10 +37,23 @@ export function proxy(request: NextRequest) {
     );
   }
 
+  const ownOrigin = `${request.nextUrl.protocol}//${host.toLowerCase()}`;
+  if (
+    !SAFE_METHODS.includes(request.method) &&
+    request.headers.get("origin") !== ownOrigin
+  ) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
+
   const url = request.nextUrl.clone();
   const prefix = site.kind === "admin" ? "/admin" : `/store/${site.slug}`;
   url.pathname = prefix + url.pathname;
-  return NextResponse.rewrite(url);
+  const response = NextResponse.rewrite(url);
+  if (site.kind === "admin") {
+    // Страница магазина не может показать админку во фрейме и украсть клик.
+    response.headers.set("X-Frame-Options", "DENY");
+  }
+  return response;
 }
 
 export const config = {

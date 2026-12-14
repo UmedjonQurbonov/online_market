@@ -68,6 +68,13 @@ test.each([
   expect(response.headers.get("location")).toBe(location);
 });
 
+test("корень перенаправляет только обычные переходы", () => {
+  const request = new NextRequest("http://internal:3000/", {
+    headers: { host: "market.test", origin: "http://app.market.test" },
+  });
+  expect(proxy(request).status).toBe(404);
+});
+
 test("без PLATFORM_DOMAIN запрос не обслуживается", () => {
   vi.stubEnv("PLATFORM_DOMAIN", "");
   expect(() => visit("stroy.market.test")).toThrow("PLATFORM_DOMAIN");
@@ -82,4 +89,50 @@ test.each([
   expect(
     unstable_doesMiddlewareMatch({ config, nextConfig: {}, url }),
   ).toBe(expected);
+});
+
+function submit(host: string, headers: Record<string, string>, method = "POST") {
+  return proxy(
+    new NextRequest("http://internal:3000/login", {
+      method,
+      headers: { host, ...headers },
+    }),
+  );
+}
+
+// На localhost браузер сам не отправляет cookie с чужого поддомена, а в
+// production отправит. Поэтому проверка важна, даже если вручную её не видно.
+test.each([
+  ["нет Origin", {}],
+  ["null", { origin: "null" }],
+  ["магазин", { origin: "http://stroy.market.test" }],
+  ["корень", { origin: "http://market.test" }],
+  ["чужой сайт", { origin: "http://evil.test" }],
+  ["похожий домен", { origin: "http://app.market.test.evil.test" }],
+  ["другая схема", { origin: "https://app.market.test" }],
+  ["другой порт", { origin: "http://app.market.test:8080" }],
+  [
+    "поддельный X-Forwarded-Host",
+    { origin: "http://evil.test", "x-forwarded-host": "evil.test" },
+  ],
+])("изменяющий запрос отклоняется: %s", (_name, headers) => {
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    const response = submit("app.market.test", headers, method);
+    expect(response.status).toBe(403);
+    expect(getRewrittenUrl(response)).toBeNull();
+  }
+});
+
+test("изменяющий запрос со своей страницы проходит", () => {
+  for (const host of ["app.market.test", "app.market.test:3000"]) {
+    const response = submit(host, { origin: `http://${host}` });
+    expect(response.status).toBe(200);
+    expect(getRewrittenUrl(response)).toContain("/admin/login");
+  }
+});
+
+test("админку нельзя показать во фрейме", () => {
+  const header = "x-frame-options";
+  expect(visit("app.market.test").headers.get(header)).toBe("DENY");
+  expect(visit("stroy.market.test").headers.get(header)).toBeNull();
 });

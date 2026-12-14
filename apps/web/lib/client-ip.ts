@@ -13,10 +13,7 @@ export function parseClientIp(forwardedFor: string | null): string {
   return forwardedFor;
 }
 
-/**
- * Заголовок для запросов, которые Go API ограничивает по IP.
- * TODO(stage-3): подключить к запросу кода на странице входа.
- */
+/** Заголовок для запросов, которые Go API ограничивает по IP. */
 export async function clientIpHeader() {
   const forwardedFor = (await headers()).get("x-forwarded-for");
   return { "X-Client-IP": parseClientIp(forwardedFor) };

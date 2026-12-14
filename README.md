@@ -16,7 +16,7 @@ npm run db:migrate
 npm run dev
 ```
 
-- Админка: http://app.localhost:3000 (пока показывает, работает ли API)
+- Админка: http://app.localhost:3000 (вход по номеру телефона, код печатается в консоли `npm run dev`)
 - Витрина: `http://<slug>.localhost:3000` для опубликованного магазина
 - API: http://127.0.0.1:8090/health (`200`, если база отвечает, иначе `503`)
 - PostgreSQL: `127.0.0.1:5434`, база `online_market`

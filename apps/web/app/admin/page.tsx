@@ -1,16 +1,24 @@
-import { connection } from "next/server";
-import { isApiHealthy } from "../../lib/health";
+import { requireSession } from "../../lib/session";
+import { logout } from "./actions";
 
-// Служебная страница: показывает связь Next.js с Go API.
-// TODO(stage-3): заменить входом в админку.
+// TODO(stage-3): список магазинов пользователя. Сейчас страница показывает
+// только, кто вошёл.
 export default async function AdminPage() {
-  await connection(); // проверять API при каждом запросе, а не при сборке
-  const healthy = await isApiHealthy();
-
+  const session = await requireSession();
   return (
-    <main>
-      <h1>Online Market</h1>
-      <p>API: {healthy ? "работает" : "недоступен"}</p>
-    </main>
+    <>
+      <header className="bar">
+        <b>Online Market</b>
+        <span>{session.phone}</span>
+        <form action={logout}>
+          <input type="hidden" name="csrf_token" value={session.csrf_token} />
+          <button className="secondary">Выйти</button>
+        </form>
+      </header>
+      <main>
+        <h1>Вы вошли</h1>
+        <p>Управление магазином появится здесь на следующих этапах.</p>
+      </main>
+    </>
   );
 }
