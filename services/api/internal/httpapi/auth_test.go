@@ -20,11 +20,12 @@ import (
 )
 
 type smsStub struct {
-	phone, code string
-	err         error
+	phone, code, text string
+	err               error
 }
 
 func (s *smsStub) Send(_ context.Context, phone, text string) error {
+	s.text = text
 	s.phone, s.code = phone, regexp.MustCompile(`\d{6}`).FindString(text)
 	return s.err
 }
@@ -101,9 +102,28 @@ func TestOTPFlow(t *testing.T) {
 	}
 }
 
+func TestOTPLanguage(t *testing.T) {
+	db, sms := testdb.New(t), &smsStub{}
+	codes := otp.NewService(db.App, sms, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 10, PerDay: 10})
+	router := NewRouter(db.App, nil, codes, nil, testInternalKey)
+	for body, want := range map[string]string{
+		`{"phone":"918000001"}`:             "Код для входа",
+		`{"phone":"918000002","lang":"ru"}`: "Код для входа",
+		`{"phone":"918000003","lang":"tg"}`: "Рамзи вуруд",
+	} {
+		expect(t, post(t, router, "/auth/otp", body), 204, "")
+		if !strings.Contains(sms.text, want) || len([]rune(sms.text)) > 70 {
+			t.Errorf("%s: text = %q (%d characters), want %q in one SMS", body, sms.text, len([]rune(sms.text)), want)
+		}
+	}
+	for _, lang := range []string{"en", "RU", "tj"} {
+		expect(t, post(t, router, "/auth/otp", `{"phone":"918000004","lang":"`+lang+`"}`), 400, `{"code":"invalid_request"}`)
+	}
+}
+
 type brokenOTP struct{}
 
-func (brokenOTP) Send(context.Context, string, netip.Prefix) error {
+func (brokenOTP) Send(context.Context, string, netip.Prefix, otp.Lang) error {
 	return errors.New("secret details")
 }
 func (brokenOTP) Verify(context.Context, string, string) error { return errors.New("secret details") }
@@ -129,7 +149,7 @@ type limitedOTP struct {
 	err error
 }
 
-func (l limitedOTP) Send(context.Context, string, netip.Prefix) error { return l.err }
+func (l limitedOTP) Send(context.Context, string, netip.Prefix, otp.Lang) error { return l.err }
 
 // Пользователь не виноват в лимите платформы, поэтому это не 429.
 func TestOTPPlatformLimit(t *testing.T) {

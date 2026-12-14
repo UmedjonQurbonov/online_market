@@ -1,8 +1,9 @@
 import type { IncomingMessage } from "node:http";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { getLang } from "../../lib/language";
 import { getSession, SESSION_COOKIE } from "../../lib/session";
 import { startApi, stopApi, TEST_INTERNAL_KEY } from "../../lib/test-api";
-import { logout } from "./actions";
+import { logout, setLanguage } from "./actions";
 import { login, type LoginState } from "./login/actions";
 
 type Cookie = { value: string } & Record<string, unknown>;
@@ -83,7 +84,7 @@ test("запрос кода передаёт номер, IP клиента и к
   expect(await submit(askCode)).toEqual({ step: "code", phone: askCode.phone });
   const [{ request, body }] = received;
   expect(`${request.method} ${request.url}`).toBe("POST /auth/otp");
-  expect(JSON.parse(body)).toEqual({ phone: askCode.phone });
+  expect(JSON.parse(body)).toEqual({ phone: askCode.phone, lang: "ru" });
   expect(request.headers["x-client-ip"]).toBe("192.0.2.1");
   expect(request.headers["x-internal-key"]).toBe(TEST_INTERNAL_KEY);
 });
@@ -93,41 +94,53 @@ test("без IP клиента код не запрашивается", async ()
   browser.headers = new Headers();
   expect(await submit(askCode)).toMatchObject({
     step: "phone",
-    message: expect.stringContaining("недоступен"),
+    error: "unavailable",
   });
   expect(received).toHaveLength(0);
 });
 
 test.each([
-  [400, "invalid_phone", "9 цифр"],
-  [400, "unsupported_country", "Таджикистана"],
-  [503, "sms_unavailable", "SMS"],
-  [500, "internal", "недоступен"],
-  [401, "invalid_internal_key", "недоступен"],
-])("ошибка запроса кода %s %s", async (status, code, text) => {
+  [400, "invalid_phone", "invalid_phone"],
+  [400, "unsupported_country", "unsupported_country"],
+  [503, "sms_unavailable", "sms_unavailable"],
+  [500, "internal", "unavailable"],
+  [401, "invalid_internal_key", "unavailable"],
+])("ошибка запроса кода %s %s", async (status, code, error) => {
   await apiResponds(status, { code });
   expect(await submit(askCode)).toEqual({
     step: "phone",
     phone: askCode.phone,
-    message: expect.stringContaining(text),
+    error,
   });
 });
 
-test.each([
-  ["45", "45 сек"],
-  ["61", "2 мин"],
-  ["50000", "14 ч"],
-])("лимит: через %s секунд", async (seconds, text) => {
-  await apiResponds(
-    429,
-    { code: "too_many_requests" },
-    { "Retry-After": seconds },
-  );
-  // Форма кода открывается: код мог прийти до обновления страницы.
-  expect(await submit(askCode)).toMatchObject({
+test("при лимите открывается форма кода: он мог прийти раньше", async () => {
+  await apiResponds(429, { code: "too_many_requests" }, { "Retry-After": "45" });
+  expect(await submit(askCode)).toEqual({
     step: "code",
-    message: expect.stringContaining(text),
+    phone: askCode.phone,
+    waitSeconds: 45,
   });
+});
+
+test("SMS приходит на выбранном языке", async () => {
+  const received = await apiResponds(204, null);
+  const form = new FormData();
+  form.set("lang", "tg");
+  await setLanguage(form);
+  await submit(askCode);
+  expect(JSON.parse(received[0].body).lang).toBe("tg");
+});
+
+test("неизвестный язык заменяется русским", async () => {
+  const form = new FormData();
+  for (const lang of ["en", "<script>", ""]) {
+    form.set("lang", lang);
+    await setLanguage(form);
+    expect(browser.cookies.get("lang")?.value).toBe("ru");
+  }
+  browser.cookies.set("lang", { value: "en" });
+  expect(await getLang()).toBe("ru");
 });
 
 test("верный код сохраняет сессию в защищённой cookie", async () => {
@@ -159,7 +172,7 @@ test("неверный код оставляет на шаге кода без c
   await apiResponds(400, { code: "invalid_code" });
   expect(await submit(enterCode)).toMatchObject({
     step: "code",
-    message: expect.stringContaining("неверный или истёк"),
+    error: "invalid_code",
   });
   expect(browser.cookies.size).toBe(0);
 });
@@ -169,7 +182,7 @@ test("API не запущен", async () => {
   await stopApi();
   expect(await submit(enterCode)).toMatchObject({
     step: "code",
-    message: expect.stringContaining("недоступен"),
+    error: "unavailable",
   });
 });
 

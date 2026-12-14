@@ -27,6 +27,22 @@ const (
 	MaxAttempts = 5
 )
 
+// Lang - язык сообщения.
+type Lang string
+
+const (
+	Russian Lang = "ru"
+	Tajik   Lang = "tg"
+)
+
+// Кириллица помещается в одно SMS, если в тексте не больше 70 знаков. Более
+// длинный текст провайдер разобьёт на два платных сообщения.
+var texts = map[Lang]string{
+	Russian: "Код для входа в Online Market: %s. Никому его не сообщайте.",
+	// TODO(stage-3): перевод должен проверить носитель языка.
+	Tajik: "Рамзи вуруд ба Online Market: %s. Онро ба касе нагӯед.",
+}
+
 var (
 	// ErrInvalidCode не уточняет причину: код неверный, истёк, использован,
 	// исчерпаны попытки или его не запрашивали.
@@ -60,7 +76,10 @@ func NewService(store Store, provider sms.Provider, secret string, limits Limits
 
 // Send проверяет лимиты, создаёт код взамен прежнего и отправляет его на номер.
 // Неудачная отправка тоже входит в лимиты: провайдер мог за неё взять деньги.
-func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix) error {
+func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix, lang Lang) error {
+	if texts[lang] == "" {
+		return fmt.Errorf("otp: unknown language %q", lang)
+	}
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
 		return fmt.Errorf("generate otp: %w", err)
@@ -80,8 +99,7 @@ func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix) 
 		return err
 	}
 	// SMS уходит после фиксации: провайдер не должен задерживать другие отправки.
-	// TODO(stage-3): язык сообщения по языку страницы входа.
-	text := fmt.Sprintf("Код для входа в Online Market: %s. Никому его не сообщайте.", code)
+	text := fmt.Sprintf(texts[lang], code)
 	if err := s.sms.Send(ctx, phone, text); err != nil {
 		// Ошибка провайдера может содержать адрес запроса с номером и кодом,
 		// поэтому в лог идёт только её текст без них.

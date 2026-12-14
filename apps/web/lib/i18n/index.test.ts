@@ -1,0 +1,30 @@
+import { expect, test } from "vitest";
+import { formatWait, messages } from "./index";
+
+test.each([
+  [45, "45 сек", "45 сония"],
+  [61, "2 мин", "2 дақиқа"],
+  [3600, "1 ч", "1 соат"],
+  [50000, "14 ч", "14 соат"],
+])("ожидание %s секунд", (seconds, ru, tg) => {
+  expect(formatWait(messages.ru, seconds)).toBe(ru);
+  expect(formatWait(messages.tg, seconds)).toBe(tg);
+});
+
+/** Все тексты словаря, функции вызываются с примером. */
+function texts(value: unknown, path = ""): [string, string][] {
+  if (typeof value === "string") return [[path, value]];
+  if (typeof value === "function") return [[path, value("7")]];
+  return Object.entries(value as object).flatMap(([key, child]) =>
+    texts(child, `${path}.${key}`),
+  );
+}
+
+// Наличие всех ключей проверяет TypeScript, а забытый перевод - этот тест.
+test("таджикские тексты не скопированы с русских", () => {
+  const ru = new Map(texts(messages.ru));
+  for (const [path, text] of texts(messages.tg)) {
+    expect(text.trim(), path).not.toBe("");
+    expect(text, path).not.toBe(ru.get(path));
+  }
+});

@@ -77,6 +77,32 @@ button:disabled {
   outline-offset: 1px;
 }
 
+.languages {
+  display: flex;
+  gap: 4px;
+}
+
+.languages button,
+.login .languages button {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 10px;
+  border-color: transparent;
+  background: none;
+  color: var(--accent);
+}
+
+.languages button[aria-pressed="true"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.login .languages {
+  margin: 0 0 24px -10px;
+}
+
 .login {
   max-width: 400px;
   padding-top: 12vh;

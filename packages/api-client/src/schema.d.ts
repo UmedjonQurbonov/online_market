@@ -117,6 +117,11 @@ export interface components {
         SendOtpRequest: {
             /** @description Номер Таджикистана в любой обычной записи */
             phone: string;
+            /**
+             * @description Язык SMS, по умолчанию ru
+             * @enum {string}
+             */
+            lang?: "ru" | "tg";
         };
         VerifyOtpRequest: {
             phone: string;

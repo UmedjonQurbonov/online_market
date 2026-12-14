@@ -1,16 +1,20 @@
 "use client";
 
 import { useActionState } from "react";
+import { formatWait } from "../../../lib/i18n";
+import { useMessages } from "../../../lib/i18n/provider";
 import { login } from "./actions";
 
 export function LoginForm() {
+  const t = useMessages();
   const [state, action, pending] = useActionState(login, {
     step: "phone",
     phone: "",
   });
   const message = (
     <p className="message" role="alert">
-      {state.message}
+      {state.error && t.loginErrors[state.error]}
+      {state.waitSeconds && t.waitForCode(formatWait(t, state.waitSeconds))}
     </p>
   );
 
@@ -18,7 +22,7 @@ export function LoginForm() {
     return (
       <form key="phone" action={action}>
         <input type="hidden" name="step" value="phone" />
-        <label htmlFor="phone">Номер телефона</label>
+        <label htmlFor="phone">{t.phone}</label>
         <input
           id="phone"
           name="phone"
@@ -32,7 +36,7 @@ export function LoginForm() {
         />
         {message}
         <button name="intent" value="send" disabled={pending}>
-          Получить код
+          {t.getCode}
         </button>
       </form>
     );
@@ -43,9 +47,9 @@ export function LoginForm() {
       <input type="hidden" name="step" value="code" />
       <input type="hidden" name="phone" value={state.phone} />
       <p>
-        Номер: <b>{state.phone}</b>. <a href="/login">Изменить</a>
+        {t.number}: <b>{state.phone}</b>. <a href="/login">{t.change}</a>
       </p>
-      <label htmlFor="code">Код из SMS</label>
+      <label htmlFor="code">{t.code}</label>
       <input
         id="code"
         name="code"
@@ -57,7 +61,7 @@ export function LoginForm() {
       />
       {message}
       <button name="intent" value="verify" disabled={pending}>
-        Войти
+        {t.enter}
       </button>
       <button
         name="intent"
@@ -66,7 +70,7 @@ export function LoginForm() {
         formNoValidate
         disabled={pending}
       >
-        Отправить код ещё раз
+        {t.resend}
       </button>
     </form>
   );

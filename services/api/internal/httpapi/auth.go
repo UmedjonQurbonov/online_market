@@ -19,12 +19,13 @@ const maxAuthBody = 1 << 10
 
 // OTP выдаёт и проверяет коды входа.
 type OTP interface {
-	Send(ctx context.Context, phone string, network netip.Prefix) error
+	Send(ctx context.Context, phone string, network netip.Prefix, lang otp.Lang) error
 	Verify(ctx context.Context, phone, code string) error
 }
 
 type sendOTPRequest struct {
-	Phone string `json:"phone"`
+	Phone string   `json:"phone"`
+	Lang  otp.Lang `json:"lang"`
 }
 
 type verifyOTPRequest struct {
@@ -39,13 +40,21 @@ func handleSendOTP(codes OTP) http.HandlerFunc {
 		if !readJSON(w, r, maxAuthBody, &body) {
 			return
 		}
+		switch body.Lang {
+		case otp.Russian, otp.Tajik:
+		case "":
+			body.Lang = otp.Russian
+		default:
+			writeError(w, http.StatusBadRequest, codeInvalidRequest)
+			return
+		}
 		number, ok := readPhone(w, body.Phone)
 		if !ok {
 			return
 		}
 		network, err := clientNetwork(r)
 		if err == nil {
-			err = codes.Send(r.Context(), number, network)
+			err = codes.Send(r.Context(), number, network, body.Lang)
 		}
 		var limit *otp.LimitError
 		switch {

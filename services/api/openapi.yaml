@@ -264,6 +264,10 @@ components:
         phone:
           type: string
           description: Номер Таджикистана в любой обычной записи
+        lang:
+          type: string
+          enum: [ru, tg]
+          description: Язык SMS, по умолчанию ru
     VerifyOtpRequest:
       type: object
       additionalProperties: false

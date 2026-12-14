@@ -45,7 +45,7 @@ func setup(t *testing.T) (*otp.Service, inbox, testdb.DB) {
 func send(t *testing.T, s *otp.Service, db testdb.DB, phone string) {
 	t.Helper()
 	exec(t, db, "DELETE FROM otp_sends")
-	if err := s.Send(t.Context(), phone, network); err != nil {
+	if err := s.Send(t.Context(), phone, network, otp.Russian); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -224,7 +224,7 @@ func (p *leakyProvider) Send(_ context.Context, phone, text string) error {
 func TestProviderErrorHidesCodeAndPhone(t *testing.T) {
 	provider := &leakyProvider{}
 	s := otp.NewService(testdb.New(t).App, provider, secret, wideLimits)
-	err := s.Send(t.Context(), phoneA, network)
+	err := s.Send(t.Context(), phoneA, network, otp.Russian)
 	if !errors.Is(err, otp.ErrNotSent) {
 		t.Fatalf("Send = %v, want %v", err, otp.ErrNotSent)
 	}
