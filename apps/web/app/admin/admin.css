@@ -267,3 +267,64 @@ summary {
   color: var(--error);
   cursor: pointer;
 }
+
+.stores .details {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.narrow .check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin: 8px 0 0;
+  font-weight: 400;
+}
+
+.check input:not([type="hidden"]) {
+  flex: none;
+  width: 22px;
+  min-height: 22px;
+  accent-color: var(--accent);
+}
+
+fieldset {
+  min-width: 0;
+  margin: 24px 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.options li {
+  display: grid;
+  grid-template-columns: 1fr 48px;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  gap: 6px 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.options button {
+  margin: 0;
+  padding: 0;
+}
+
+/* Эти кнопки работают только со скриптами. */
+@media (scripting: none) {
+  fieldset button {
+    display: none;
+  }
+}

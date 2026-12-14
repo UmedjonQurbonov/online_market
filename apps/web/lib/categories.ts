@@ -27,16 +27,18 @@ export async function listCategories(storeId: string): Promise<Category[]> {
   return data.categories;
 }
 
+type Named = { name_ru: string; name_tg: string };
+
 /** Без таджикского перевода показывается русское название. */
-export function categoryName(category: Category, lang: Lang): string {
-  return (lang === "tg" && category.name_tg) || category.name_ru;
+export function localName(item: Named, lang: Lang): string {
+  return (lang === "tg" && item.name_tg) || item.name_ru;
 }
 
 /** Дерево сверху вниз, внутри раздела - по алфавиту языка lang. */
 export function toTree(categories: Category[], lang: Lang): TreeItem[] {
   const { compare } = new Intl.Collator(lang, { numeric: true });
   const sorted = categories.toSorted((a, b) =>
-    compare(categoryName(a, lang), categoryName(b, lang)),
+    compare(localName(a, lang), localName(b, lang)),
   );
   const branch = (parentId: string | null, level: number): TreeItem[] =>
     sorted

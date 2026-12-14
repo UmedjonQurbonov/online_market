@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
-  categoryName,
   listCategories,
+  localName,
   possibleParents,
   toTree,
 } from "../../../../../lib/categories";
@@ -39,7 +39,14 @@ export async function CategoryEditor({ storeId, categoryId }: Props) {
       <AdminHeader session={session} />
       <main className="narrow">
         <Link href={list}>{t.categories}</Link>
-        <h1>{category ? categoryName(category, lang) : t.newCategory}</h1>
+        <h1>{category ? localName(category, lang) : t.newCategory}</h1>
+        {category && (
+          <p>
+            <Link href={`${list}/${category.id}/attributes`}>
+              {t.attributes}
+            </Link>
+          </p>
+        )}
         <CategoryForm
           key={category?.id}
           {...ids}
@@ -51,7 +58,7 @@ export async function CategoryEditor({ storeId, categoryId }: Props) {
           parents={possibleParents(tree, category?.id).map((item) => ({
             id: item.id,
             // Отступ в списке выбора: CSS на option действует не везде.
-            name: "— ".repeat(item.level - 1) + categoryName(item, lang),
+            name: "— ".repeat(item.level - 1) + localName(item, lang),
           }))}
         />
         {category && <DeleteCategoryForm {...ids} />}

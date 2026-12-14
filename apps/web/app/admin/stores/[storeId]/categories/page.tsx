@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  categoryName,
   listCategories,
+  localName,
   toTree,
 } from "../../../../../lib/categories";
 import { getLang, getMessages } from "../../../../../lib/language";
@@ -35,13 +35,12 @@ export default async function CategoriesPage({ params }: Props) {
         <ul className="stores">
           {tree.map((category) => (
             <li key={category.id} data-level={category.level}>
-              {canEdit ? (
-                <Link href={`${path}/${category.id}`}>
-                  {categoryName(category, lang)}
-                </Link>
-              ) : (
-                <b>{categoryName(category, lang)}</b>
-              )}
+              <Link
+                // Кто не меняет категории, может посмотреть их атрибуты.
+                href={`${path}/${category.id}${canEdit ? "" : "/attributes"}`}
+              >
+                {localName(category, lang)}
+              </Link>
               {!category.name_tg && <span>{t.noTranslation}</span>}
             </li>
           ))}

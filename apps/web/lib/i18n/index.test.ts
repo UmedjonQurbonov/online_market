@@ -25,7 +25,7 @@ test("таджикские тексты не скопированы с русс�
   const ru = new Map(texts(messages.ru));
   for (const [path, text] of texts(messages.tg)) {
     expect(text.trim(), path).not.toBe("");
-    if (path === ".category") continue; // слово одинаково в обоих языках
+    if ([".category", ".attribute"].includes(path)) continue; // слово одинаково в обоих языках
     expect(text, path).not.toBe(ru.get(path));
   }
 });
