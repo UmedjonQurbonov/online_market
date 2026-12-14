@@ -159,6 +159,19 @@ func (q *Queries) LockStoreCreation(ctx context.Context) error {
 	return err
 }
 
+const lockStoreName = `-- name: LockStoreName :one
+SELECT name FROM stores WHERE id = current_tenant_id() FOR NO KEY UPDATE
+`
+
+// Выполняется в WithTenantTx. Блокировка не даёт параллельному изменению
+// исказить прежнее значение в аудит-логе.
+func (q *Queries) LockStoreName(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, lockStoreName)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const newStoreID = `-- name: NewStoreID :one
 SELECT uuidv7()::uuid AS id
 `
@@ -170,15 +183,12 @@ func (q *Queries) NewStoreID(ctx context.Context) (pgtype.UUID, error) {
 	return id, err
 }
 
-const renameStore = `-- name: RenameStore :execrows
+const renameStore = `-- name: RenameStore :exec
 UPDATE stores SET name = $1 WHERE id = current_tenant_id()
 `
 
 // Выполняется в WithTenantTx.
-func (q *Queries) RenameStore(ctx context.Context, name string) (int64, error) {
-	result, err := q.db.Exec(ctx, renameStore, name)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) RenameStore(ctx context.Context, name string) error {
+	_, err := q.db.Exec(ctx, renameStore, name)
+	return err
 }

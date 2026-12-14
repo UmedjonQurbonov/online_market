@@ -46,8 +46,6 @@ func NewService(admins map[string]totp.Key, codes Codes, sessions *session.Servi
 // Login проверяет код из SMS и код из приложения. Неверный код приложения
 // расходует попытку SMS-кода, но не гасит его. Поэтому перебрать код приложения
 // без новых SMS нельзя, а после опечатки можно повторить ввод.
-//
-// TODO(stage-3): запись в аудит-лог.
 func (s *Service) Login(ctx context.Context, phone, smsCode, appCode string) (session.New, error) {
 	key, isAdmin := s.admins[phone]
 	step, valid := key.Check(appCode, time.Now())
@@ -108,8 +106,6 @@ func (s *Service) Phone(ctx context.Context, userID pgtype.UUID) (string, error)
 }
 
 // Delete завершает сессию.
-//
-// TODO(stage-3): запись в аудит-лог.
 func (s *Service) Delete(ctx context.Context, token string) error {
 	return s.sessions.Delete(ctx, token)
 }

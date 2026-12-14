@@ -255,6 +255,7 @@ func unprotectedTables(t *testing.T, owner *pgxpool.Pool) []string {
 			'goose_db_version',
 			-- проверяются отдельно: TestUserContext, TestTenantCannotRenameAnotherStore
 			'stores', 'store_members',
+			'audit_log', -- только добавление: TestAuditLogIsAppendOnly, ADR-005
 			-- общие для платформы, без данных магазинов
 			'otp_codes', 'otp_sends', 'users', 'auth_identities', 'sessions',
 			'platform_totp_uses'

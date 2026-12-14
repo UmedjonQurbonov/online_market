@@ -76,8 +76,8 @@ func (q *Queries) DeleteInactiveSessions(ctx context.Context, arg DeleteInactive
 	return err
 }
 
-const deleteSession = `-- name: DeleteSession :exec
-DELETE FROM sessions WHERE token_hash = $1 AND kind = $2
+const deleteSession = `-- name: DeleteSession :one
+DELETE FROM sessions WHERE token_hash = $1 AND kind = $2 RETURNING user_id
 `
 
 type DeleteSessionParams struct {
@@ -85,9 +85,11 @@ type DeleteSessionParams struct {
 	Kind      string
 }
 
-func (q *Queries) DeleteSession(ctx context.Context, arg DeleteSessionParams) error {
-	_, err := q.db.Exec(ctx, deleteSession, arg.TokenHash, arg.Kind)
-	return err
+func (q *Queries) DeleteSession(ctx context.Context, arg DeleteSessionParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, deleteSession, arg.TokenHash, arg.Kind)
+	var user_id pgtype.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
 }
 
 const getActiveSession = `-- name: GetActiveSession :one

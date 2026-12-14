@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/audit"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 )
 
@@ -29,13 +30,21 @@ type Kind struct {
 	// touchAfter - время активности обновляется не чаще, чтобы не писать в
 	// базу при каждом запросе.
 	touchAfter time.Duration
+	// login и logout - действия в аудит-логе.
+	login, logout audit.Action
 }
 
 var (
 	// User - сессия владельца или сотрудника магазина.
-	User = Kind{name: "user", maxAge: 90 * 24 * time.Hour, idle: 30 * 24 * time.Hour, touchAfter: time.Hour}
+	User = Kind{
+		name: "user", maxAge: 90 * 24 * time.Hour, idle: 30 * 24 * time.Hour, touchAfter: time.Hour,
+		login: audit.UserLogin, logout: audit.UserLogout,
+	}
 	// Platform - сессия супер-админа.
-	Platform = Kind{name: "platform", maxAge: 8 * time.Hour, idle: 30 * time.Minute, touchAfter: time.Minute}
+	Platform = Kind{
+		name: "platform", maxAge: 8 * time.Hour, idle: 30 * time.Minute, touchAfter: time.Minute,
+		login: audit.PlatformLogin, logout: audit.PlatformLogout,
+	}
 )
 
 // ErrNotFound не уточняет причину: сессии нет, она истекла или завершена.
@@ -86,7 +95,7 @@ func (s *Service) Create(ctx context.Context, phone string) (New, error) {
 			return fmt.Errorf("create session: %w", err)
 		}
 		created.ExpiresAt = expiresAt.Time
-		return nil
+		return audit.Record(ctx, q, audit.Entry{UserID: userID, Action: s.kind.login})
 	})
 	if err != nil {
 		return New{}, err
@@ -160,7 +169,14 @@ func (s *Service) Phone(ctx context.Context, userID pgtype.UUID) (string, error)
 // Delete завершает сессию. Другие сессии пользователя остаются.
 func (s *Service) Delete(ctx context.Context, token string) error {
 	err := s.store.WithPlatformTx(ctx, func(q *queries.Queries) error {
-		return q.DeleteSession(ctx, queries.DeleteSessionParams{TokenHash: hash(token), Kind: s.kind.name})
+		userID, err := q.DeleteSession(ctx, queries.DeleteSessionParams{TokenHash: hash(token), Kind: s.kind.name})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // уже завершена
+		}
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{UserID: userID, Action: s.kind.logout})
 	})
 	if err != nil {
 		return fmt.Errorf("delete session: %w", err)

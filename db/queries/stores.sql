@@ -24,7 +24,12 @@ FROM store_members m
 JOIN stores s ON s.id = m.tenant_id
 WHERE m.user_id = current_user_id() AND m.tenant_id = @store_id AND s.status <> 'deleted';
 
--- name: RenameStore :execrows
+-- name: LockStoreName :one
+-- Выполняется в WithTenantTx. Блокировка не даёт параллельному изменению
+-- исказить прежнее значение в аудит-логе.
+SELECT name FROM stores WHERE id = current_tenant_id() FOR NO KEY UPDATE;
+
+-- name: RenameStore :exec
 -- Выполняется в WithTenantTx.
 UPDATE stores SET name = @name WHERE id = current_tenant_id();
 

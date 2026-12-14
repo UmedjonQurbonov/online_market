@@ -248,7 +248,7 @@ func (brokenStoreAdmin) Create(context.Context, pgtype.UUID, string, string) (st
 	return store.Store{}, errors.New("secret details")
 }
 
-func (brokenStoreAdmin) Rename(context.Context, pgtype.UUID, string) (string, error) {
+func (brokenStoreAdmin) Rename(context.Context, pgtype.UUID, pgtype.UUID, string) (string, error) {
 	return "", errors.New("secret details")
 }
 

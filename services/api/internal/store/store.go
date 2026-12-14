@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/audit"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 )
 
@@ -100,8 +101,6 @@ func (s *Service) Get(ctx context.Context, userID, storeID pgtype.UUID) (Store, 
 }
 
 // Create создаёт неопубликованный магазин, владельцем становится userID.
-//
-// TODO(stage-3): запись в аудит-лог.
 func (s *Service) Create(ctx context.Context, userID pgtype.UUID, slug, name string) (Store, error) {
 	name, err := cleanName(name)
 	if err != nil {
@@ -133,7 +132,10 @@ func (s *Service) Create(ctx context.Context, userID pgtype.UUID, slug, name str
 			return fmt.Errorf("create owner: %w", err)
 		}
 		created.ID = storeID
-		return nil
+		return audit.Record(ctx, q, audit.Entry{
+			UserID: userID, Action: audit.StoreCreate, ObjectID: storeID,
+			Changes: map[string]audit.Change{"slug": {New: slug}, "name": {New: name}},
+		})
 	})
 	if err != nil {
 		return Store{}, err
@@ -157,21 +159,29 @@ func ValidSlug(slug string) bool {
 	return len(slug) >= minSlugLength && len(slug) <= maxSlugLength && slugPattern.MatchString(slug)
 }
 
-// Rename меняет название и возвращает его в сохранённом виде. Право
-// EditSettings проверяет вызывающий код.
-//
-// TODO(stage-3): запись в аудит-лог.
-func (s *Service) Rename(ctx context.Context, storeID pgtype.UUID, name string) (string, error) {
+// Rename меняет название от имени userID и возвращает его в сохранённом виде.
+// Право EditSettings проверяет вызывающий код.
+func (s *Service) Rename(ctx context.Context, userID, storeID pgtype.UUID, name string) (string, error) {
 	name, err := cleanName(name)
 	if err != nil {
 		return "", err
 	}
 	err = s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
-		changed, err := queries.New(tx).RenameStore(ctx, name)
-		if err == nil && changed != 1 {
-			err = ErrNotFound
+		q := queries.New(tx)
+		old, err := q.LockStoreName(ctx)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
 		}
-		return err
+		if err != nil || old == name {
+			return err
+		}
+		if err := q.RenameStore(ctx, name); err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			UserID: userID, Action: audit.StoreUpdate, ObjectID: storeID,
+			Changes: map[string]audit.Change{"name": {Old: old, New: name}},
+		})
 	})
 	if err != nil {
 		return "", fmt.Errorf("rename store: %w", err)

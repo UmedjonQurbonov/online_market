@@ -58,6 +58,12 @@ CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверя�
 
 Данные магазина доступны только внутри `WithTenantTx` ([database.go](services/api/internal/database/database.go)).
 
+Действия пользователей записываются в аудит-лог вызовом `audit.Record` в той же транзакции ([ADR-005](docs/decisions/ADR-005-audit-log.md)). Последние записи:
+
+```sh
+docker compose exec postgres psql -U postgres -d online_market -c "SELECT created_at, action, tenant_id, user_id, changes FROM audit_log ORDER BY id DESC LIMIT 20"
+```
+
 ## Настройки
 
 Все переменные описаны в [.env.example](.env.example). Файл `.env` не попадает в git.

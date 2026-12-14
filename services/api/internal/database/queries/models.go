@@ -10,6 +10,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuditLog struct {
+	ID        int64
+	CreatedAt pgtype.Timestamptz
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	Action    string
+	ObjectID  pgtype.UUID
+	Changes   []byte
+}
+
 type AuthIdentity struct {
 	Type       string
 	ExternalID string

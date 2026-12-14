@@ -20,7 +20,7 @@ type StoreAdmin interface {
 	// Get возвращает store.ErrNotFound, если пользователь не состоит в магазине.
 	Get(ctx context.Context, userID, storeID pgtype.UUID) (store.Store, error)
 	Create(ctx context.Context, userID pgtype.UUID, slug, name string) (store.Store, error)
-	Rename(ctx context.Context, storeID pgtype.UUID, name string) (string, error)
+	Rename(ctx context.Context, userID, storeID pgtype.UUID, name string) (string, error)
 }
 
 // storeHandler обрабатывает запрос к магазину, доступ к которому уже проверен.
@@ -147,7 +147,7 @@ func handleUpdateStore(stores StoreAdmin) storeHandler {
 		if !readJSON(w, r, maxSettingsBody, &body) {
 			return
 		}
-		name, err := stores.Rename(r.Context(), current.ID, body.Name)
+		name, err := stores.Rename(r.Context(), sessionFrom(r.Context()).userID, current.ID, body.Name)
 		if errors.Is(err, store.ErrInvalidName) {
 			writeError(w, http.StatusBadRequest, codeInvalidName)
 			return

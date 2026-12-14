@@ -31,8 +31,8 @@ WHERE token_hash = @token_hash
 -- name: TouchSession :exec
 UPDATE sessions SET last_seen_at = now() WHERE token_hash = @token_hash;
 
--- name: DeleteSession :exec
-DELETE FROM sessions WHERE token_hash = @token_hash AND kind = @kind;
+-- name: DeleteSession :one
+DELETE FROM sessions WHERE token_hash = @token_hash AND kind = @kind RETURNING user_id;
 
 -- name: DeleteInactiveSessions :exec
 DELETE FROM sessions
