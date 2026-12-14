@@ -1,0 +1,41 @@
+name: CI
+
+on: push
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/*.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: cp .env.example .env
+
+      - name: Go formatting
+        run: |
+          files=$(gofmt -l services/api)
+          if [ -n "$files" ]; then echo "Run gofmt on: $files"; exit 1; fi
+      - name: go.mod is tidy
+        run: go -C services/api mod tidy -diff
+      - name: API client is up to date
+        run: npm run generate:check
+
+      - run: npm run db:up
+      - run: npm run db:migrate
+      - run: npm run check

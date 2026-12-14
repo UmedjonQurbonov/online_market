@@ -1,0 +1,17 @@
+{
+  "name": "@online-market/api-client",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../../services/api/openapi.yaml -o src/schema.d.ts",
+    "generate:check": "npm run generate -- --check"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.9.3"
+  }
+}

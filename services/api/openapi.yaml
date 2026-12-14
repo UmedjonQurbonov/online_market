@@ -1,0 +1,33 @@
+# Контракт Go API. После изменения выполните: npm run generate
+openapi: 3.0.3
+info:
+  title: Online Market API
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Готовность API и базы данных
+      responses:
+        "200":
+          description: API работает, база данных отвечает
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: База данных недоступна
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+components:
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]

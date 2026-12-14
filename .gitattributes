@@ -1,2 +1,3 @@
 # gofmt требует LF; без этого Windows с autocrlf ломает проверку форматирования.
 * text=auto eol=lf
+packages/api-client/src/schema.d.ts linguist-generated

@@ -32,11 +32,20 @@ npm run dev
 | `npm run db:migrate` | Применяет новые миграции |
 | `npm run db:rollback` | Откатывает последнюю миграцию |
 | `npm run db:status` | Показывает состояние миграций |
+| `npm run generate` | Обновляет TypeScript-клиент из OpenAPI |
 | `npm test` | Тесты Go и frontend; нужна база с миграциями |
 | `npm run lint` | `go vet` и ESLint |
 | `npm run typecheck` | Проверка типов TypeScript |
 | `npm run build` | Production-сборка |
 | `npm run check` | Все проверки и сборка |
+
+## Изменение API
+
+1. Опишите изменение в [services/api/openapi.yaml](services/api/openapi.yaml).
+2. Выполните `npm run generate` и закоммитьте `packages/api-client/src/schema.d.ts`.
+3. Реализуйте маршрут в Go. Тесты сверяют маршруты с контрактом.
+
+CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверяет форматирование, актуальность клиента, миграции на пустой базе, lint, типы, тесты и сборку.
 
 ## Настройки
 

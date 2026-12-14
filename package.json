@@ -5,7 +5,8 @@
     "node": ">=22.12.0"
   },
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "dev": "concurrently --kill-others --names api,web \"npm run dev:api\" \"npm run dev:web\"",
@@ -16,6 +17,8 @@
     "db:migrate": "dotenv -- go -C services/api tool -modfile=tools.mod goose -dir ../../db/migrations up",
     "db:rollback": "dotenv -- go -C services/api tool -modfile=tools.mod goose -dir ../../db/migrations down",
     "db:status": "dotenv -- go -C services/api tool -modfile=tools.mod goose -dir ../../db/migrations status",
+    "generate": "npm run generate --workspace packages/api-client",
+    "generate:check": "npm run generate:check --workspace packages/api-client",
     "build": "npm run build:api && npm run build:web",
     "build:api": "go -C services/api build -o bin/ ./cmd/api",
     "build:web": "npm run build --workspace apps/web",
