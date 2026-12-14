@@ -19,12 +19,16 @@ type Database interface {
 	Ping(ctx context.Context) error
 }
 
-// NewRouter собирает маршруты API.
-func NewRouter(db Database, stores StoreFinder) http.Handler {
+// NewRouter собирает маршруты API. Все, кроме /health, доступны только с ключом
+// internalKey.
+func NewRouter(db Database, stores StoreFinder, internalKey string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Get("/health", handleHealth(db))
-	r.Get("/public/stores/{slug}", handlePublicStore(stores))
+	r.Group(func(r chi.Router) {
+		r.Use(requireInternalKey(internalKey))
+		r.Get("/public/stores/{slug}", handlePublicStore(stores))
+	})
 	return r
 }
 
@@ -51,8 +55,9 @@ func handleHealth(db Database) http.HandlerFunc {
 
 // Коды ошибок API. Текст для пользователя выбирает frontend на нужном языке.
 const (
-	codeNotFound = "not_found"
-	codeInternal = "internal"
+	codeNotFound           = "not_found"
+	codeInternal           = "internal"
+	codeInvalidInternalKey = "invalid_internal_key"
 )
 
 type errorResponse struct {

@@ -14,6 +14,8 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+const testInternalKey = "test-internal-key-0123456789abcdef"
+
 func loadContract(t *testing.T) *openapi3.T {
 	t.Helper()
 	doc, err := openapi3.NewLoader().LoadFromFile("../../openapi.yaml")
@@ -34,7 +36,7 @@ func TestRoutesMatchContract(t *testing.T) {
 			documented = append(documented, method+" "+path)
 		}
 	}
-	err := chi.Walk(NewRouter(fakeDatabase{}, nil).(chi.Routes),
+	err := chi.Walk(NewRouter(fakeDatabase{}, nil, testInternalKey).(chi.Routes),
 		func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 			actual = append(actual, method+" "+route)
 			return nil
@@ -49,14 +51,22 @@ func TestRoutesMatchContract(t *testing.T) {
 	}
 }
 
-// request выполняет запрос и сверяет ответ с openapi.yaml.
+// request выполняет запрос от имени Next.js и сверяет ответ с openapi.yaml.
 func request(t *testing.T, router http.Handler, method, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	return requestWithKey(t, router, method, path, testInternalKey)
+}
+
+func requestWithKey(t *testing.T, router http.Handler, method, path, key string) *httptest.ResponseRecorder {
 	t.Helper()
 	contract, err := gorillamux.NewRouter(loadContract(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	req := httptest.NewRequest(method, path, nil)
+	if key != "" {
+		req.Header.Set(internalKeyHeader, key)
+	}
 	route, params, err := contract.FindRoute(req)
 	if err != nil {
 		t.Fatal(err)

@@ -44,7 +44,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal";
+            code: "not_found" | "internal" | "invalid_internal_key";
         };
         PublicStore: {
             slug: string;
@@ -55,7 +55,17 @@ export interface components {
             status: "ok" | "unavailable";
         };
     };
-    responses: never;
+    responses: {
+        /** @description Запрос пришёл не от Next.js */
+        InvalidInternalKey: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -112,6 +122,7 @@ export interface operations {
                     "application/json": components["schemas"]["PublicStore"];
                 };
             };
+            401: components["responses"]["InvalidInternalKey"];
             /** @description Магазина нет, он не опубликован или заблокирован */
             404: {
                 headers: {

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { getPublicStore } from "./stores";
-import { startApi, stopApi } from "./test-api";
+import { startApi, stopApi, TEST_INTERNAL_KEY } from "./test-api";
 
 afterEach(async () => {
   await stopApi();
@@ -10,6 +10,7 @@ afterEach(async () => {
 async function apiResponds(status: number, body: string) {
   await startApi((req, res) => {
     expect(req.url).toBe("/public/stores/stroy-market");
+    expect(req.headers["x-internal-key"]).toBe(TEST_INTERNAL_KEY);
     res.writeHead(status, { "Content-Type": "application/json" });
     res.end(body);
   });

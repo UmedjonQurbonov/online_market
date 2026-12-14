@@ -12,14 +12,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/config"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
 )
 
-const (
-	defaultAddr     = "127.0.0.1:8090"
-	shutdownTimeout = 10 * time.Second
-)
+const shutdownTimeout = 10 * time.Second
 
 func main() {
 	if err := run(); err != nil {
@@ -32,20 +30,20 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	addr := os.Getenv("API_ADDR")
-	if addr == "" {
-		addr = defaultAddr
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
 	}
 
-	db, err := database.Open(ctx, os.Getenv("DATABASE_URL"))
+	db, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
 
 	server := &http.Server{
-		Addr:              addr,
-		Handler:           httpapi.NewRouter(db, db),
+		Addr:              cfg.Addr,
+		Handler:           httpapi.NewRouter(db, db, cfg.InternalKey),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -54,13 +52,13 @@ func run() error {
 
 	serveErr := make(chan error, 1)
 	go func() {
-		slog.Info("api starting", "addr", addr)
+		slog.Info("api starting", "addr", cfg.Addr)
 		serveErr <- server.ListenAndServe()
 	}()
 
 	select {
 	case err := <-serveErr:
-		return fmt.Errorf("listen on %s: %w", addr, err)
+		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
 	case <-ctx.Done():
 	}
 

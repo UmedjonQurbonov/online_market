@@ -25,6 +25,8 @@ paths:
     get:
       operationId: getPublicStore
       summary: Данные магазина для витрины
+      security:
+        - internalKey: []
       parameters:
         - name: slug
           in: path
@@ -38,6 +40,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicStore"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
         "404":
           description: Магазина нет, он не опубликован или заблокирован
           content:
@@ -51,6 +55,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 components:
+  securitySchemes:
+    internalKey:
+      description: Общий секрет Next.js и Go API (ADR-003)
+      type: apiKey
+      in: header
+      name: X-Internal-Key
+  responses:
+    InvalidInternalKey:
+      description: Запрос пришёл не от Next.js
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     Error:
       type: object
@@ -59,7 +76,7 @@ components:
       properties:
         code:
           type: string
-          enum: [not_found, internal]
+          enum: [not_found, internal, invalid_internal_key]
     PublicStore:
       type: object
       additionalProperties: false

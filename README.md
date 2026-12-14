@@ -1,6 +1,6 @@
 # Online Market
 
-SaaS-платформа интернет-магазинов. Сейчас идёт этап 1 (Foundation).
+SaaS-платформа интернет-магазинов. Сейчас идёт этап 3 (авторизация).
 
 Документы: [приоритеты MVP и этапы](docs/ADDENDUM.md), [долгосрочное видение](docs/ARCHITECTURE.md), [решения](docs/decisions/).
 
@@ -59,6 +59,8 @@ CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверя�
 ## Настройки
 
 Все переменные описаны в [.env.example](.env.example). Файл `.env` не попадает в git.
+
+Все маршруты API, кроме `/health`, принимают только запросы с заголовком `X-Internal-Key`. Значение `API_INTERNAL_KEY` должно совпадать у Next.js и Go. Ключ для production: `openssl rand -hex 32`.
 
 ## База данных
 
