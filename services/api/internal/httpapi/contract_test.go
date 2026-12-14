@@ -40,7 +40,7 @@ func TestRoutesMatchContract(t *testing.T) {
 			documented = append(documented, method+" "+path)
 		}
 	}
-	err := chi.Walk(NewRouter(fakeDatabase{}, nil, nil, nil, testInternalKey).(chi.Routes),
+	err := chi.Walk(NewRouter(Deps{DB: fakeDatabase{}, InternalKey: testInternalKey}).(chi.Routes),
 		func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 			actual = append(actual, method+" "+route)
 			return nil

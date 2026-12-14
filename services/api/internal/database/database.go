@@ -43,13 +43,26 @@ func (db *DB) Ping(ctx context.Context) error { return db.pool.Ping(ctx) }
 // данные магазина tenantID. Транзакция фиксируется, если fn вернула nil,
 // иначе откатывается. Права пользователя на магазин проверяет вызывающий код.
 func (db *DB) WithTenantTx(ctx context.Context, tenantID pgtype.UUID, fn func(tx pgx.Tx) error) error {
-	if !tenantID.Valid {
-		return errors.New("tenant id is required")
+	return db.withContextTx(ctx, "app.tenant_id", tenantID, fn)
+}
+
+// WithUserTx выполняет fn в транзакции, которой через RLS доступны для чтения
+// членство пользователя userID и его магазины. Данные магазинов в ней не видны,
+// контексты пользователя и магазина не смешиваются.
+func (db *DB) WithUserTx(ctx context.Context, userID pgtype.UUID, fn func(q *queries.Queries) error) error {
+	return db.withContextTx(ctx, "app.user_id", userID, func(tx pgx.Tx) error {
+		return fn(queries.New(tx))
+	})
+}
+
+func (db *DB) withContextTx(ctx context.Context, setting string, id pgtype.UUID, fn func(tx pgx.Tx) error) error {
+	if !id.Valid {
+		return fmt.Errorf("%s is required", setting)
 	}
 	return pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
 		// true: значение действует до конца транзакции и не остаётся в пуле.
-		if _, err := tx.Exec(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantID.String()); err != nil {
-			return fmt.Errorf("set tenant context: %w", err)
+		if _, err := tx.Exec(ctx, "SELECT set_config($1, $2, true)", setting, id.String()); err != nil {
+			return fmt.Errorf("set %s: %w", setting, err)
 		}
 		return fn(tx)
 	})

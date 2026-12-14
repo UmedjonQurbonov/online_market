@@ -46,7 +46,7 @@ func TestOTPFlow(t *testing.T) {
 
 	db, sms := testdb.New(t), &smsStub{}
 	codes := otp.NewService(db.App, sms, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 2, PerDay: 100})
-	router := NewRouter(db.App, db.App, codes, session.NewService(db.App), testInternalKey)
+	router := NewRouter(Deps{DB: db.App, Stores: db.App, OTP: codes, Sessions: session.NewService(db.App), InternalKey: testInternalKey})
 
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918 12-34-56"}`), 204, "")
 	if sms.phone != "+992918123456" {
@@ -105,7 +105,7 @@ func TestOTPFlow(t *testing.T) {
 func TestOTPLanguage(t *testing.T) {
 	db, sms := testdb.New(t), &smsStub{}
 	codes := otp.NewService(db.App, sms, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 10, PerDay: 10})
-	router := NewRouter(db.App, nil, codes, nil, testInternalKey)
+	router := NewRouter(Deps{DB: db.App, OTP: codes, InternalKey: testInternalKey})
 	for body, want := range map[string]string{
 		`{"phone":"918000001"}`:             "Код для входа",
 		`{"phone":"918000002","lang":"ru"}`: "Код для входа",
@@ -129,14 +129,14 @@ func (brokenOTP) Send(context.Context, string, netip.Prefix, otp.Lang) error {
 func (brokenOTP) Verify(context.Context, string, string) error { return errors.New("secret details") }
 
 func TestOTPInternalError(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, nil, brokenOTP{}, nil, testInternalKey)
+	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: brokenOTP{}, InternalKey: testInternalKey})
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 500, `{"code":"internal"}`)
 	expect(t, post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"123456"}`), 500, `{"code":"internal"}`)
 }
 
 // Код верный, но сессию создать не удалось.
 func TestSessionIsNotCreated(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, nil, acceptingOTP{}, stubSessions{}, testInternalKey)
+	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: acceptingOTP{}, Sessions: stubSessions{}, InternalKey: testInternalKey})
 	expect(t, post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"123456"}`), 500, `{"code":"internal"}`)
 }
 
@@ -153,13 +153,13 @@ func (l limitedOTP) Send(context.Context, string, netip.Prefix, otp.Lang) error 
 
 // Пользователь не виноват в лимите платформы, поэтому это не 429.
 func TestOTPPlatformLimit(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, nil, limitedOTP{err: otp.ErrPlatformLimit}, nil, testInternalKey)
+	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: limitedOTP{err: otp.ErrPlatformLimit}, InternalKey: testInternalKey})
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 503, `{"code":"sms_unavailable"}`)
 }
 
 // Без IP лимит не посчитать, и код не отправляется.
 func TestOTPRequiresClientIP(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, nil, limitedOTP{}, nil, testInternalKey)
+	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: limitedOTP{}, InternalKey: testInternalKey})
 	for _, ip := range []string{"", "unknown", "192.0.2.1, 198.51.100.1"} {
 		req := httptest.NewRequest(http.MethodPost, "/auth/otp", strings.NewReader(`{"phone":"918123456"}`))
 		req.Header.Set(internalKeyHeader, testInternalKey)
@@ -172,7 +172,7 @@ func TestOTPRequiresClientIP(t *testing.T) {
 
 func TestOTPRejectsBadInput(t *testing.T) {
 	// До сервиса такие запросы не доходят: он ответил бы 500.
-	router := NewRouter(fakeDatabase{}, nil, brokenOTP{}, nil, testInternalKey)
+	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: brokenOTP{}, InternalKey: testInternalKey})
 	for _, path := range []string{"/auth/otp", "/auth/otp/verify"} {
 		for _, tc := range []struct{ body, code string }{
 			{`{"phone":"123"}`, "invalid_phone"},

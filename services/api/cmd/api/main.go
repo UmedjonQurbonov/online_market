@@ -18,6 +18,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -51,8 +52,15 @@ func run() error {
 	})
 
 	server := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           httpapi.NewRouter(db, db, codes, session.NewService(db), cfg.InternalKey),
+		Addr: cfg.Addr,
+		Handler: httpapi.NewRouter(httpapi.Deps{
+			DB:          db,
+			Stores:      db,
+			OTP:         codes,
+			Sessions:    session.NewService(db),
+			StoreAdmin:  store.NewService(db),
+			InternalKey: cfg.InternalKey,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

@@ -60,18 +60,19 @@ func requireSession(sessions Sessions) func(http.Handler) http.Handler {
 				writeError(w, http.StatusInternalServerError, codeInternal)
 				return
 			}
-			switch r.Method {
-			case http.MethodGet, http.MethodHead, http.MethodOptions:
-			default:
-				if !session.ValidCSRFToken(token, r.Header.Get(csrfHeader)) {
-					writeError(w, http.StatusForbidden, codeInvalidCSRFToken)
-					return
-				}
+			if !safeMethod(r.Method) && !session.ValidCSRFToken(token, r.Header.Get(csrfHeader)) {
+				writeError(w, http.StatusForbidden, codeInvalidCSRFToken)
+				return
 			}
 			ctx := context.WithValue(r.Context(), sessionKey{}, currentSession{token: token, userID: userID})
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// safeMethod сообщает, что запрос ничего не изменяет.
+func safeMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
 }
 
 type sessionResponse struct {

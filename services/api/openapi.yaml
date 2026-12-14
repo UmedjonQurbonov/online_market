@@ -181,6 +181,114 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores:
+    get:
+      operationId: listStores
+      summary: Магазины текущего пользователя
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Список, возможно пустой
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getStore
+      summary: Магазин и роль текущего пользователя в нём
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Пользователь состоит в магазине
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Store"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет или пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateStore
+      summary: Изменить настройки магазина
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStoreRequest"
+      responses:
+        "200":
+          description: Настройки сохранены
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Store"
+        "400":
+          description: invalid_name или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет или пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     internalKey:
@@ -236,6 +344,46 @@ components:
             - too_many_requests
             - unauthenticated
             - invalid_csrf_token
+            - forbidden
+            - store_inactive
+            - invalid_name
+    Store:
+      type: object
+      additionalProperties: false
+      required: [id, slug, name, status, published, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended, deletion_requested, deletion_scheduled]
+        published:
+          type: boolean
+        role:
+          type: string
+          enum: [owner, admin, manager, catalog_manager, analyst]
+    StoreList:
+      type: object
+      additionalProperties: false
+      required: [stores]
+      properties:
+        stores:
+          type: array
+          items:
+            $ref: "#/components/schemas/Store"
+    UpdateStoreRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: От 1 до 100 символов
     NewSession:
       type: object
       additionalProperties: false

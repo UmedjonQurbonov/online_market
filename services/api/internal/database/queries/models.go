@@ -50,6 +50,13 @@ type Store struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type StoreMember struct {
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	Role      string
+	CreatedAt pgtype.Timestamptz
+}
+
 type User struct {
 	ID        pgtype.UUID
 	CreatedAt pgtype.Timestamptz

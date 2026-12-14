@@ -10,6 +10,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
 const healthTimeout = 2 * time.Second
@@ -19,22 +21,36 @@ type Database interface {
 	Ping(ctx context.Context) error
 }
 
+// Deps - зависимости маршрутов.
+type Deps struct {
+	DB          Database
+	Stores      StoreFinder
+	OTP         OTP
+	Sessions    Sessions
+	StoreAdmin  StoreAdmin
+	InternalKey string
+}
+
 // NewRouter собирает маршруты API. Все, кроме /health, доступны только с ключом
-// internalKey.
-func NewRouter(db Database, stores StoreFinder, codes OTP, sessions Sessions, internalKey string) http.Handler {
+// InternalKey.
+func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
-	r.Get("/health", handleHealth(db))
+	r.Get("/health", handleHealth(d.DB))
 	r.Group(func(r chi.Router) {
-		r.Use(requireInternalKey(internalKey))
-		r.Get("/public/stores/{slug}", handlePublicStore(stores))
-		r.Post("/auth/otp", handleSendOTP(codes))
-		r.Post("/auth/otp/verify", handleVerifyOTP(codes, sessions))
+		r.Use(requireInternalKey(d.InternalKey))
+		r.Get("/public/stores/{slug}", handlePublicStore(d.Stores))
+		r.Post("/auth/otp", handleSendOTP(d.OTP))
+		r.Post("/auth/otp/verify", handleVerifyOTP(d.OTP, d.Sessions))
 
 		r.Group(func(r chi.Router) {
-			r.Use(requireSession(sessions))
-			r.Get("/auth/session", handleGetSession(sessions))
-			r.Delete("/auth/session", handleDeleteSession(sessions))
+			r.Use(requireSession(d.Sessions))
+			r.Get("/auth/session", handleGetSession(d.Sessions))
+			r.Delete("/auth/session", handleDeleteSession(d.Sessions))
+
+			r.Get("/admin/stores", handleListStores(d.StoreAdmin))
+			r.Get("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.ViewStore, handleGetStore))
+			r.Patch("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.EditSettings, handleUpdateStore(d.StoreAdmin)))
 		})
 	})
 	return r
@@ -74,6 +90,9 @@ const (
 	codeTooManyRequests    = "too_many_requests"
 	codeUnauthenticated    = "unauthenticated"
 	codeInvalidCSRFToken   = "invalid_csrf_token"
+	codeForbidden          = "forbidden"
+	codeStoreInactive      = "store_inactive"
+	codeInvalidName        = "invalid_name"
 )
 
 type errorResponse struct {

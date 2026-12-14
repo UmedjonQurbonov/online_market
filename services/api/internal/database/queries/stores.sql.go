@@ -7,7 +7,43 @@ package queries
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const getMyStore = `-- name: GetMyStore :one
+SELECT s.id, s.slug, s.name, s.status,
+       (s.published_at IS NOT NULL AND s.published_at <= now())::boolean AS published,
+       m.role
+FROM store_members m
+JOIN stores s ON s.id = m.tenant_id
+WHERE m.user_id = current_user_id() AND m.tenant_id = $1 AND s.status <> 'deleted'
+`
+
+type GetMyStoreRow struct {
+	ID        pgtype.UUID
+	Slug      string
+	Name      string
+	Status    string
+	Published bool
+	Role      string
+}
+
+// Выполняется в WithUserTx. Нет строки - магазина нет или пользователь в нём
+// не состоит.
+func (q *Queries) GetMyStore(ctx context.Context, storeID pgtype.UUID) (GetMyStoreRow, error) {
+	row := q.db.QueryRow(ctx, getMyStore, storeID)
+	var i GetMyStoreRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.Status,
+		&i.Published,
+		&i.Role,
+	)
+	return i, err
+}
 
 const getPublicStoreBySlug = `-- name: GetPublicStoreBySlug :one
 SELECT slug, name
@@ -26,4 +62,64 @@ func (q *Queries) GetPublicStoreBySlug(ctx context.Context, slug string) (GetPub
 	var i GetPublicStoreBySlugRow
 	err := row.Scan(&i.Slug, &i.Name)
 	return i, err
+}
+
+const listMyStores = `-- name: ListMyStores :many
+SELECT s.id, s.slug, s.name, s.status,
+       (s.published_at IS NOT NULL AND s.published_at <= now())::boolean AS published,
+       m.role
+FROM store_members m
+JOIN stores s ON s.id = m.tenant_id
+WHERE m.user_id = current_user_id() AND s.status <> 'deleted'
+ORDER BY s.id
+`
+
+type ListMyStoresRow struct {
+	ID        pgtype.UUID
+	Slug      string
+	Name      string
+	Status    string
+	Published bool
+	Role      string
+}
+
+// Выполняется в WithUserTx. Удалённые магазины не показываются.
+func (q *Queries) ListMyStores(ctx context.Context) ([]ListMyStoresRow, error) {
+	rows, err := q.db.Query(ctx, listMyStores)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMyStoresRow
+	for rows.Next() {
+		var i ListMyStoresRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Name,
+			&i.Status,
+			&i.Published,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const renameStore = `-- name: RenameStore :execrows
+UPDATE stores SET name = $1 WHERE id = current_tenant_id()
+`
+
+// Выполняется в WithTenantTx.
+func (q *Queries) RenameStore(ctx context.Context, name string) (int64, error) {
+	result, err := q.db.Exec(ctx, renameStore, name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

@@ -253,7 +253,8 @@ func unprotectedTables(t *testing.T, owner *pgxpool.Pool) []string {
 		  AND c.relkind IN ('r', 'p')
 		  AND c.relname NOT IN (
 			'goose_db_version',
-			'stores',   -- проверяется отдельно
+			-- проверяются отдельно: TestUserContext, TestTenantCannotRenameAnotherStore
+			'stores', 'store_members',
 			-- общие для платформы, без данных магазинов
 			'otp_codes', 'otp_sends', 'users', 'auth_identities', 'sessions'
 		  )

@@ -31,7 +31,7 @@ const unauthenticated, invalidCSRF = `{"code":"unauthenticated"}`, `{"code":"inv
 
 func TestSessionFlow(t *testing.T) {
 	sessions := session.NewService(testdb.New(t).App)
-	router := NewRouter(fakeDatabase{}, nil, nil, sessions, testInternalKey)
+	router := NewRouter(Deps{DB: fakeDatabase{}, Sessions: sessions, InternalKey: testInternalKey})
 	login := func(phone string) string {
 		created, err := sessions.Create(t.Context(), phone)
 		if err != nil {
@@ -84,7 +84,7 @@ var publicWrites = map[string]bool{"POST /auth/otp": true, "POST /auth/otp/verif
 // Новые маршруты проверяются автоматически: с сессией - на 401 и CSRF, а
 // изменяющий маршрут без сессии нужно явно внести в publicWrites.
 func TestSessionRoutesAreProtected(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, brokenStores{}, brokenOTP{}, stubSessions{}, testInternalKey)
+	router := NewRouter(Deps{DB: fakeDatabase{}, Stores: brokenStores{}, OTP: brokenOTP{}, Sessions: stubSessions{}, InternalKey: testInternalKey})
 	checked := 0
 	for path, item := range loadContract(t).Paths.Map() {
 		for method, operation := range item.Operations() {
@@ -121,7 +121,7 @@ func TestSessionRoutesAreProtected(t *testing.T) {
 }
 
 func TestAuthorizationHeaderFormat(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, nil, nil, stubSessions{}, testInternalKey)
+	router := NewRouter(Deps{DB: fakeDatabase{}, Sessions: stubSessions{}, InternalKey: testInternalKey})
 	for _, value := range []string{"good", "Basic good", "Bearer", "Bearer ", "Bearer  good"} {
 		req := newRequest(http.MethodGet, "/auth/session", "", testInternalKey)
 		req.Header.Set("Authorization", value)
@@ -135,6 +135,6 @@ func TestAuthorizationHeaderFormat(t *testing.T) {
 
 // Сбой базы - это 500, а не выход пользователя из аккаунта.
 func TestSessionDatabaseError(t *testing.T) {
-	router := NewRouter(fakeDatabase{}, nil, limitedOTP{}, stubSessions{err: errors.New("secret details")}, testInternalKey)
+	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: limitedOTP{}, Sessions: stubSessions{err: errors.New("secret details")}, InternalKey: testInternalKey})
 	expect(t, authorized(t, router, http.MethodGet, "/auth/session", "good", ""), 500, `{"code":"internal"}`)
 }
