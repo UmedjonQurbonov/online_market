@@ -13,6 +13,7 @@ import (
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/audit"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/decimal"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
@@ -87,7 +88,7 @@ type AttributeInput struct {
 	// Единица, знаки после запятой и границы есть только у Number.
 	UnitRU, UnitTG string
 	Decimals       int
-	Min, Max       *Decimal
+	Min, Max       *decimal.Decimal
 	Required       bool // проверяется при сохранении товара
 	Filterable     bool
 	OnCard         bool
@@ -162,7 +163,7 @@ func insertAttribute(ctx context.Context, q *queries.Queries, userID pgtype.UUID
 	a.ID, err = q.CreateAttribute(ctx, queries.CreateAttributeParams{
 		CategoryID: a.CategoryID, Type: string(a.Type),
 		NameRu: a.NameRU, NameTg: a.NameTG, UnitRu: a.UnitRU, UnitTg: a.UnitTG,
-		Decimals: int16(a.Decimals), MinValue: toNumeric(a.Min), MaxValue: toNumeric(a.Max),
+		Decimals: int16(a.Decimals), MinValue: decimal.ToNumeric(a.Min), MaxValue: decimal.ToNumeric(a.Max),
 		Required: a.Required, Filterable: a.Filterable, OnCard: a.OnCard, Position: int32(a.Position),
 	})
 	if err != nil {
@@ -205,7 +206,7 @@ func (s *Service) UpdateAttribute(ctx context.Context, userID, storeID, id pgtyp
 		input := updated.AttributeInput
 		err = q.UpdateAttribute(ctx, queries.UpdateAttributeParams{
 			ID: id, NameRu: input.NameRU, NameTg: input.NameTG, UnitRu: input.UnitRU, UnitTg: input.UnitTG,
-			Decimals: int16(input.Decimals), MinValue: toNumeric(input.Min), MaxValue: toNumeric(input.Max),
+			Decimals: int16(input.Decimals), MinValue: decimal.ToNumeric(input.Min), MaxValue: decimal.ToNumeric(input.Max),
 			Required: input.Required, Filterable: input.Filterable, OnCard: input.OnCard, Position: int32(input.Position),
 		})
 		if err != nil {
@@ -275,7 +276,7 @@ func loadAttributes(ctx context.Context, q *queries.Queries) ([]Attribute, error
 			ID: row.ID, CategoryID: row.CategoryID, Type: AttributeType(row.Type),
 			AttributeInput: AttributeInput{
 				NameRU: row.NameRu, NameTG: row.NameTg, UnitRU: row.UnitRu, UnitTG: row.UnitTg,
-				Decimals: int(row.Decimals), Min: fromNumeric(row.MinValue), Max: fromNumeric(row.MaxValue),
+				Decimals: int(row.Decimals), Min: decimal.FromNumeric(row.MinValue), Max: decimal.FromNumeric(row.MaxValue),
 				Required: row.Required, Filterable: row.Filterable, OnCard: row.OnCard, Position: int(row.Position),
 			},
 		}
@@ -427,11 +428,11 @@ func cleanAttribute(kind AttributeType, input AttributeInput) (AttributeInput, e
 	if input.UnitRU, input.UnitTG, err = cleanUnit(input.UnitRU, input.UnitTG); err != nil {
 		return input, err
 	}
-	if input.Decimals < 0 || input.Decimals > decimalDigits {
+	if input.Decimals < 0 || input.Decimals > decimal.Digits {
 		return input, ErrInvalidDecimals
 	}
-	for _, limit := range []*Decimal{input.Min, input.Max} {
-		if limit != nil && !limit.fits(input.Decimals) {
+	for _, limit := range []*decimal.Decimal{input.Min, input.Max} {
+		if limit != nil && !limit.Fits(input.Decimals) {
 			return input, ErrInvalidRange
 		}
 	}

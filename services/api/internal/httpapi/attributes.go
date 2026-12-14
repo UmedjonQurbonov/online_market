@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/decimal"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
@@ -21,8 +22,8 @@ type attributeResponse struct {
 	UnitRU     string                `json:"unit_ru"`
 	UnitTG     string                `json:"unit_tg"`
 	Decimals   int                   `json:"decimals"`
-	Min        *catalog.Decimal      `json:"min"`
-	Max        *catalog.Decimal      `json:"max"`
+	Min        *decimal.Decimal      `json:"min"`
+	Max        *decimal.Decimal      `json:"max"`
 	Required   bool                  `json:"required"`
 	Filterable bool                  `json:"filterable"`
 	OnCard     bool                  `json:"on_card"`
@@ -98,12 +99,12 @@ func (s attributeSettings) input() (catalog.AttributeInput, error) {
 	}
 	for _, limit := range []struct {
 		text *string
-		dst  **catalog.Decimal
+		dst  **decimal.Decimal
 	}{{s.Min, &input.Min}, {s.Max, &input.Max}} {
 		if limit.text == nil {
 			continue
 		}
-		value, err := catalog.ParseDecimal(*limit.text)
+		value, err := decimal.Parse(*limit.text)
 		if err != nil {
 			return input, catalog.ErrInvalidRange
 		}

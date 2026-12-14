@@ -1,5 +1,7 @@
 package catalog
 
+import "github.com/UmedjonQurbonov/online_market/services/api/internal/decimal"
+
 // templateCategory - категория шаблона с атрибутами и подкатегориями.
 type templateCategory struct {
 	ru, tg     string
@@ -117,7 +119,7 @@ func boolean(ru, tg string) Attribute {
 // number - неотрицательное число с единицей.
 func number(ru, tg, unitRU, unitTG string, decimals int) Attribute {
 	return Attribute{Type: Number, AttributeInput: AttributeInput{
-		NameRU: ru, NameTG: tg, UnitRU: unitRU, UnitTG: unitTG, Decimals: decimals, Min: new(Decimal), OnCard: true, Filterable: true,
+		NameRU: ru, NameTG: tg, UnitRU: unitRU, UnitTG: unitTG, Decimals: decimals, Min: new(decimal.Decimal), OnCard: true, Filterable: true,
 	}}
 }
 
