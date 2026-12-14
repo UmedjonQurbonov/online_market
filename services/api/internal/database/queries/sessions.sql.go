@@ -26,19 +26,25 @@ func (q *Queries) CreatePhoneIdentity(ctx context.Context, arg CreatePhoneIdenti
 }
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (token_hash, user_id, expires_at)
-VALUES ($1, $2, now() + $3::interval)
+INSERT INTO sessions (token_hash, kind, user_id, expires_at)
+VALUES ($1, $2, $3, now() + $4::interval)
 RETURNING expires_at
 `
 
 type CreateSessionParams struct {
 	TokenHash []byte
+	Kind      string
 	UserID    pgtype.UUID
 	MaxAge    pgtype.Interval
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, createSession, arg.TokenHash, arg.UserID, arg.MaxAge)
+	row := q.db.QueryRow(ctx, createSession,
+		arg.TokenHash,
+		arg.Kind,
+		arg.UserID,
+		arg.MaxAge,
+	)
 	var expires_at pgtype.Timestamptz
 	err := row.Scan(&expires_at)
 	return expires_at, err
@@ -56,20 +62,31 @@ func (q *Queries) CreateUser(ctx context.Context) (pgtype.UUID, error) {
 }
 
 const deleteInactiveSessions = `-- name: DeleteInactiveSessions :exec
-DELETE FROM sessions WHERE expires_at <= now() OR last_seen_at <= now() - $1::interval
+DELETE FROM sessions
+WHERE kind = $1 AND (expires_at <= now() OR last_seen_at <= now() - $2::interval)
 `
 
-func (q *Queries) DeleteInactiveSessions(ctx context.Context, idle pgtype.Interval) error {
-	_, err := q.db.Exec(ctx, deleteInactiveSessions, idle)
+type DeleteInactiveSessionsParams struct {
+	Kind string
+	Idle pgtype.Interval
+}
+
+func (q *Queries) DeleteInactiveSessions(ctx context.Context, arg DeleteInactiveSessionsParams) error {
+	_, err := q.db.Exec(ctx, deleteInactiveSessions, arg.Kind, arg.Idle)
 	return err
 }
 
 const deleteSession = `-- name: DeleteSession :exec
-DELETE FROM sessions WHERE token_hash = $1
+DELETE FROM sessions WHERE token_hash = $1 AND kind = $2
 `
 
-func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
-	_, err := q.db.Exec(ctx, deleteSession, tokenHash)
+type DeleteSessionParams struct {
+	TokenHash []byte
+	Kind      string
+}
+
+func (q *Queries) DeleteSession(ctx context.Context, arg DeleteSessionParams) error {
+	_, err := q.db.Exec(ctx, deleteSession, arg.TokenHash, arg.Kind)
 	return err
 }
 
@@ -77,13 +94,15 @@ const getActiveSession = `-- name: GetActiveSession :one
 SELECT user_id, (last_seen_at <= now() - $1::interval)::boolean AS stale
 FROM sessions
 WHERE token_hash = $2
+  AND kind = $3
   AND expires_at > now()
-  AND last_seen_at > now() - $3::interval
+  AND last_seen_at > now() - $4::interval
 `
 
 type GetActiveSessionParams struct {
 	TouchAfter pgtype.Interval
 	TokenHash  []byte
+	Kind       string
 	Idle       pgtype.Interval
 }
 
@@ -94,7 +113,12 @@ type GetActiveSessionRow struct {
 
 // stale: пора обновить время активности.
 func (q *Queries) GetActiveSession(ctx context.Context, arg GetActiveSessionParams) (GetActiveSessionRow, error) {
-	row := q.db.QueryRow(ctx, getActiveSession, arg.TouchAfter, arg.TokenHash, arg.Idle)
+	row := q.db.QueryRow(ctx, getActiveSession,
+		arg.TouchAfter,
+		arg.TokenHash,
+		arg.Kind,
+		arg.Idle,
+	)
 	var i GetActiveSessionRow
 	err := row.Scan(&i.UserID, &i.Stale)
 	return i, err
@@ -139,4 +163,25 @@ UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1
 func (q *Queries) TouchSession(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, touchSession, tokenHash)
 	return err
+}
+
+const useTOTPStep = `-- name: UseTOTPStep :execrows
+INSERT INTO platform_totp_uses AS u (phone, last_step) VALUES ($1, $2)
+ON CONFLICT (phone) DO UPDATE SET last_step = excluded.last_step
+WHERE u.last_step < excluded.last_step
+`
+
+type UseTOTPStepParams struct {
+	Phone string
+	Step  int64
+}
+
+// Ноль строк - этот или более новый код уже использован. Это одна команда,
+// поэтому параллельные запросы не используют код дважды.
+func (q *Queries) UseTOTPStep(ctx context.Context, arg UseTOTPStepParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useTOTPStep, arg.Phone, arg.Step)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

@@ -14,13 +14,18 @@ import (
 
 const csrfHeader = "X-CSRF-Token"
 
-// Sessions создаёт и проверяет сессии.
-type Sessions interface {
-	Create(ctx context.Context, phone string) (session.New, error)
+// ActiveSessions проверяет и завершает сессии одного вида.
+type ActiveSessions interface {
 	// Authenticate возвращает session.ErrNotFound, если сессия не действует.
 	Authenticate(ctx context.Context, token string) (pgtype.UUID, error)
 	Phone(ctx context.Context, userID pgtype.UUID) (string, error)
 	Delete(ctx context.Context, token string) error
+}
+
+// Sessions - сессии владельцев и сотрудников.
+type Sessions interface {
+	ActiveSessions
+	Create(ctx context.Context, phone string) (session.New, error)
 }
 
 // currentSession - сессия запроса, который прошёл requireSession.
@@ -41,7 +46,7 @@ func sessionFrom(ctx context.Context) currentSession {
 
 // requireSession пропускает запросы с действующей сессией. Изменяющие запросы
 // требуют ещё и CSRF-токен этой сессии (ADR-003).
-func requireSession(sessions Sessions) func(http.Handler) http.Handler {
+func requireSession(sessions ActiveSessions) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
@@ -81,7 +86,7 @@ type sessionResponse struct {
 }
 
 // handleGetSession отдаёт данные текущего пользователя и CSRF-токен для форм.
-func handleGetSession(sessions Sessions) http.HandlerFunc {
+func handleGetSession(sessions ActiveSessions) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		current := sessionFrom(r.Context())
 		phone, err := sessions.Phone(r.Context(), current.userID)
@@ -95,7 +100,7 @@ func handleGetSession(sessions Sessions) http.HandlerFunc {
 }
 
 // handleDeleteSession - выход на этом устройстве.
-func handleDeleteSession(sessions Sessions) http.HandlerFunc {
+func handleDeleteSession(sessions ActiveSessions) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := sessions.Delete(r.Context(), sessionFrom(r.Context()).token); err != nil {
 			slog.Error("delete session", "error", err)

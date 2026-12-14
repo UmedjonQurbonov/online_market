@@ -154,6 +154,7 @@ h2 {
   font-size: 19px;
 }
 
+.login label:not(:first-of-type),
 .narrow label:not(:first-of-type) {
   margin-top: 18px;
 }

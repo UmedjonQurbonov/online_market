@@ -34,7 +34,7 @@ type shop struct {
 func newShop(t *testing.T) *shop {
 	t.Helper()
 	db := testdb.New(t)
-	s := &shop{db: db, sessions: session.NewService(db.App)}
+	s := &shop{db: db, sessions: session.NewService(db.App, session.User)}
 	s.router = NewRouter(Deps{
 		DB: db.App, Sessions: s.sessions, StoreAdmin: store.NewService(db.App), InternalKey: testInternalKey,
 	})

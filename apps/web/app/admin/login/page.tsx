@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getMessages } from "../../../lib/language";
 import { getSession } from "../../../lib/session";
 import { LanguageSwitch } from "../language-switch";
+import { login } from "./actions";
 import { LoginForm } from "./form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LoginPage() {
-  if (await getSession()) {
+  if (await getSession("user")) {
     redirect("/");
   }
   const t = await getMessages();
@@ -18,7 +19,7 @@ export default async function LoginPage() {
     <main className="login">
       <LanguageSwitch />
       <h1>{t.loginTitle}</h1>
-      <LoginForm />
+      <LoginForm login={login} page="/login" />
     </main>
   );
 }

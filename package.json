@@ -17,6 +17,7 @@
     "db:migrate": "dotenv -- go -C services/api tool -modfile=tools.mod goose -dir ../../db/migrations up",
     "db:rollback": "dotenv -- go -C services/api tool -modfile=tools.mod goose -dir ../../db/migrations down",
     "db:status": "dotenv -- go -C services/api tool -modfile=tools.mod goose -dir ../../db/migrations status",
+    "platform:key": "go -C services/api run ./cmd/platform-key",
     "generate": "go -C services/api tool -modfile=tools.mod sqlc generate && npm run generate --workspace packages/api-client",
     "generate:check": "go -C services/api tool -modfile=tools.mod sqlc diff && npm run generate:check --workspace packages/api-client",
     "build": "npm run build:api && npm run build:web",

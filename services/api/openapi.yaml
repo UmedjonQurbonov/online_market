@@ -336,6 +336,86 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /platform/login:
+    post:
+      operationId: platformLogin
+      summary: Войти супер-админом
+      description: >-
+        Нужны код из SMS (его отправляет /auth/otp) и код из
+        приложения-аутентификатора. Ответ не показывает, какая проверка не
+        прошла и есть ли номер в списке супер-админов.
+      security:
+        - internalKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformLoginRequest"
+      responses:
+        "200":
+          description: Оба кода верные, сессия супер-админа создана
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewSession"
+        "400":
+          description: invalid_code, invalid_phone, unsupported_country или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /platform/session:
+    get:
+      operationId: getPlatformSession
+      summary: Текущий супер-админ и CSRF-токен
+      description: Сессия владельца магазина здесь не действует.
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Сессия действует
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deletePlatformSession
+      summary: Завершить сессию супер-админа
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Сессия завершена
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvalidCsrfToken"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     internalKey:
@@ -492,6 +572,19 @@ components:
         code:
           type: string
           description: 6 цифр из SMS
+    PlatformLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, code, totp]
+      properties:
+        phone:
+          type: string
+        code:
+          type: string
+          description: 6 цифр из SMS
+        totp:
+          type: string
+          description: 6 цифр из приложения-аутентификатора
     PublicStore:
       type: object
       additionalProperties: false

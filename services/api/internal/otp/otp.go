@@ -147,6 +147,17 @@ func (s *Service) Verify(ctx context.Context, phone, code string) error {
 	return nil
 }
 
+// Reject учитывает неудачную попытку и не принимает код, даже верный. Нужен,
+// когда не прошла другая проверка входа: её тоже нельзя перебирать без лимита.
+func (s *Service) Reject(ctx context.Context, phone string) error {
+	// Пустое значение не равно ни одному HMAC.
+	_, err := s.store.UseOTP(ctx, phone, []byte{}, MaxAttempts)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("reject otp: %w", err)
+	}
+	return nil
+}
+
 // hash связывает код с номером: код одного номера не подходит к другому.
 func (s *Service) hash(phone, code string) []byte {
 	mac := hmac.New(sha256.New, s.secret)

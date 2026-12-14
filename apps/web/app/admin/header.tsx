@@ -1,16 +1,24 @@
 import Link from "next/link";
 import { getMessages } from "../../lib/language";
 import type { requireSession } from "../../lib/session";
-import { logout } from "./actions";
+import { logout as userLogout } from "./actions";
 import { LanguageSwitch } from "./language-switch";
 
-type Props = { session: Awaited<ReturnType<typeof requireSession>> };
+type Props = {
+  session: Awaited<ReturnType<typeof requireSession>>;
+  home?: string;
+  logout?: (form: FormData) => Promise<void>;
+};
 
-export async function AdminHeader({ session }: Props) {
+export async function AdminHeader({
+  session,
+  home = "/",
+  logout = userLogout,
+}: Props) {
   const t = await getMessages();
   return (
     <header className="bar">
-      <Link href="/">
+      <Link href={home}>
         <b>Online Market</b>
       </Link>
       <LanguageSwitch />

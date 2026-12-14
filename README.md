@@ -17,6 +17,7 @@ npm run dev
 ```
 
 - Админка: http://app.localhost:3000 (вход по номеру телефона, код печатается в консоли `npm run dev`)
+- Супер-админ: http://app.localhost:3000/platform (см. [ниже](#супер-админ))
 - Витрина: `http://<slug>.localhost:3000` для опубликованного магазина
 - API: http://127.0.0.1:8090/health (`200`, если база отвечает, иначе `503`)
 - PostgreSQL: `127.0.0.1:5434`, база `online_market`
@@ -34,6 +35,7 @@ npm run dev
 | `npm run db:rollback` | Откатывает последнюю миграцию |
 | `npm run db:status` | Показывает состояние миграций |
 | `npm run generate` | Обновляет TypeScript-клиент (OpenAPI) и Go-код запросов (sqlc) |
+| `npm run platform:key -- <номер>` | Создаёт ключ для входа супер-админа |
 | `npm test` | Тесты Go и frontend; нужен запущенный PostgreSQL |
 | `npm run lint` | `go vet` и ESLint |
 | `npm run typecheck` | Проверка типов TypeScript |
@@ -63,6 +65,16 @@ CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверя�
 Все маршруты API, кроме `/health`, принимают только запросы с заголовком `X-Internal-Key`. Значение `API_INTERNAL_KEY` должно совпадать у Next.js и Go. Секреты для production: `openssl rand -hex 32`.
 
 SMS пока не отправляются: `SMS_PROVIDER=fake` печатает код входа в консоль `npm run dev`. Настоящий провайдер появится на этапе 8, до этого API с `APP_ENV=production` не запускается.
+
+## Супер-админ
+
+Для входа нужны код из SMS и код из приложения-аутентификатора (Google Authenticator, Aegis и другие). По умолчанию вход закрыт.
+
+1. Выполните `npm run platform:key -- 900000001` со своим номером.
+2. Добавьте показанный ключ в приложение, а строку `PLATFORM_ADMINS=...` в `.env`.
+3. Перезапустите `npm run dev` и откройте http://app.localhost:3000/platform.
+
+Если телефон с приложением потерян, создайте новый ключ и замените строку ([ADR-004](docs/decisions/ADR-004-platform-admin-login.md)).
 
 ## База данных
 

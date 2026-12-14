@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/phone"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
 )
 
 const (
@@ -25,6 +28,8 @@ type Config struct {
 	// Лимиты отправки SMS с кодами.
 	OTPMaxPerIPHour int32
 	OTPMaxPerDay    int32
+	// PlatformAdmins - ключи приложений-аутентификаторов по номерам супер-админов.
+	PlatformAdmins map[string]totp.Key
 }
 
 // Load читает и проверяет настройки. Без APP_ENV действуют правила production:
@@ -62,6 +67,10 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
+	if cfg.PlatformAdmins, err = platformAdmins(getenv("PLATFORM_ADMINS")); err != nil {
+		return Config{}, err
+	}
+
 	// TODO(stage-8): настоящий провайдер. До него API в production не запускается.
 	if provider := getenv("SMS_PROVIDER"); provider != "fake" {
 		return Config{}, fmt.Errorf("SMS_PROVIDER must be fake (other providers are not implemented yet), got %q", provider)
@@ -84,6 +93,33 @@ func limit(getenv func(string) string, name string, fallback int32) (int32, erro
 		return 0, fmt.Errorf("%s must be a positive number, got %q", name, value)
 	}
 	return int32(n), nil
+}
+
+// platformAdmins читает пары номер:ключ через запятую. Пустой список - вход
+// супер-админа закрыт. Ошибка указывает порядковый номер пары, а не значение.
+func platformAdmins(value string) (map[string]totp.Key, error) {
+	admins := map[string]totp.Key{}
+	if value == "" {
+		return admins, nil
+	}
+	used := map[string]bool{}
+	for i, pair := range strings.Split(value, ",") {
+		number, encoded, _ := strings.Cut(pair, ":")
+		number, err := phone.Normalize(number)
+		if err != nil {
+			return nil, fmt.Errorf("PLATFORM_ADMINS: entry %d: %w", i+1, err)
+		}
+		key, err := totp.ParseKey(encoded)
+		if err != nil {
+			return nil, fmt.Errorf("PLATFORM_ADMINS: entry %d: %w", i+1, err)
+		}
+		if admins[number] != nil || used[string(key)] {
+			return nil, fmt.Errorf("PLATFORM_ADMINS: entry %d repeats a phone or a key", i+1)
+		}
+		admins[number] = key
+		used[string(key)] = true
+	}
+	return admins, nil
 }
 
 func secret(getenv func(string) string, name string, production bool) (string, error) {

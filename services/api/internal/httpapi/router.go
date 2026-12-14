@@ -28,6 +28,7 @@ type Deps struct {
 	OTP         OTP
 	Sessions    Sessions
 	StoreAdmin  StoreAdmin
+	Platform    Platform
 	InternalKey string
 }
 
@@ -42,6 +43,7 @@ func NewRouter(d Deps) http.Handler {
 		r.Get("/public/stores/{slug}", handlePublicStore(d.Stores))
 		r.Post("/auth/otp", handleSendOTP(d.OTP))
 		r.Post("/auth/otp/verify", handleVerifyOTP(d.OTP, d.Sessions))
+		r.Post("/platform/login", handlePlatformLogin(d.Platform))
 
 		r.Group(func(r chi.Router) {
 			r.Use(requireSession(d.Sessions))
@@ -52,6 +54,12 @@ func NewRouter(d Deps) http.Handler {
 			r.Post("/admin/stores", handleCreateStore(d.StoreAdmin))
 			r.Get("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.ViewStore, handleGetStore))
 			r.Patch("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.EditSettings, handleUpdateStore(d.StoreAdmin)))
+		})
+
+		r.Group(func(r chi.Router) {
+			r.Use(requireSession(d.Platform))
+			r.Get("/platform/session", handleGetSession(d.Platform))
+			r.Delete("/platform/session", handleDeleteSession(d.Platform))
 		})
 	})
 	return r

@@ -3,9 +3,17 @@
 import { useActionState } from "react";
 import { formatWait } from "../../../lib/i18n";
 import { useMessages } from "../../../lib/i18n/provider";
-import { login } from "./actions";
+import type { LoginState } from "../../../lib/login";
 
-export function LoginForm() {
+type Props = {
+  login: (previous: LoginState, form: FormData) => Promise<LoginState>;
+  /** Адрес страницы входа, чтобы начать заново. */
+  page: string;
+  /** Вход супер-админа: нужен ещё и код приложения-аутентификатора. */
+  withAppCode?: boolean;
+};
+
+export function LoginForm({ login, page, withAppCode = false }: Props) {
   const t = useMessages();
   const [state, action, pending] = useActionState(login, {
     step: "phone",
@@ -13,7 +21,10 @@ export function LoginForm() {
   });
   const message = (
     <p className="message" role="alert">
-      {state.error && t.loginErrors[state.error]}
+      {state.error &&
+        (withAppCode && state.error === "invalid_code"
+          ? t.invalidTwoCodes
+          : t.loginErrors[state.error])}
       {state.waitSeconds && t.waitForCode(formatWait(t, state.waitSeconds))}
     </p>
   );
@@ -47,7 +58,7 @@ export function LoginForm() {
       <input type="hidden" name="step" value="code" />
       <input type="hidden" name="phone" value={state.phone} />
       <p>
-        {t.number}: <b>{state.phone}</b>. <a href="/login">{t.change}</a>
+        {t.number}: <b>{state.phone}</b>. <a href={page}>{t.change}</a>
       </p>
       <label htmlFor="code">{t.code}</label>
       <input
@@ -59,6 +70,19 @@ export function LoginForm() {
         required
         autoFocus
       />
+      {withAppCode && (
+        <>
+          <label htmlFor="totp">{t.appCode}</label>
+          <input
+            id="totp"
+            name="totp"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={10}
+            required
+          />
+        </>
+      )}
       {message}
       <button name="intent" value="verify" disabled={pending}>
         {t.enter}

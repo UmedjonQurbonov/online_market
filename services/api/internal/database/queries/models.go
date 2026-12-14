@@ -33,12 +33,18 @@ type OtpSend struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type PlatformTotpUse struct {
+	Phone    string
+	LastStep int64
+}
+
 type Session struct {
 	TokenHash  []byte
 	UserID     pgtype.UUID
 	CreatedAt  pgtype.Timestamptz
 	LastSeenAt pgtype.Timestamptz
 	ExpiresAt  pgtype.Timestamptz
+	Kind       string
 }
 
 type Store struct {

@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function StoreSettingsPage({ params }: Props) {
-  const session = await requireSession();
+  const session = await requireSession("user");
   const store = (await getMyStore((await params).storeId)) ?? notFound();
   const t = await getMessages();
   const canEdit = store.permissions.includes("settings.edit");

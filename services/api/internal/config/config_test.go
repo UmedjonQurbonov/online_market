@@ -4,13 +4,19 @@ import (
 	"bufio"
 	"maps"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
 )
 
 const (
 	keyA = "a123456789abcdef0123456789abcdef"
 	keyB = "b123456789abcdef0123456789abcdef"
+
+	totpA = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+	totpB = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 )
 
 // settings возвращает рабочие настройки с отдельными изменениями.
@@ -31,8 +37,8 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Addr: defaultAddr, DatabaseURL: "postgres://db", InternalKey: keyA, OTPSecret: keyB, OTPMaxPerIPHour: 20, OTPMaxPerDay: 500}
-	if cfg != want {
+	want := Config{Addr: defaultAddr, DatabaseURL: "postgres://db", InternalKey: keyA, OTPSecret: keyB, OTPMaxPerIPHour: 20, OTPMaxPerDay: 500, PlatformAdmins: map[string]totp.Key{}}
+	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("config = %+v, want %+v", cfg, want)
 	}
 }
@@ -41,6 +47,18 @@ func TestLimitsCanBeChanged(t *testing.T) {
 	cfg, err := Load(settings(map[string]string{"OTP_MAX_PER_IP_HOUR": "7", "OTP_MAX_PER_DAY": "1000"}))
 	if err != nil || cfg.OTPMaxPerIPHour != 7 || cfg.OTPMaxPerDay != 1000 {
 		t.Errorf("config = %+v, %v", cfg, err)
+	}
+}
+
+func TestPlatformAdmins(t *testing.T) {
+	cfg, err := Load(settings(map[string]string{
+		"PLATFORM_ADMINS": "+992900000001:" + totpA + ", 900 00-00-02:" + strings.ToLower(totpB),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.PlatformAdmins) != 2 || string(cfg.PlatformAdmins["+992900000001"]) != "12345678901234567890" || len(cfg.PlatformAdmins["+992900000002"]) != 20 {
+		t.Errorf("%d admins are read incorrectly", len(cfg.PlatformAdmins))
 	}
 }
 
@@ -65,13 +83,21 @@ func TestLoadRejects(t *testing.T) {
 		{"fake sms, env not set", map[string]string{"APP_ENV": ""}, "SMS_PROVIDER=fake"},
 		{"dev internal key in production", map[string]string{"APP_ENV": "production", "API_INTERNAL_KEY": "dev-" + keyA}, "API_INTERNAL_KEY"},
 		{"dev otp secret in production", map[string]string{"APP_ENV": "production", "OTP_SECRET": "dev-" + keyB}, "OTP_SECRET"},
+		{"admin without key", map[string]string{"PLATFORM_ADMINS": "+992900000001"}, "entry 1"},
+		{"admin with empty key", map[string]string{"PLATFORM_ADMINS": "+992900000001:"}, "entry 1"},
+		{"admin with short key", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA[:16]}, "entry 1"},
+		{"admin with bad key", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA[:31] + "1"}, "entry 1"},
+		{"admin with bad phone", map[string]string{"PLATFORM_ADMINS": "123:" + totpA}, "entry 1"},
+		{"trailing comma", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA + ","}, "entry 2"},
+		{"same admin twice", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA + ",900000001:" + totpB}, "entry 2 repeats"},
+		{"same key twice", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA + ",900000002:" + totpA}, "entry 2 repeats"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Load(settings(tc.changes))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
-			if strings.Contains(err.Error(), keyA[1:]) || strings.Contains(err.Error(), keyB[1:]) {
+			if strings.Contains(err.Error(), keyA[1:]) || strings.Contains(err.Error(), keyB[1:]) || strings.Contains(err.Error(), totpA[:16]) {
 				t.Errorf("error contains a secret: %v", err)
 			}
 		})

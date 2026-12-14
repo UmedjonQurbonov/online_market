@@ -13,6 +13,7 @@ import (
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/phone"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 )
 
 const maxAuthBody = 1 << 10
@@ -106,9 +107,13 @@ func handleVerifyOTP(codes OTP, sessions Sessions) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, codeInternal)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, newSessionResponse{Token: created.Token, ExpiresAt: created.ExpiresAt})
+		writeNewSession(w, created)
 	}
+}
+
+func writeNewSession(w http.ResponseWriter, created session.New) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, newSessionResponse{Token: created.Token, ExpiresAt: created.ExpiresAt})
 }
 
 // readPhone нормализует номер или отвечает ошибкой.

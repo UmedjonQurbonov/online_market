@@ -1,10 +1,12 @@
 import type { IncomingMessage } from "node:http";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getLang } from "../../lib/language";
-import { getSession, SESSION_COOKIE } from "../../lib/session";
+import { getSession } from "../../lib/session";
 import { startApi, stopApi, TEST_INTERNAL_KEY } from "../../lib/test-api";
 import { logout, setLanguage } from "./actions";
-import { login, type LoginState } from "./login/actions";
+import type { LoginState } from "../../lib/login";
+import { login } from "./login/actions";
+import { platformLogin, platformLogout } from "./platform/actions";
 
 type Cookie = { value: string } & Record<string, unknown>;
 
@@ -187,29 +189,29 @@ test("API не запущен", async () => {
 });
 
 function signIn() {
-  browser.cookies.set(SESSION_COOKIE, { value: "secret-token" });
+  browser.cookies.set("__Host-session", { value: "secret-token" });
 }
 
 test("сессия: токен передаётся в Authorization", async () => {
   const session = { phone: "+992918123456", csrf_token: "csrf" };
   const received = await apiResponds(200, session);
-  expect(await getSession()).toBeNull();
+  expect(await getSession("user")).toBeNull();
   expect(received).toHaveLength(0); // без cookie спрашивать API незачем
   signIn();
-  expect(await getSession()).toEqual(session);
+  expect(await getSession("user")).toEqual(session);
   expect(received[0].request.headers.authorization).toBe("Bearer secret-token");
 });
 
 test("истёкшая сессия - это null, а сбой API - исключение", async () => {
   signIn();
   await apiResponds(401, { code: "unauthenticated" });
-  expect(await getSession()).toBeNull();
+  expect(await getSession("user")).toBeNull();
   await stopApi();
   await apiResponds(401, { code: "invalid_internal_key" });
-  await expect(getSession()).rejects.toThrow("HTTP 401");
+  await expect(getSession("user")).rejects.toThrow("HTTP 401");
   await stopApi();
   await apiResponds(500, { code: "internal" });
-  await expect(getSession()).rejects.toThrow("HTTP 500");
+  await expect(getSession("user")).rejects.toThrow("HTTP 500");
 });
 
 function submitLogout(csrf?: string) {
@@ -242,4 +244,68 @@ test("выход без CSRF-токена не завершает сессию",
   await expect(submitLogout()).rejects.toThrow("HTTP 403");
   expect(received[0].request.headers["x-csrf-token"]).toBe(""); // не подставлен
   expect(browser.cookies.size).toBe(1);
+});
+
+const enterBothCodes = { ...enterCode, totp: " 654321 " };
+
+function submitPlatform(fields: Record<string, string>) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return platformLogin(PHONE, form);
+}
+
+test("вход супер-админа сохраняет отдельную cookie", async () => {
+  const received = await apiResponds(200, {
+    token: "platform-token",
+    expires_at: "2026-12-14T18:00:00Z",
+  });
+  signIn();
+  await expect(submitPlatform(enterBothCodes)).rejects.toThrow(
+    "REDIRECT /platform",
+  );
+  expect(received[0].request.url).toBe("/platform/login");
+  expect(JSON.parse(received[0].body)).toEqual({
+    phone: enterCode.phone,
+    code: "123456",
+    totp: "654321",
+  });
+  expect(browser.cookies.get("__Host-session")?.value).toBe("secret-token");
+  expect(browser.cookies.get("__Host-platform")).toMatchObject({
+    value: "platform-token",
+    httpOnly: true,
+    secure: true,
+    path: "/",
+  });
+});
+
+test("ошибка входа супер-админа оставляет на шаге кодов", async () => {
+  await apiResponds(400, { code: "invalid_code" });
+  expect(await submitPlatform(enterBothCodes)).toEqual({
+    step: "code",
+    phone: enterCode.phone,
+    error: "invalid_code",
+  });
+  expect(browser.cookies.size).toBe(0);
+});
+
+test("сессия владельца не передаётся вместо сессии супер-админа", async () => {
+  const received = await apiResponds(200, { phone: "+992", csrf_token: "c" });
+  signIn();
+  expect(await getSession("platform")).toBeNull();
+  expect(received).toHaveLength(0);
+});
+
+test("выход супер-админа не завершает сессию владельца", async () => {
+  signIn();
+  browser.cookies.set("__Host-platform", { value: "platform-token" });
+  const received = await apiResponds(204, null);
+  const form = new FormData();
+  form.set("csrf_token", "csrf");
+  await expect(platformLogout(form)).rejects.toThrow(
+    "REDIRECT /platform/login",
+  );
+  const { request } = received[0];
+  expect(`${request.method} ${request.url}`).toBe("DELETE /platform/session");
+  expect(request.headers.authorization).toBe("Bearer platform-token");
+  expect([...browser.cookies.keys()]).toEqual(["__Host-session"]);
 });

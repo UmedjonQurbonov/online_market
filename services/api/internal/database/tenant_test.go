@@ -256,7 +256,8 @@ func unprotectedTables(t *testing.T, owner *pgxpool.Pool) []string {
 			-- проверяются отдельно: TestUserContext, TestTenantCannotRenameAnotherStore
 			'stores', 'store_members',
 			-- общие для платформы, без данных магазинов
-			'otp_codes', 'otp_sends', 'users', 'auth_identities', 'sessions'
+			'otp_codes', 'otp_sends', 'users', 'auth_identities', 'sessions',
+			'platform_totp_uses'
 		  )
 		  AND NOT (
 			c.relrowsecurity

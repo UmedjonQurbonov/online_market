@@ -21,7 +21,7 @@ const (
 func setup(t *testing.T) (*session.Service, testdb.DB) {
 	t.Helper()
 	db := testdb.New(t)
-	return session.NewService(db.App), db
+	return session.NewService(db.App, session.User), db
 }
 
 func create(t *testing.T, s *session.Service, phone string) session.New {
@@ -183,4 +183,27 @@ func TestCSRFTokenBelongsToSession(t *testing.T) {
 			t.Errorf("CSRF token %q is accepted", wrong)
 		}
 	}
+}
+
+func TestPlatformSessionLifetime(t *testing.T) {
+	users, db := setup(t)
+	s := session.NewService(db.App, session.Platform)
+	userToken := create(t, users, phoneA).Token
+	exec(t, db, "UPDATE sessions SET last_seen_at = now() - interval '29 days'")
+	created := create(t, s, phoneA) // очистка не трогает сессии другого вида
+
+	exec(t, db, "UPDATE sessions SET last_seen_at = now() - interval '29 minutes' WHERE kind = 'platform'")
+	authenticate(t, s, created.Token)
+	if n := count(t, db, "SELECT count(*) FROM sessions WHERE last_seen_at > now() - interval '1 minute'"); n != 1 {
+		t.Error("activity is not recorded")
+	}
+	exec(t, db, "UPDATE sessions SET last_seen_at = now() - interval '30 minutes' WHERE kind = 'platform'")
+	expectEnded(t, s, created.Token)
+
+	authenticate(t, users, userToken)
+	expectEnded(t, s, userToken)
+	if err := s.Delete(t.Context(), userToken); err != nil {
+		t.Fatal(err)
+	}
+	authenticate(t, users, userToken) // чужой вид завершить нельзя
 }

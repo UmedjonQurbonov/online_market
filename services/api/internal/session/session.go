@@ -1,4 +1,4 @@
-// Package session создаёт и проверяет сессии владельцев и сотрудников (ADR-003).
+// Package session создаёт и проверяет сессии (ADR-003).
 package session
 
 import (
@@ -17,16 +17,25 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 )
 
-const (
-	// MaxAge - предельный срок сессии, он не продлевается.
-	MaxAge = 90 * 24 * time.Hour
-	// IdleTimeout - срок без активности.
-	IdleTimeout = 30 * 24 * time.Hour
+const tokenBytes = 32
+
+// Kind - вид сессии. Сессия одного вида не действует для другого.
+type Kind struct {
+	name string
+	// maxAge - предельный срок, он не продлевается.
+	maxAge time.Duration
+	// idle - срок без активности.
+	idle time.Duration
 	// touchAfter - время активности обновляется не чаще, чтобы не писать в
 	// базу при каждом запросе.
-	touchAfter = time.Hour
+	touchAfter time.Duration
+}
 
-	tokenBytes = 32
+var (
+	// User - сессия владельца или сотрудника магазина.
+	User = Kind{name: "user", maxAge: 90 * 24 * time.Hour, idle: 30 * 24 * time.Hour, touchAfter: time.Hour}
+	// Platform - сессия супер-админа.
+	Platform = Kind{name: "platform", maxAge: 8 * time.Hour, idle: 30 * time.Minute, touchAfter: time.Minute}
 )
 
 // ErrNotFound не уточняет причину: сессии нет, она истекла или завершена.
@@ -37,11 +46,14 @@ type Store interface {
 	WithPlatformTx(ctx context.Context, fn func(q *queries.Queries) error) error
 }
 
-// Service работает с сессиями.
-type Service struct{ store Store }
+// Service работает с сессиями одного вида.
+type Service struct {
+	store Store
+	kind  Kind
+}
 
 // NewService создаёт сервис.
-func NewService(store Store) *Service { return &Service{store: store} }
+func NewService(store Store, kind Kind) *Service { return &Service{store: store, kind: kind} }
 
 // New - созданная сессия. Token больше нигде не появляется: в базе только хеш.
 type New struct {
@@ -62,11 +74,13 @@ func (s *Service) Create(ctx context.Context, phone string) (New, error) {
 			return err
 		}
 		// TODO(stage-9): перенести очистку в worker.
-		if err := q.DeleteInactiveSessions(ctx, interval(IdleTimeout)); err != nil {
+		if err := q.DeleteInactiveSessions(ctx, queries.DeleteInactiveSessionsParams{
+			Kind: s.kind.name, Idle: interval(s.kind.idle),
+		}); err != nil {
 			return fmt.Errorf("delete inactive sessions: %w", err)
 		}
 		expiresAt, err := q.CreateSession(ctx, queries.CreateSessionParams{
-			TokenHash: hash(created.Token), UserID: userID, MaxAge: interval(MaxAge),
+			TokenHash: hash(created.Token), Kind: s.kind.name, UserID: userID, MaxAge: interval(s.kind.maxAge),
 		})
 		if err != nil {
 			return fmt.Errorf("create session: %w", err)
@@ -107,7 +121,8 @@ func (s *Service) Authenticate(ctx context.Context, token string) (pgtype.UUID, 
 	var userID pgtype.UUID
 	err := s.store.WithPlatformTx(ctx, func(q *queries.Queries) error {
 		active, err := q.GetActiveSession(ctx, queries.GetActiveSessionParams{
-			TokenHash: hash(token), TouchAfter: interval(touchAfter), Idle: interval(IdleTimeout),
+			TokenHash: hash(token), Kind: s.kind.name,
+			TouchAfter: interval(s.kind.touchAfter), Idle: interval(s.kind.idle),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
@@ -145,7 +160,7 @@ func (s *Service) Phone(ctx context.Context, userID pgtype.UUID) (string, error)
 // Delete завершает сессию. Другие сессии пользователя остаются.
 func (s *Service) Delete(ctx context.Context, token string) error {
 	err := s.store.WithPlatformTx(ctx, func(q *queries.Queries) error {
-		return q.DeleteSession(ctx, hash(token))
+		return q.DeleteSession(ctx, queries.DeleteSessionParams{TokenHash: hash(token), Kind: s.kind.name})
 	})
 	if err != nil {
 		return fmt.Errorf("delete session: %w", err)

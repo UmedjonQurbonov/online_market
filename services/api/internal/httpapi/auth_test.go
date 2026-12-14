@@ -46,7 +46,7 @@ func TestOTPFlow(t *testing.T) {
 
 	db, sms := testdb.New(t), &smsStub{}
 	codes := otp.NewService(db.App, sms, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 2, PerDay: 100})
-	router := NewRouter(Deps{DB: db.App, Stores: db.App, OTP: codes, Sessions: session.NewService(db.App), InternalKey: testInternalKey})
+	router := NewRouter(Deps{DB: db.App, Stores: db.App, OTP: codes, Sessions: session.NewService(db.App, session.User), InternalKey: testInternalKey})
 
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918 12-34-56"}`), 204, "")
 	if sms.phone != "+992918123456" {

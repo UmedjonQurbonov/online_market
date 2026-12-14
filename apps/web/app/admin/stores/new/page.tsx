@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewStorePage() {
-  const session = await requireSession();
+  const session = await requireSession("user");
   const t = await getMessages();
   return (
     <>

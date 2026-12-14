@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requestOptions, serverApi } from "../../../lib/api";
 import type { Messages } from "../../../lib/i18n/ru";
-import { userHeaders } from "../../../lib/session";
+import { sessionHeaders } from "../../../lib/session";
 
 type StoreError = keyof Messages["storeErrors"];
 
@@ -28,7 +28,7 @@ export async function createStore(
   const result = await send(async () =>
     serverApi().POST("/admin/stores", {
       body: input,
-      headers: await userHeaders(form),
+      headers: await sessionHeaders("user", form),
       ...requestOptions(),
     }),
   );
@@ -48,7 +48,7 @@ export async function saveSettings(
       // ID из формы - только выбор пользователя, доступ проверяет Go API.
       params: { path: { storeId: field(form, "store_id") } },
       body: { name },
-      headers: await userHeaders(form),
+      headers: await sessionHeaders("user", form),
       ...requestOptions(),
     }),
   );

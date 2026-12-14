@@ -6,7 +6,7 @@ import { requireSession } from "../../lib/session";
 import { AdminHeader } from "./header";
 
 export default async function StoresPage() {
-  const session = await requireSession();
+  const session = await requireSession("user");
   const stores = await listMyStores();
   const t = await getMessages();
   return (

@@ -16,6 +16,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/platform"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
@@ -57,8 +58,9 @@ func run() error {
 			DB:          db,
 			Stores:      db,
 			OTP:         codes,
-			Sessions:    session.NewService(db),
+			Sessions:    session.NewService(db, session.User),
 			StoreAdmin:  store.NewService(db),
+			Platform:    platform.NewService(cfg.PlatformAdmins, codes, session.NewService(db, session.Platform), db),
 			InternalKey: cfg.InternalKey,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,

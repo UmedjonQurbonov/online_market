@@ -30,7 +30,7 @@ func authorized(t *testing.T, router http.Handler, method, path, token, csrf str
 const unauthenticated, invalidCSRF = `{"code":"unauthenticated"}`, `{"code":"invalid_csrf_token"}`
 
 func TestSessionFlow(t *testing.T) {
-	sessions := session.NewService(testdb.New(t).App)
+	sessions := session.NewService(testdb.New(t).App, session.User)
 	router := NewRouter(Deps{DB: fakeDatabase{}, Sessions: sessions, InternalKey: testInternalKey})
 	login := func(phone string) string {
 		created, err := sessions.Create(t.Context(), phone)
@@ -79,12 +79,12 @@ func (s stubSessions) Create(context.Context, string) (session.New, error) {
 }
 
 // Маршруты, которые изменяют данные до входа: сессии ещё нет.
-var publicWrites = map[string]bool{"POST /auth/otp": true, "POST /auth/otp/verify": true}
+var publicWrites = map[string]bool{"POST /auth/otp": true, "POST /auth/otp/verify": true, "POST /platform/login": true}
 
 // Новые маршруты проверяются автоматически: с сессией - на 401 и CSRF, а
 // изменяющий маршрут без сессии нужно явно внести в publicWrites.
 func TestSessionRoutesAreProtected(t *testing.T) {
-	router := NewRouter(Deps{DB: fakeDatabase{}, Stores: brokenStores{}, OTP: brokenOTP{}, Sessions: stubSessions{}, InternalKey: testInternalKey})
+	router := NewRouter(Deps{DB: fakeDatabase{}, Stores: brokenStores{}, OTP: brokenOTP{}, Sessions: stubSessions{}, Platform: stubPlatform{}, InternalKey: testInternalKey})
 	checked := 0
 	for path, item := range loadContract(t).Paths.Map() {
 		for method, operation := range item.Operations() {

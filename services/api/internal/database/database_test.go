@@ -64,6 +64,7 @@ func TestAppRoleCannotRewriteIdentity(t *testing.T) {
 	for _, sql := range []string{
 		"UPDATE sessions SET expires_at = 'infinity'",
 		"UPDATE sessions SET user_id = uuidv7()",
+		"UPDATE sessions SET kind = 'platform'",
 		"UPDATE auth_identities SET user_id = uuidv7()",
 		"DELETE FROM auth_identities",
 		"DELETE FROM users",
