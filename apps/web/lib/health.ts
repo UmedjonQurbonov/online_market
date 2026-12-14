@@ -1,19 +1,12 @@
-import { createApiClient } from "@online-market/api-client";
+import { requestOptions, serverApi } from "./api";
 
-const DEFAULT_API_URL = "http://127.0.0.1:8090";
-const TIMEOUT_MS = 3000;
-
-/**
- * Проверяет, работает ли Go API вместе с базой данных.
- * Вызывается только на сервере Next.js.
- */
+/** Проверяет, работает ли Go API вместе с базой данных. */
 export async function isApiHealthy(): Promise<boolean> {
-  const api = createApiClient(process.env.API_URL || DEFAULT_API_URL);
   try {
-    const { data, response } = await api.GET("/health", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    const { data, response } = await serverApi().GET(
+      "/health",
+      requestOptions(),
+    );
     if (!response.ok) {
       console.error(`API health check: HTTP ${response.status}`);
     }

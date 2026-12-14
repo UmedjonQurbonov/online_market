@@ -1,28 +1,6 @@
-import { createServer, type RequestListener, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { isApiHealthy } from "./health";
-
-let server: Server | undefined;
-
-async function startApi(handler: RequestListener) {
-  const started = createServer(handler);
-  server = started;
-  await new Promise<void>((resolve) =>
-    started.listen(0, "127.0.0.1", resolve),
-  );
-  const { port } = started.address() as AddressInfo;
-  vi.stubEnv("API_URL", `http://127.0.0.1:${port}`);
-}
-
-async function stopApi() {
-  const running = server;
-  server = undefined;
-  if (running) {
-    running.closeAllConnections();
-    await new Promise((resolve) => running.close(resolve));
-  }
-}
+import { startApi, stopApi } from "./test-api";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
