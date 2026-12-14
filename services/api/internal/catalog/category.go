@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -14,7 +14,6 @@ import (
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/audit"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
-	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
 const (
@@ -140,6 +139,11 @@ func (s *Service) UpdateCategory(ctx context.Context, userID, storeID, id pgtype
 		if err := categories.checkPlace(updated); err != nil {
 			return err
 		}
+		if old.ParentID != input.ParentID {
+			if err := checkMove(ctx, q, categories, updated); err != nil {
+				return err
+			}
+		}
 		err := q.UpdateCategory(ctx, queries.UpdateCategoryParams{
 			ID: id, ParentID: input.ParentID, NameRu: input.NameRU, NameTg: input.NameTG,
 		})
@@ -154,7 +158,7 @@ func (s *Service) UpdateCategory(ctx context.Context, userID, storeID, id pgtype
 	return updated, nil
 }
 
-// DeleteCategory удаляет категорию без подкатегорий.
+// DeleteCategory удаляет категорию без подкатегорий и атрибутов.
 func (s *Service) DeleteCategory(ctx context.Context, userID, storeID, id pgtype.UUID) error {
 	return s.change(ctx, storeID, func(q *queries.Queries, categories tree) error {
 		old, ok := categories.find(id)
@@ -163,6 +167,13 @@ func (s *Service) DeleteCategory(ctx context.Context, userID, storeID, id pgtype
 		}
 		if categories.height(id) > 1 {
 			return ErrNotEmpty
+		}
+		attributes, err := loadAttributes(ctx, q)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(attributes, func(a Attribute) bool { return a.CategoryID == id }) {
+			return ErrHasAttributes
 		}
 		if err := q.DeleteCategory(ctx, id); err != nil {
 			return err
@@ -176,7 +187,23 @@ func (s *Service) DeleteCategory(ctx context.Context, userID, storeID, id pgtype
 	})
 }
 
-// change выполняет fn, пока дерево категорий магазина больше никто не меняет.
+// checkMove проверяет, что на новом месте унаследованные атрибуты не совпадут с
+// атрибутами самой категории и её подкатегорий.
+func checkMove(ctx context.Context, q *queries.Queries, categories tree, moved Category) error {
+	attributes, err := loadAttributes(ctx, q)
+	if err != nil {
+		return err
+	}
+	after := slices.Clone(categories)
+	for i := range after {
+		if after[i].ID == moved.ID {
+			after[i] = moved
+		}
+	}
+	return checkSchemas(after, attributes)
+}
+
+// change выполняет fn, пока категории и атрибуты магазина больше никто не меняет.
 func (s *Service) change(ctx context.Context, storeID pgtype.UUID, fn func(q *queries.Queries, categories tree) error) error {
 	err := s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
 		q := queries.New(tx)
@@ -252,13 +279,6 @@ func (t tree) height(id pgtype.UUID) int {
 
 func clean(input CategoryInput) (CategoryInput, error) {
 	var err error
-	if input.NameRU, err = store.CleanName(input.NameRU); err != nil {
-		return CategoryInput{}, ErrInvalidNameRU
-	}
-	if input.NameTG = strings.TrimSpace(input.NameTG); input.NameTG != "" {
-		if input.NameTG, err = store.CleanName(input.NameTG); err != nil {
-			return CategoryInput{}, ErrInvalidNameTG
-		}
-	}
-	return input, nil
+	input.NameRU, input.NameTG, err = cleanNames(input.NameRU, input.NameTG)
+	return input, err
 }

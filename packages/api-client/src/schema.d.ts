@@ -174,8 +174,56 @@ export interface paths {
          */
         put: operations["updateCategory"];
         post?: never;
-        /** Удалить категорию без подкатегорий */
+        /** Удалить категорию без подкатегорий и атрибутов */
         delete: operations["deleteCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{storeId}/categories/{categoryId}/attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Атрибуты товаров категории вместе с унаследованными
+         * @description Сначала атрибуты верхних категорий, внутри категории - по position.
+         */
+        get: operations["listAttributes"];
+        put?: never;
+        /** Создать атрибут категории */
+        post: operations["createAttribute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{storeId}/attributes/{attributeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                attributeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Заменить настройки атрибута
+         * @description Тип и категорию изменить нельзя. Варианты, которых нет в запросе, удаляются.
+         */
+        put: operations["updateAttribute"];
+        post?: never;
+        /** Удалить атрибут вместе с вариантами */
+        delete: operations["deleteAttribute"];
         options?: never;
         head?: never;
         patch?: never;
@@ -228,7 +276,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached";
         };
         Store: {
             /** Format: uuid */
@@ -267,6 +315,110 @@ export interface components {
             name_ru: string;
             /** @description До 100 символов, можно не указывать */
             name_tg?: string;
+        };
+        AttributeOption: {
+            /** Format: uuid */
+            id: string;
+            name_ru: string;
+            name_tg: string;
+        };
+        Attribute: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Категория, в которой атрибут создан
+             */
+            category_id: string;
+            /** @enum {string} */
+            type: "text" | "number" | "boolean" | "select" | "multiselect";
+            /** @description От 1 до 100 символов */
+            name_ru: string;
+            /** @description Пустая строка, если перевода нет */
+            name_tg: string;
+            /** @description Единица измерения, только у number, до 20 символов */
+            unit_ru: string;
+            unit_tg: string;
+            /** @description Знаков после запятой, только у number */
+            decimals: number;
+            /**
+             * @description Десятичное число с точкой, только у number
+             * @example 0.5
+             */
+            min: string | null;
+            max: string | null;
+            /** @description Проверяется при сохранении товара */
+            required: boolean;
+            /** @description Участвует в фильтрах витрины, недоступно для text */
+            filterable: boolean;
+            /** @description Показывается в карточке товара */
+            on_card: boolean;
+            position: number;
+            /** @description Варианты в порядке показа, обязательны у select и multiselect */
+            options: components["schemas"]["AttributeOption"][];
+        };
+        AttributeList: {
+            attributes: components["schemas"]["Attribute"][];
+        };
+        AttributeOptionInput: {
+            /** @description Пусто у нового варианта */
+            id?: string | null;
+            name_ru: string;
+            name_tg?: string;
+        };
+        CreateAttributeRequest: {
+            /** @enum {string} */
+            type: "text" | "number" | "boolean" | "select" | "multiselect";
+            /** @description От 1 до 100 символов */
+            name_ru: string;
+            /** @description Пустая строка, если перевода нет */
+            name_tg?: string;
+            /** @description Единица измерения, только у number, до 20 символов */
+            unit_ru?: string;
+            unit_tg?: string;
+            /** @description Знаков после запятой, только у number */
+            decimals?: number;
+            /**
+             * @description Десятичное число с точкой, только у number
+             * @example 0.5
+             */
+            min?: string | null;
+            max?: string | null;
+            /** @description Проверяется при сохранении товара */
+            required?: boolean;
+            /** @description Участвует в фильтрах витрины, недоступно для text */
+            filterable?: boolean;
+            /** @description Показывается в карточке товара */
+            on_card?: boolean;
+            position?: number;
+            /** @description Варианты в порядке показа, обязательны у select и multiselect */
+            options?: components["schemas"]["AttributeOptionInput"][];
+        };
+        UpdateAttributeRequest: {
+            /** @description От 1 до 100 символов */
+            name_ru: string;
+            /** @description Пустая строка, если перевода нет */
+            name_tg?: string;
+            /** @description Единица измерения, только у number, до 20 символов */
+            unit_ru?: string;
+            unit_tg?: string;
+            /** @description Знаков после запятой, только у number */
+            decimals?: number;
+            /**
+             * @description Десятичное число с точкой, только у number
+             * @example 0.5
+             */
+            min?: string | null;
+            max?: string | null;
+            /** @description Проверяется при сохранении товара */
+            required?: boolean;
+            /** @description Участвует в фильтрах витрины, недоступно для text */
+            filterable?: boolean;
+            /** @description Показывается в карточке товара */
+            on_card?: boolean;
+            position?: number;
+            /** @description Варианты в порядке показа, обязательны у select и multiselect */
+            options?: components["schemas"]["AttributeOptionInput"][];
         };
         CreateStoreRequest: {
             /** @description От 1 до 100 символов */
@@ -948,7 +1100,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или у товаров станет слишком много атрибутов (attribute_limit_reached) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -966,7 +1118,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description В этом разделе уже есть категория с таким названием (category_exists) */
+            /** @description В этом разделе уже есть категория с таким названием (category_exists) либо при переносе совпадут названия атрибутов (attribute_exists) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1024,8 +1176,254 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description У категории есть подкатегории (category_not_empty) */
+            /** @description У категории есть подкатегории (category_not_empty) или атрибуты (category_has_attributes) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAttributes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Список, возможно пустой */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createAttribute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAttributeRequest"];
+            };
+        };
+        responses: {
+            /** @description Атрибут создан */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attribute"];
+                };
+            };
+            /** @description invalid_type, invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options или invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или достигнут лимит (attribute_limit_reached) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateAttribute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                attributeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAttributeRequest"];
+            };
+        };
+        responses: {
+            /** @description Атрибут сохранён */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attribute"];
+                };
+            };
+            /** @description invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options или invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteAttribute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                attributeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Атрибут удалён */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

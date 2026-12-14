@@ -228,7 +228,23 @@ func (brokenCatalog) DeleteCategory(context.Context, pgtype.UUID, pgtype.UUID, p
 	return errors.New("secret details")
 }
 
-func TestCategoryDatabaseError(t *testing.T) {
+func (brokenCatalog) Schema(context.Context, pgtype.UUID, pgtype.UUID) ([]catalog.Attribute, error) {
+	return nil, errors.New("secret details")
+}
+
+func (brokenCatalog) CreateAttribute(context.Context, pgtype.UUID, pgtype.UUID, pgtype.UUID, catalog.AttributeType, catalog.AttributeInput) (catalog.Attribute, error) {
+	return catalog.Attribute{}, errors.New("secret details")
+}
+
+func (brokenCatalog) UpdateAttribute(context.Context, pgtype.UUID, pgtype.UUID, pgtype.UUID, catalog.AttributeInput) (catalog.Attribute, error) {
+	return catalog.Attribute{}, errors.New("secret details")
+}
+
+func (brokenCatalog) DeleteAttribute(context.Context, pgtype.UUID, pgtype.UUID, pgtype.UUID) error {
+	return errors.New("secret details")
+}
+
+func TestCatalogDatabaseError(t *testing.T) {
 	const id, internal = "00000000-0000-7000-8000-000000000000", `{"code":"internal"}`
 	s := &shop{router: NewRouter(Deps{
 		Sessions: stubSessions{}, StoreAdmin: brokenStoreAdmin{getWorks: true}, Catalog: brokenCatalog{}, InternalKey: testInternalKey,
@@ -237,4 +253,8 @@ func TestCategoryDatabaseError(t *testing.T) {
 	expect(t, s.call(t, "good", "POST", categoriesPath(id), categoryBody("x", "", "")), 500, internal)
 	expect(t, s.call(t, "good", "PUT", categoriesPath(id)+"/"+id, categoryBody("x", "", "")), 500, internal)
 	expect(t, s.call(t, "good", "DELETE", categoriesPath(id)+"/"+id, ""), 500, internal)
+	expect(t, s.call(t, "good", "GET", attributesPath(id, id), ""), 500, internal)
+	expect(t, s.call(t, "good", "POST", attributesPath(id, id), `{"type":"text","name_ru":"x"}`), 500, internal)
+	expect(t, s.call(t, "good", "PUT", attributePath(id, id), `{"name_ru":"x"}`), 500, internal)
+	expect(t, s.call(t, "good", "DELETE", attributePath(id, id), ""), 500, internal)
 }

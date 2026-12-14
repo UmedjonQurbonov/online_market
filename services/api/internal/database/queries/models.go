@@ -10,6 +10,34 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Attribute struct {
+	ID         pgtype.UUID
+	TenantID   pgtype.UUID
+	CategoryID pgtype.UUID
+	Type       string
+	NameRu     string
+	NameTg     string
+	UnitRu     string
+	UnitTg     string
+	Decimals   int16
+	MinValue   pgtype.Numeric
+	MaxValue   pgtype.Numeric
+	Required   bool
+	Filterable bool
+	OnCard     bool
+	Position   int32
+	CreatedAt  pgtype.Timestamptz
+}
+
+type AttributeOption struct {
+	ID          pgtype.UUID
+	TenantID    pgtype.UUID
+	AttributeID pgtype.UUID
+	NameRu      string
+	NameTg      string
+	Position    int32
+}
+
 type AuditLog struct {
 	ID        int64
 	CreatedAt pgtype.Timestamptz

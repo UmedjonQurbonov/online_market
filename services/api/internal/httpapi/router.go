@@ -61,6 +61,12 @@ func NewRouter(d Deps) http.Handler {
 			r.Post(categories, inStore(d.StoreAdmin, store.EditCatalog, handleCreateCategory(d.Catalog)))
 			r.Put(categories+"/{categoryId}", inStore(d.StoreAdmin, store.EditCatalog, handleUpdateCategory(d.Catalog)))
 			r.Delete(categories+"/{categoryId}", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteCategory(d.Catalog)))
+
+			r.Get(categories+"/{categoryId}/attributes", inStore(d.StoreAdmin, store.ViewStore, handleListAttributes(d.Catalog)))
+			r.Post(categories+"/{categoryId}/attributes", inStore(d.StoreAdmin, store.EditCatalog, handleCreateAttribute(d.Catalog)))
+			const attribute = "/admin/stores/{storeId}/attributes/{attributeId}"
+			r.Put(attribute, inStore(d.StoreAdmin, store.EditCatalog, handleUpdateAttribute(d.Catalog)))
+			r.Delete(attribute, inStore(d.StoreAdmin, store.EditCatalog, handleDeleteAttribute(d.Catalog)))
 		})
 
 		r.Group(func(r chi.Router) {
@@ -119,6 +125,17 @@ const (
 	codeCategoryExists       = "category_exists"
 	codeCategoryNotEmpty     = "category_not_empty"
 	codeCategoryLimitReached = "category_limit_reached"
+
+	codeCategoryHasAttributes = "category_has_attributes"
+	codeInvalidType           = "invalid_type"
+	codeInvalidUnit           = "invalid_unit"
+	codeInvalidDecimals       = "invalid_decimals"
+	codeInvalidRange          = "invalid_range"
+	codeInvalidFilter         = "invalid_filter"
+	codeInvalidPosition       = "invalid_position"
+	codeInvalidOptions        = "invalid_options"
+	codeAttributeExists       = "attribute_exists"
+	codeAttributeLimitReached = "attribute_limit_reached"
 )
 
 type errorResponse struct {

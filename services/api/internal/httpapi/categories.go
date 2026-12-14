@@ -21,6 +21,12 @@ type Catalog interface {
 	CreateCategory(ctx context.Context, userID, storeID pgtype.UUID, input catalog.CategoryInput) (catalog.Category, error)
 	UpdateCategory(ctx context.Context, userID, storeID, id pgtype.UUID, input catalog.CategoryInput) (catalog.Category, error)
 	DeleteCategory(ctx context.Context, userID, storeID, id pgtype.UUID) error
+
+	// Schema возвращает атрибуты категории вместе с унаследованными.
+	Schema(ctx context.Context, storeID, categoryID pgtype.UUID) ([]catalog.Attribute, error)
+	CreateAttribute(ctx context.Context, userID, storeID, categoryID pgtype.UUID, kind catalog.AttributeType, input catalog.AttributeInput) (catalog.Attribute, error)
+	UpdateAttribute(ctx context.Context, userID, storeID, id pgtype.UUID, input catalog.AttributeInput) (catalog.Attribute, error)
+	DeleteAttribute(ctx context.Context, userID, storeID, id pgtype.UUID) error
 }
 
 // pgtype.UUID записывает пустое значение в JSON как null.
@@ -44,7 +50,7 @@ func handleListCategories(catalogs Catalog) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		list, err := catalogs.Categories(r.Context(), current.ID)
 		if err != nil {
-			writeCategoryError(w, err)
+			writeCatalogError(w, err)
 			return
 		}
 		response := categoryListResponse{Categories: []categoryResponse{}} // [] вместо null
@@ -63,7 +69,7 @@ func handleCreateCategory(catalogs Catalog) storeHandler {
 		}
 		created, err := catalogs.CreateCategory(r.Context(), sessionFrom(r.Context()).userID, current.ID, input)
 		if err != nil {
-			writeCategoryError(w, err)
+			writeCatalogError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusCreated, newCategoryResponse(created))
@@ -72,7 +78,7 @@ func handleCreateCategory(catalogs Catalog) storeHandler {
 
 func handleUpdateCategory(catalogs Catalog) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
-		id, ok := categoryID(w, r)
+		id, ok := pathID(w, r, "categoryId")
 		if !ok {
 			return
 		}
@@ -82,7 +88,7 @@ func handleUpdateCategory(catalogs Catalog) storeHandler {
 		}
 		updated, err := catalogs.UpdateCategory(r.Context(), sessionFrom(r.Context()).userID, current.ID, id, input)
 		if err != nil {
-			writeCategoryError(w, err)
+			writeCatalogError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, newCategoryResponse(updated))
@@ -91,20 +97,21 @@ func handleUpdateCategory(catalogs Catalog) storeHandler {
 
 func handleDeleteCategory(catalogs Catalog) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
-		id, ok := categoryID(w, r)
+		id, ok := pathID(w, r, "categoryId")
 		if !ok {
 			return
 		}
 		if err := catalogs.DeleteCategory(r.Context(), sessionFrom(r.Context()).userID, current.ID, id); err != nil {
-			writeCategoryError(w, err)
+			writeCatalogError(w, err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func categoryID(w http.ResponseWriter, r *http.Request) (id pgtype.UUID, ok bool) {
-	if err := id.Scan(chi.URLParam(r, "categoryId")); err != nil {
+// pathID читает ID из пути. Неверный ID - то же, что несуществующий.
+func pathID(w http.ResponseWriter, r *http.Request, name string) (id pgtype.UUID, ok bool) {
+	if err := id.Scan(chi.URLParam(r, name)); err != nil {
 		writeError(w, http.StatusNotFound, codeNotFound)
 		return id, false
 	}
@@ -132,26 +139,39 @@ func readCategory(w http.ResponseWriter, r *http.Request) (catalog.CategoryInput
 	return input, true
 }
 
-func writeCategoryError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, catalog.ErrNotFound):
-		writeError(w, http.StatusNotFound, codeNotFound)
-	case errors.Is(err, catalog.ErrInvalidNameRU):
-		writeError(w, http.StatusBadRequest, codeInvalidName)
-	case errors.Is(err, catalog.ErrInvalidNameTG):
-		writeError(w, http.StatusBadRequest, codeInvalidNameTG)
-	case errors.Is(err, catalog.ErrInvalidParent):
-		writeError(w, http.StatusBadRequest, codeInvalidParent)
-	case errors.Is(err, catalog.ErrTooDeep):
-		writeError(w, http.StatusBadRequest, codeCategoryTooDeep)
-	case errors.Is(err, catalog.ErrExists):
-		writeError(w, http.StatusConflict, codeCategoryExists)
-	case errors.Is(err, catalog.ErrNotEmpty):
-		writeError(w, http.StatusConflict, codeCategoryNotEmpty)
-	case errors.Is(err, catalog.ErrLimitReached):
-		writeError(w, http.StatusForbidden, codeCategoryLimitReached)
-	default:
-		slog.Error("categories", "error", err)
-		writeError(w, http.StatusInternalServerError, codeInternal)
+// catalogErrors - ответы на ошибки каталога. Остальные ошибки - это 500.
+var catalogErrors = []struct {
+	err    error
+	status int
+	code   string
+}{
+	{catalog.ErrNotFound, http.StatusNotFound, codeNotFound},
+	{catalog.ErrInvalidNameRU, http.StatusBadRequest, codeInvalidName},
+	{catalog.ErrInvalidNameTG, http.StatusBadRequest, codeInvalidNameTG},
+	{catalog.ErrInvalidParent, http.StatusBadRequest, codeInvalidParent},
+	{catalog.ErrTooDeep, http.StatusBadRequest, codeCategoryTooDeep},
+	{catalog.ErrExists, http.StatusConflict, codeCategoryExists},
+	{catalog.ErrNotEmpty, http.StatusConflict, codeCategoryNotEmpty},
+	{catalog.ErrHasAttributes, http.StatusConflict, codeCategoryHasAttributes},
+	{catalog.ErrLimitReached, http.StatusForbidden, codeCategoryLimitReached},
+	{catalog.ErrInvalidType, http.StatusBadRequest, codeInvalidType},
+	{catalog.ErrInvalidUnit, http.StatusBadRequest, codeInvalidUnit},
+	{catalog.ErrInvalidDecimals, http.StatusBadRequest, codeInvalidDecimals},
+	{catalog.ErrInvalidRange, http.StatusBadRequest, codeInvalidRange},
+	{catalog.ErrInvalidFilter, http.StatusBadRequest, codeInvalidFilter},
+	{catalog.ErrInvalidPosition, http.StatusBadRequest, codeInvalidPosition},
+	{catalog.ErrInvalidOptions, http.StatusBadRequest, codeInvalidOptions},
+	{catalog.ErrAttributeExists, http.StatusConflict, codeAttributeExists},
+	{catalog.ErrAttributeLimit, http.StatusForbidden, codeAttributeLimitReached},
+}
+
+func writeCatalogError(w http.ResponseWriter, err error) {
+	for _, known := range catalogErrors {
+		if errors.Is(err, known.err) {
+			writeError(w, known.status, known.code)
+			return
+		}
 	}
+	slog.Error("catalog", "error", err)
+	writeError(w, http.StatusInternalServerError, codeInternal)
 }

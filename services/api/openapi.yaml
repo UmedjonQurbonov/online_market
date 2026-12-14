@@ -470,7 +470,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или у товаров станет слишком много атрибутов (attribute_limit_reached)
           content:
             application/json:
               schema:
@@ -482,7 +482,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: В этом разделе уже есть категория с таким названием (category_exists)
+          description: В этом разделе уже есть категория с таким названием (category_exists) либо при переносе совпадут названия атрибутов (attribute_exists)
           content:
             application/json:
               schema:
@@ -495,7 +495,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     delete:
       operationId: deleteCategory
-      summary: Удалить категорию без подкатегорий
+      summary: Удалить категорию без подкатегорий и атрибутов
       security:
         - internalKey: []
           session: []
@@ -518,7 +518,200 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: У категории есть подкатегории (category_not_empty)
+          description: У категории есть подкатегории (category_not_empty) или атрибуты (category_has_attributes)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/categories/{categoryId}/attributes:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listAttributes
+      summary: Атрибуты товаров категории вместе с унаследованными
+      description: Сначала атрибуты верхних категорий, внутри категории - по position.
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Список, возможно пустой
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributeList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createAttribute
+      summary: Создать атрибут категории
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAttributeRequest"
+      responses:
+        "201":
+          description: Атрибут создан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attribute"
+        "400":
+          description: invalid_type, invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или достигнут лимит (attribute_limit_reached)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/attributes/{attributeId}:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: attributeId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateAttribute
+      summary: Заменить настройки атрибута
+      description: Тип и категорию изменить нельзя. Варианты, которых нет в запросе, удаляются.
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAttributeRequest"
+      responses:
+        "200":
+          description: Атрибут сохранён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attribute"
+        "400":
+          description: invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteAttribute
+      summary: Удалить атрибут вместе с вариантами
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Атрибут удалён
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found)
           content:
             application/json:
               schema:
@@ -676,6 +869,16 @@ components:
             - category_exists
             - category_not_empty
             - category_limit_reached
+            - category_has_attributes
+            - invalid_type
+            - invalid_unit
+            - invalid_decimals
+            - invalid_range
+            - invalid_filter
+            - invalid_position
+            - invalid_options
+            - attribute_exists
+            - attribute_limit_reached
     Store:
       type: object
       additionalProperties: false
@@ -752,6 +955,197 @@ components:
         name_tg:
           type: string
           description: До 100 символов, можно не указывать
+    AttributeOption:
+      type: object
+      additionalProperties: false
+      required: [id, name_ru, name_tg]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name_ru:
+          type: string
+        name_tg:
+          type: string
+    Attribute:
+      type: object
+      additionalProperties: false
+      required: [id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals, min, max, required, filterable, on_card, position, options]
+      properties:
+        id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+          description: Категория, в которой атрибут создан
+        type:
+          type: string
+          enum: [text, number, boolean, select, multiselect]
+        name_ru:
+          type: string
+          description: От 1 до 100 символов
+        name_tg:
+          type: string
+          description: Пустая строка, если перевода нет
+        unit_ru:
+          type: string
+          description: Единица измерения, только у number, до 20 символов
+        unit_tg:
+          type: string
+        decimals:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: Знаков после запятой, только у number
+        min:
+          type: string
+          nullable: true
+          description: Десятичное число с точкой, только у number
+          example: "0.5"
+        max:
+          type: string
+          nullable: true
+        required:
+          type: boolean
+          description: Проверяется при сохранении товара
+        filterable:
+          type: boolean
+          description: Участвует в фильтрах витрины, недоступно для text
+        on_card:
+          type: boolean
+          description: Показывается в карточке товара
+        position:
+          type: integer
+          minimum: 0
+          maximum: 999
+        options:
+          type: array
+          maxItems: 200
+          description: Варианты в порядке показа, обязательны у select и multiselect
+          items:
+            $ref: "#/components/schemas/AttributeOption"
+    AttributeList:
+      type: object
+      additionalProperties: false
+      required: [attributes]
+      properties:
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attribute"
+    AttributeOptionInput:
+      type: object
+      additionalProperties: false
+      required: [name_ru]
+      properties:
+        id:
+          type: string
+          nullable: true
+          description: Пусто у нового варианта
+        name_ru:
+          type: string
+        name_tg:
+          type: string
+    CreateAttributeRequest:
+      type: object
+      additionalProperties: false
+      required: [type, name_ru]
+      properties:
+        type:
+          type: string
+          enum: [text, number, boolean, select, multiselect]
+        name_ru:
+          type: string
+          description: От 1 до 100 символов
+        name_tg:
+          type: string
+          description: Пустая строка, если перевода нет
+        unit_ru:
+          type: string
+          description: Единица измерения, только у number, до 20 символов
+        unit_tg:
+          type: string
+        decimals:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: Знаков после запятой, только у number
+        min:
+          type: string
+          nullable: true
+          description: Десятичное число с точкой, только у number
+          example: "0.5"
+        max:
+          type: string
+          nullable: true
+        required:
+          type: boolean
+          description: Проверяется при сохранении товара
+        filterable:
+          type: boolean
+          description: Участвует в фильтрах витрины, недоступно для text
+        on_card:
+          type: boolean
+          description: Показывается в карточке товара
+        position:
+          type: integer
+          minimum: 0
+          maximum: 999
+        options:
+          type: array
+          maxItems: 200
+          description: Варианты в порядке показа, обязательны у select и multiselect
+          items:
+            $ref: "#/components/schemas/AttributeOptionInput"
+    UpdateAttributeRequest:
+      type: object
+      additionalProperties: false
+      required: [name_ru]
+      properties:
+        name_ru:
+          type: string
+          description: От 1 до 100 символов
+        name_tg:
+          type: string
+          description: Пустая строка, если перевода нет
+        unit_ru:
+          type: string
+          description: Единица измерения, только у number, до 20 символов
+        unit_tg:
+          type: string
+        decimals:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: Знаков после запятой, только у number
+        min:
+          type: string
+          nullable: true
+          description: Десятичное число с точкой, только у number
+          example: "0.5"
+        max:
+          type: string
+          nullable: true
+        required:
+          type: boolean
+          description: Проверяется при сохранении товара
+        filterable:
+          type: boolean
+          description: Участвует в фильтрах витрины, недоступно для text
+        on_card:
+          type: boolean
+          description: Показывается в карточке товара
+        position:
+          type: integer
+          minimum: 0
+          maximum: 999
+        options:
+          type: array
+          maxItems: 200
+          description: Варианты в порядке показа, обязательны у select и multiselect
+          items:
+            $ref: "#/components/schemas/AttributeOptionInput"
     CreateStoreRequest:
       type: object
       additionalProperties: false

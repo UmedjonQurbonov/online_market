@@ -82,6 +82,8 @@ test.each([
   [400, "category_too_deep"],
   [409, "category_exists"],
   [403, "category_limit_reached"],
+  [409, "attribute_exists"],
+  [403, "attribute_limit_reached"],
 ])("ошибка %s %s сохраняет введённое", async (status, code) => {
   await apiResponds(status, { code });
   expect(
@@ -105,11 +107,11 @@ test("удаление", async () => {
     "DELETE /admin/stores/s1/categories/c1",
   );
   expect(request.headers["x-csrf-token"]).toBe("csrf");
-  await stopApi();
-  await apiResponds(409, { code: "category_not_empty" });
-  expect(await deleteCategory({}, form)).toEqual({
-    error: "category_not_empty",
-  });
+  for (const code of ["category_not_empty", "category_has_attributes"]) {
+    await stopApi();
+    await apiResponds(409, { code });
+    expect(await deleteCategory({}, form)).toEqual({ error: code });
+  }
 });
 
 test("без сессии открывается вход, а сбой API - исключение", async () => {

@@ -83,7 +83,7 @@ SELECT pg_advisory_xact_lock(hashtextextended('categories:' || current_tenant_id
 `
 
 // Все запросы выполняются в WithTenantTx.
-// Дерево меняет один запрос за раз. Иначе две встречные перестановки создали
+// Категории и атрибуты меняет один запрос за раз. Иначе две встречные перестановки создали
 // бы цикл, а параллельные добавления превысили бы лимит.
 func (q *Queries) LockCategories(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockCategories)

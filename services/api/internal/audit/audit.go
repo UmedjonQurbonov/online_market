@@ -25,6 +25,10 @@ const (
 	CategoryCreate Action = "category.create"
 	CategoryUpdate Action = "category.update"
 	CategoryDelete Action = "category.delete"
+
+	AttributeCreate Action = "attribute.create"
+	AttributeUpdate Action = "attribute.update"
+	AttributeDelete Action = "attribute.delete"
 )
 
 // Change - прежнее и новое значение поля. У созданного
