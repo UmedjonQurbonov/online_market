@@ -47,27 +47,28 @@ func (q *Queries) CountAttributeProducts(ctx context.Context, attributeIds []pgt
 const createAttribute = `-- name: CreateAttribute :one
 INSERT INTO attributes (
     tenant_id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals,
-    min_value, max_value, required, filterable, on_card, position
+    min_value, max_value, required, filterable, on_card, position, distinguishes_variants
 ) VALUES (
     current_tenant_id(), $1, $2, $3, $4, $5, $6, $7,
-    $8, $9, $10, $11, $12, $13
+    $8, $9, $10, $11, $12, $13, $14
 ) RETURNING id
 `
 
 type CreateAttributeParams struct {
-	CategoryID pgtype.UUID
-	Type       string
-	NameRu     string
-	NameTg     string
-	UnitRu     string
-	UnitTg     string
-	Decimals   int16
-	MinValue   pgtype.Numeric
-	MaxValue   pgtype.Numeric
-	Required   bool
-	Filterable bool
-	OnCard     bool
-	Position   int32
+	CategoryID            pgtype.UUID
+	Type                  string
+	NameRu                string
+	NameTg                string
+	UnitRu                string
+	UnitTg                string
+	Decimals              int16
+	MinValue              pgtype.Numeric
+	MaxValue              pgtype.Numeric
+	Required              bool
+	Filterable            bool
+	OnCard                bool
+	Position              int32
+	DistinguishesVariants bool
 }
 
 func (q *Queries) CreateAttribute(ctx context.Context, arg CreateAttributeParams) (pgtype.UUID, error) {
@@ -85,6 +86,7 @@ func (q *Queries) CreateAttribute(ctx context.Context, arg CreateAttributeParams
 		arg.Filterable,
 		arg.OnCard,
 		arg.Position,
+		arg.DistinguishesVariants,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
@@ -157,27 +159,28 @@ func (q *Queries) ListAttributeOptions(ctx context.Context, attributeIds []pgtyp
 const listAttributes = `-- name: ListAttributes :many
 
 SELECT id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals,
-       min_value, max_value, required, filterable, on_card, position
+       min_value, max_value, required, filterable, on_card, position, distinguishes_variants
 FROM attributes
 WHERE tenant_id = current_tenant_id()
 ORDER BY position, id
 `
 
 type ListAttributesRow struct {
-	ID         pgtype.UUID
-	CategoryID pgtype.UUID
-	Type       string
-	NameRu     string
-	NameTg     string
-	UnitRu     string
-	UnitTg     string
-	Decimals   int16
-	MinValue   pgtype.Numeric
-	MaxValue   pgtype.Numeric
-	Required   bool
-	Filterable bool
-	OnCard     bool
-	Position   int32
+	ID                    pgtype.UUID
+	CategoryID            pgtype.UUID
+	Type                  string
+	NameRu                string
+	NameTg                string
+	UnitRu                string
+	UnitTg                string
+	Decimals              int16
+	MinValue              pgtype.Numeric
+	MaxValue              pgtype.Numeric
+	Required              bool
+	Filterable            bool
+	OnCard                bool
+	Position              int32
+	DistinguishesVariants bool
 }
 
 // Все запросы выполняются в WithTenantTx, изменения - после LockCategories.
@@ -205,6 +208,7 @@ func (q *Queries) ListAttributes(ctx context.Context) ([]ListAttributesRow, erro
 			&i.Filterable,
 			&i.OnCard,
 			&i.Position,
+			&i.DistinguishesVariants,
 		); err != nil {
 			return nil, err
 		}
@@ -249,23 +253,25 @@ const updateAttribute = `-- name: UpdateAttribute :exec
 UPDATE attributes SET
     name_ru = $1, name_tg = $2, unit_ru = $3, unit_tg = $4,
     decimals = $5, min_value = $6, max_value = $7,
-    required = $8, filterable = $9, on_card = $10, position = $11
-WHERE tenant_id = current_tenant_id() AND id = $12
+    required = $8, filterable = $9, on_card = $10, position = $11,
+    distinguishes_variants = $12
+WHERE tenant_id = current_tenant_id() AND id = $13
 `
 
 type UpdateAttributeParams struct {
-	NameRu     string
-	NameTg     string
-	UnitRu     string
-	UnitTg     string
-	Decimals   int16
-	MinValue   pgtype.Numeric
-	MaxValue   pgtype.Numeric
-	Required   bool
-	Filterable bool
-	OnCard     bool
-	Position   int32
-	ID         pgtype.UUID
+	NameRu                string
+	NameTg                string
+	UnitRu                string
+	UnitTg                string
+	Decimals              int16
+	MinValue              pgtype.Numeric
+	MaxValue              pgtype.Numeric
+	Required              bool
+	Filterable            bool
+	OnCard                bool
+	Position              int32
+	DistinguishesVariants bool
+	ID                    pgtype.UUID
 }
 
 func (q *Queries) UpdateAttribute(ctx context.Context, arg UpdateAttributeParams) error {
@@ -281,6 +287,7 @@ func (q *Queries) UpdateAttribute(ctx context.Context, arg UpdateAttributeParams
 		arg.Filterable,
 		arg.OnCard,
 		arg.Position,
+		arg.DistinguishesVariants,
 		arg.ID,
 	)
 	return err

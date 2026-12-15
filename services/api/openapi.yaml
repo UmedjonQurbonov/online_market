@@ -482,7 +482,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: В этом разделе уже есть категория с таким названием (category_exists) либо при переносе совпадут названия атрибутов (attribute_exists)
+          description: В этом разделе уже есть категория с таким названием (category_exists), при переносе совпадут названия атрибутов (attribute_exists), станет больше двух атрибутов-отличий (variant_attribute_limit_reached) или варианты какого-то товара станут одинаковыми (variants_would_merge)
           content:
             application/json:
               schema:
@@ -596,7 +596,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Attribute"
         "400":
-          description: invalid_type, invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options или invalid_request
+          description: invalid_type, invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options, invalid_variant_attribute (отличать варианты может только select) или invalid_request
           content:
             application/json:
               schema:
@@ -616,7 +616,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists)
+          description: Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) либо у товаров станет больше двух атрибутов-отличий (variant_attribute_limit_reached)
           content:
             application/json:
               schema:
@@ -661,7 +661,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Attribute"
         "400":
-          description: invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options или invalid_request
+          description: invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options, invalid_variant_attribute или invalid_request
           content:
             application/json:
               schema:
@@ -681,7 +681,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) либо удаляемый вариант указан у товара (option_in_use)
+          description: Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists), удаляемый вариант указан у товара (option_in_use), у товаров станет больше двух атрибутов-отличий (variant_attribute_limit_reached) либо признак отличия меняется у атрибута, который заполнен у товаров (attribute_in_use)
           content:
             application/json:
               schema:
@@ -712,6 +712,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Без этого атрибута-отличия варианты какого-то товара станут одинаковыми (variants_would_merge)
           content:
             application/json:
               schema:
@@ -872,7 +878,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Product"
         "400":
-          description: invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants, invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request
+          description: invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants (нет вариантов, их больше 100 или вариант чужой), variants_not_distinct (у двух вариантов одинаковые отличия), invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request
           content:
             application/json:
               schema:
@@ -969,7 +975,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Product"
         "400":
-          description: invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants, invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request
+          description: invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants (нет вариантов, их больше 100 или вариант чужой), variants_not_distinct (у двух вариантов одинаковые отличия), invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request
           content:
             application/json:
               schema:
@@ -1207,6 +1213,11 @@ components:
             - invalid_quantity_step
             - invalid_price
             - invalid_old_price
+            - invalid_variant_attribute
+            - variant_attribute_limit_reached
+            - attribute_in_use
+            - variants_not_distinct
+            - variants_would_merge
         attribute_id:
           type: string
           format: uuid
@@ -1298,7 +1309,7 @@ components:
     ProductVariant:
       type: object
       additionalProperties: false
-      required: [id, sku, price, old_price, currency]
+      required: [id, sku, price, old_price, currency, values]
       properties:
         id:
           type: string
@@ -1315,6 +1326,22 @@ components:
         currency:
           type: string
           enum: [TJS]
+        values:
+          type: array
+          description: Значения атрибутов-отличий. Незаполненного атрибута в списке нет
+          items:
+            $ref: "#/components/schemas/VariantValue"
+    VariantValue:
+      type: object
+      additionalProperties: false
+      required: [attribute_id, option_id]
+      properties:
+        attribute_id:
+          type: string
+          format: uuid
+        option_id:
+          type: string
+          format: uuid
     ProductSummary:
       type: object
       additionalProperties: false
@@ -1456,6 +1483,20 @@ components:
           type: string
           nullable: true
           description: Больше price
+        values:
+          type: array
+          description: Значения атрибутов-отличий. Незаполненные атрибуты не передаются
+          items:
+            $ref: "#/components/schemas/VariantValueInput"
+    VariantValueInput:
+      type: object
+      additionalProperties: false
+      required: [attribute_id, option_id]
+      properties:
+        attribute_id:
+          type: string
+        option_id:
+          type: string
     ProductValueInput:
       type: object
       additionalProperties: false
@@ -1513,7 +1554,7 @@ components:
           example: "1.44"
         variants:
           type: array
-          description: Пока ровно один
+          description: От 1 до 100. Сочетания значений атрибутов-отличий у них не повторяются
           items:
             $ref: "#/components/schemas/ProductVariantInput"
         values:
@@ -1558,7 +1599,7 @@ components:
           example: "1.44"
         variants:
           type: array
-          description: Пока ровно один
+          description: От 1 до 100. Сочетания значений атрибутов-отличий у них не повторяются
           items:
             $ref: "#/components/schemas/ProductVariantInput"
         values:
@@ -1581,7 +1622,7 @@ components:
     Attribute:
       type: object
       additionalProperties: false
-      required: [product_count, id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals, min, max, required, filterable, on_card, position, options]
+      required: [distinguishes_variants, product_count, id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals, min, max, required, filterable, on_card, position, options]
       properties:
         id:
           type: string
@@ -1636,6 +1677,9 @@ components:
           description: Варианты в порядке показа, обязательны у select и multiselect
           items:
             $ref: "#/components/schemas/AttributeOption"
+        distinguishes_variants:
+          type: boolean
+          description: Значение задаётся у каждого варианта товара. Только у select, не больше двух у товаров категории
         product_count:
           type: integer
           description: У скольких товаров заполнен. Их значения пропадут при удалении атрибута
@@ -1712,6 +1756,9 @@ components:
           description: Варианты в порядке показа, обязательны у select и multiselect
           items:
             $ref: "#/components/schemas/AttributeOptionInput"
+        distinguishes_variants:
+          type: boolean
+          description: Только у select, не больше двух у товаров категории. Нельзя изменить, пока атрибут заполнен у товаров
     UpdateAttributeRequest:
       type: object
       additionalProperties: false
@@ -1760,6 +1807,9 @@ components:
           description: Варианты в порядке показа, обязательны у select и multiselect
           items:
             $ref: "#/components/schemas/AttributeOptionInput"
+        distinguishes_variants:
+          type: boolean
+          description: Только у select, не больше двух у товаров категории. Нельзя изменить, пока атрибут заполнен у товаров
     CreateStoreRequest:
       type: object
       additionalProperties: false

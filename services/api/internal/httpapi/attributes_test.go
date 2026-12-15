@@ -74,7 +74,7 @@ func TestAttributeFlow(t *testing.T) {
 		"decimals":1,"min":"0.50","max":"1000","required":true,"filterable":true,"on_card":true,"position":2}`)
 	weight := decodeAttribute(t, rec, 201).ID
 	want := `{"id":"` + weight + `","category_id":"` + cement + `","type":"number","name_ru":"Вес","name_tg":"Вазн",` +
-		`"unit_ru":"кг","unit_tg":"кг","decimals":1,"min":"0.5","max":"1000","required":true,"filterable":true,"on_card":true,"position":2,"options":[],"product_count":0}`
+		`"unit_ru":"кг","unit_tg":"кг","decimals":1,"min":"0.5","max":"1000","required":true,"filterable":true,"on_card":true,"position":2,"options":[],"product_count":0,"distinguishes_variants":false}`
 	expect(t, rec, 201, want)
 	expect(t, s.call(t, token, "GET", path, ""), 200, `{"attributes":[`+want+`]}`)
 

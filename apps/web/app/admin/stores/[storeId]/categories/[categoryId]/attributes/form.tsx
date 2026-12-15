@@ -63,14 +63,31 @@ function Field({ name, label, value, hint, ...input }: FieldProps) {
   );
 }
 
-type CheckProps = { name: string; label: string; checked: boolean };
+type CheckProps = {
+  name: string;
+  label: string;
+  checked: boolean;
+  hint?: string;
+};
 
-function Check({ name, label, checked }: CheckProps) {
+function Check({ name, label, checked, hint }: CheckProps) {
   return (
-    <label className="check">
-      <input type="checkbox" name={name} defaultChecked={checked} />
-      {label}
-    </label>
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          name={name}
+          defaultChecked={checked}
+          aria-describedby={hint && `${name}-hint`}
+        />
+        {label}
+      </label>
+      {hint && (
+        <p id={`${name}-hint`} className="hint">
+          {hint}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -139,6 +156,14 @@ export function AttributeForm({
         </>
       )}
       {hasOptions(ids.type) && <OptionsEditor initial={state.options} />}
+      {ids.type === "select" && (
+        <Check
+          name="distinguishes_variants"
+          label={t.distinguishesVariants}
+          checked={state.variants}
+          hint={t.distinguishesVariantsHint}
+        />
+      )}
       <Check name="required" label={t.required} checked={state.required} />
       {ids.type !== "text" && (
         <Check

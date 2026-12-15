@@ -11,22 +11,23 @@ import (
 )
 
 type Attribute struct {
-	ID         pgtype.UUID
-	TenantID   pgtype.UUID
-	CategoryID pgtype.UUID
-	Type       string
-	NameRu     string
-	NameTg     string
-	UnitRu     string
-	UnitTg     string
-	Decimals   int16
-	MinValue   pgtype.Numeric
-	MaxValue   pgtype.Numeric
-	Required   bool
-	Filterable bool
-	OnCard     bool
-	Position   int32
-	CreatedAt  pgtype.Timestamptz
+	ID                    pgtype.UUID
+	TenantID              pgtype.UUID
+	CategoryID            pgtype.UUID
+	Type                  string
+	NameRu                string
+	NameTg                string
+	UnitRu                string
+	UnitTg                string
+	Decimals              int16
+	MinValue              pgtype.Numeric
+	MaxValue              pgtype.Numeric
+	Required              bool
+	Filterable            bool
+	OnCard                bool
+	Position              int32
+	CreatedAt             pgtype.Timestamptz
+	DistinguishesVariants bool
 }
 
 type AttributeOption struct {
@@ -110,6 +111,7 @@ type ProductAttributeValue struct {
 	Flag        pgtype.Bool
 	TextRu      pgtype.Text
 	TextTg      pgtype.Text
+	VariantID   pgtype.UUID
 }
 
 type ProductVariant struct {

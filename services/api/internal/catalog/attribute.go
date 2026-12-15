@@ -95,6 +95,9 @@ type AttributeInput struct {
 	OnCard         bool
 	Position       int
 	Options        []Option // только у Select и Multiselect, в порядке показа
+	// DistinguishesVariants - значение задаётся у каждого варианта товара, а не у
+	// товара целиком. Только у Select.
+	DistinguishesVariants bool
 }
 
 // Attribute - характеристика товаров категории и её подкатегорий.
@@ -182,6 +185,7 @@ func insertAttribute(ctx context.Context, q *queries.Queries, userID pgtype.UUID
 		NameRu: a.NameRU, NameTg: a.NameTG, UnitRu: a.UnitRU, UnitTg: a.UnitTG,
 		Decimals: int16(a.Decimals), MinValue: decimal.ToNumeric(a.Min), MaxValue: decimal.ToNumeric(a.Max),
 		Required: a.Required, Filterable: a.Filterable, OnCard: a.OnCard, Position: int32(a.Position),
+		DistinguishesVariants: a.DistinguishesVariants,
 	})
 	if err != nil {
 		return fmt.Errorf("create attribute: %w", err)
@@ -217,6 +221,15 @@ func (s *Service) UpdateAttribute(ctx context.Context, userID, storeID, id pgtyp
 		if err := checkSchemas(categories, attributes); err != nil {
 			return err
 		}
+		if old.DistinguishesVariants != updated.DistinguishesVariants {
+			used, err := q.CountAttributeProducts(ctx, []pgtype.UUID{id})
+			if err != nil {
+				return fmt.Errorf("count attribute products: %w", err)
+			}
+			if len(used) > 0 {
+				return ErrAttributeInUse
+			}
+		}
 		if reflect.DeepEqual(old.fields(), updated.fields()) {
 			return nil
 		}
@@ -225,6 +238,7 @@ func (s *Service) UpdateAttribute(ctx context.Context, userID, storeID, id pgtyp
 			ID: id, NameRu: input.NameRU, NameTg: input.NameTG, UnitRu: input.UnitRU, UnitTg: input.UnitTG,
 			Decimals: int16(input.Decimals), MinValue: decimal.ToNumeric(input.Min), MaxValue: decimal.ToNumeric(input.Max),
 			Required: input.Required, Filterable: input.Filterable, OnCard: input.OnCard, Position: int32(input.Position),
+			DistinguishesVariants: input.DistinguishesVariants,
 		})
 		if err != nil {
 			return fmt.Errorf("update attribute: %w", err)
@@ -247,12 +261,19 @@ func (s *Service) UpdateAttribute(ctx context.Context, userID, storeID, id pgtyp
 	return updated, nil
 }
 
-// DeleteAttribute удаляет атрибут вместе с вариантами.
+// DeleteAttribute удаляет атрибут вместе с вариантами выбора и значениями у
+// товаров. Отличие нельзя удалить, если варианты товара станут одинаковыми.
 func (s *Service) DeleteAttribute(ctx context.Context, userID, storeID, id pgtype.UUID) error {
-	return s.change(ctx, storeID, func(q *queries.Queries, _ tree) error {
+	return s.change(ctx, storeID, func(q *queries.Queries, categories tree) error {
 		attributes, i, err := findAttribute(ctx, q, id)
 		if err != nil {
 			return err
+		}
+		if a := attributes[i]; a.DistinguishesVariants {
+			rest := slices.Delete(slices.Clone(attributes), i, i+1)
+			if err := checkDistinct(ctx, q, categories, rest, categories.branch(a.CategoryID)); err != nil {
+				return err
+			}
 		}
 		if err := q.DeleteAttribute(ctx, id); err != nil {
 			return fmt.Errorf("delete attribute: %w", err)
@@ -270,6 +291,7 @@ func (a Attribute) fields() map[string]any {
 	fields := map[string]any{
 		"category_id": a.CategoryID, "type": a.Type, "name_ru": a.NameRU, "name_tg": a.NameTG,
 		"required": a.Required, "filterable": a.Filterable, "on_card": a.OnCard, "position": a.Position,
+		"distinguishes_variants": a.DistinguishesVariants,
 	}
 	if a.Type == Number {
 		fields["unit_ru"], fields["unit_tg"], fields["decimals"] = a.UnitRU, a.UnitTG, a.Decimals
@@ -295,6 +317,7 @@ func loadAttributes(ctx context.Context, q *queries.Queries) ([]Attribute, error
 				NameRU: row.NameRu, NameTG: row.NameTg, UnitRU: row.UnitRu, UnitTG: row.UnitTg,
 				Decimals: int(row.Decimals), Min: decimal.FromNumeric(row.MinValue), Max: decimal.FromNumeric(row.MaxValue),
 				Required: row.Required, Filterable: row.Filterable, OnCard: row.OnCard, Position: int(row.Position),
+				DistinguishesVariants: row.DistinguishesVariants,
 			},
 		}
 	}
@@ -402,17 +425,25 @@ func schemaOf(categories tree, attributes []Attribute, categoryID pgtype.UUID) [
 // До него дерево было верным, поэтому ошибка относится именно к изменению.
 func checkSchemas(categories tree, attributes []Attribute) error {
 	own := map[pgtype.UUID][]string{}
+	variants := map[pgtype.UUID]int{} // атрибутов-отличий у категории
 	for _, a := range attributes {
 		own[a.CategoryID] = append(own[a.CategoryID], strings.ToLower(a.NameRU))
+		if a.DistinguishesVariants {
+			variants[a.CategoryID]++
+		}
 	}
 	children := map[pgtype.UUID][]pgtype.UUID{}
 	for _, c := range categories {
 		children[c.ParentID] = append(children[c.ParentID], c.ID)
 	}
 	names := map[string]bool{} // атрибуты на пути от корня
+	onPath := 0                // из них отличий
 	var visit func(parent pgtype.UUID) error
 	visit = func(parent pgtype.UUID) error {
 		for _, id := range children[parent] {
+			if onPath += variants[id]; onPath > MaxVariantAttributes {
+				return ErrVariantAttributeLimit
+			}
 			for _, name := range own[id] {
 				if names[name] {
 					return ErrAttributeExists
@@ -428,6 +459,7 @@ func checkSchemas(categories tree, attributes []Attribute) error {
 			for _, name := range own[id] {
 				delete(names, name)
 			}
+			onPath -= variants[id]
 		}
 		return nil
 	}
@@ -468,6 +500,9 @@ func cleanAttribute(kind AttributeType, input AttributeInput) (AttributeInput, e
 	}
 	if kind == Text && input.Filterable {
 		return input, ErrInvalidFilter
+	}
+	if kind != Select && input.DistinguishesVariants {
+		return input, ErrInvalidVariantAttribute
 	}
 	if input.Position < 0 || input.Position > maxPosition {
 		return input, ErrInvalidPosition

@@ -2,7 +2,7 @@
 
 -- name: ListAttributes :many
 SELECT id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals,
-       min_value, max_value, required, filterable, on_card, position
+       min_value, max_value, required, filterable, on_card, position, distinguishes_variants
 FROM attributes
 WHERE tenant_id = current_tenant_id()
 ORDER BY position, id;
@@ -23,17 +23,18 @@ ORDER BY attribute_id, position;
 -- name: CreateAttribute :one
 INSERT INTO attributes (
     tenant_id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals,
-    min_value, max_value, required, filterable, on_card, position
+    min_value, max_value, required, filterable, on_card, position, distinguishes_variants
 ) VALUES (
     current_tenant_id(), @category_id, @type, @name_ru, @name_tg, @unit_ru, @unit_tg, @decimals,
-    @min_value, @max_value, @required, @filterable, @on_card, @position
+    @min_value, @max_value, @required, @filterable, @on_card, @position, @distinguishes_variants
 ) RETURNING id;
 
 -- name: UpdateAttribute :exec
 UPDATE attributes SET
     name_ru = @name_ru, name_tg = @name_tg, unit_ru = @unit_ru, unit_tg = @unit_tg,
     decimals = @decimals, min_value = @min_value, max_value = @max_value,
-    required = @required, filterable = @filterable, on_card = @on_card, position = @position
+    required = @required, filterable = @filterable, on_card = @on_card, position = @position,
+    distinguishes_variants = @distinguishes_variants
 WHERE tenant_id = current_tenant_id() AND id = @id;
 
 -- name: DeleteAttribute :exec

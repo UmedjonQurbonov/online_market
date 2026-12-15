@@ -128,6 +128,23 @@ func (q *Queries) DeleteProductValues(ctx context.Context, productID pgtype.UUID
 	return err
 }
 
+const freeVariantSKUs = `-- name: FreeVariantSKUs :exec
+UPDATE product_variants SET sku = id::text
+WHERE tenant_id = current_tenant_id() AND product_id = $1 AND id = ANY($2::uuid[])
+`
+
+type FreeVariantSKUsParams struct {
+	ProductID pgtype.UUID
+	Ids       []pgtype.UUID
+}
+
+// Освобождает SKU вариантов, которые получат новые: иначе обмен SKU между двумя
+// вариантами нарушил бы уникальный индекс. ID варианта ничей SKU не повторит.
+func (q *Queries) FreeVariantSKUs(ctx context.Context, arg FreeVariantSKUsParams) error {
+	_, err := q.db.Exec(ctx, freeVariantSKUs, arg.ProductID, arg.Ids)
+	return err
+}
+
 const getProduct = `-- name: GetProduct :one
 SELECT id, category_id, version, status, name_ru, name_tg, description_ru, description_tg,
        unit, min_quantity, quantity_step
@@ -168,10 +185,43 @@ func (q *Queries) GetProduct(ctx context.Context, id pgtype.UUID) (GetProductRow
 	return i, err
 }
 
+const listMultiVariantProducts = `-- name: ListMultiVariantProducts :many
+SELECT id, category_id
+FROM products p
+WHERE tenant_id = current_tenant_id() AND category_id = ANY($1::uuid[])
+  AND (SELECT count(*) FROM product_variants v WHERE v.tenant_id = p.tenant_id AND v.product_id = p.id) > 1
+`
+
+type ListMultiVariantProductsRow struct {
+	ID         pgtype.UUID
+	CategoryID pgtype.UUID
+}
+
+// Товары категорий, у которых больше одного варианта: им нужны отличия.
+func (q *Queries) ListMultiVariantProducts(ctx context.Context, categoryIds []pgtype.UUID) ([]ListMultiVariantProductsRow, error) {
+	rows, err := q.db.Query(ctx, listMultiVariantProducts, categoryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMultiVariantProductsRow
+	for rows.Next() {
+		var i ListMultiVariantProductsRow
+		if err := rows.Scan(&i.ID, &i.CategoryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProductValues = `-- name: ListProductValues :many
 SELECT attribute_id, option_id, number, flag, text_ru, text_tg
 FROM product_attribute_values
-WHERE tenant_id = current_tenant_id() AND product_id = $1
+WHERE tenant_id = current_tenant_id() AND product_id = $1 AND variant_id IS NULL
 ORDER BY attribute_id, option_id
 `
 
@@ -184,6 +234,7 @@ type ListProductValuesRow struct {
 	TextTg      pgtype.Text
 }
 
+// Значения, общие для всего товара.
 func (q *Queries) ListProductValues(ctx context.Context, productID pgtype.UUID) ([]ListProductValuesRow, error) {
 	rows, err := q.db.Query(ctx, listProductValues, productID)
 	if err != nil {
@@ -283,6 +334,40 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]L
 			&i.Unit,
 			&i.Translated,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVariantValues = `-- name: ListVariantValues :many
+SELECT variant_id::uuid AS variant_id, attribute_id, option_id::uuid AS option_id
+FROM product_attribute_values
+WHERE tenant_id = current_tenant_id() AND product_id = ANY($1::uuid[]) AND variant_id IS NOT NULL
+ORDER BY variant_id, attribute_id
+`
+
+type ListVariantValuesRow struct {
+	VariantID   pgtype.UUID
+	AttributeID pgtype.UUID
+	OptionID    pgtype.UUID
+}
+
+// Значения атрибутов-отличий у вариантов товаров.
+func (q *Queries) ListVariantValues(ctx context.Context, productIds []pgtype.UUID) ([]ListVariantValuesRow, error) {
+	rows, err := q.db.Query(ctx, listVariantValues, productIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVariantValuesRow
+	for rows.Next() {
+		var i ListVariantValuesRow
+		if err := rows.Scan(&i.VariantID, &i.AttributeID, &i.OptionID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -72,6 +72,12 @@ WHERE tenant_id = current_tenant_id() AND product_id = @product_id AND id = @id;
 DELETE FROM product_variants
 WHERE tenant_id = current_tenant_id() AND product_id = @product_id AND id <> ALL(@keep::uuid[]);
 
+-- name: FreeVariantSKUs :exec
+-- Освобождает SKU вариантов, которые получат новые: иначе обмен SKU между двумя
+-- вариантами нарушил бы уникальный индекс. ID варианта ничей SKU не повторит.
+UPDATE product_variants SET sku = id::text
+WHERE tenant_id = current_tenant_id() AND product_id = @product_id AND id = ANY(@ids::uuid[]);
+
 -- name: NextSKU :one
 INSERT INTO sku_counters (tenant_id, last_sku) VALUES (current_tenant_id(), 1001)
 ON CONFLICT (tenant_id) DO UPDATE SET last_sku = sku_counters.last_sku + 1
@@ -83,15 +89,32 @@ SELECT EXISTS (
 );
 
 -- name: ListProductValues :many
+-- Значения, общие для всего товара.
 SELECT attribute_id, option_id, number, flag, text_ru, text_tg
 FROM product_attribute_values
-WHERE tenant_id = current_tenant_id() AND product_id = @product_id
+WHERE tenant_id = current_tenant_id() AND product_id = @product_id AND variant_id IS NULL
 ORDER BY attribute_id, option_id;
+
+-- name: ListVariantValues :many
+-- Значения атрибутов-отличий у вариантов товаров.
+SELECT variant_id::uuid AS variant_id, attribute_id, option_id::uuid AS option_id
+FROM product_attribute_values
+WHERE tenant_id = current_tenant_id() AND product_id = ANY(@product_ids::uuid[]) AND variant_id IS NOT NULL
+ORDER BY variant_id, attribute_id;
+
+-- name: ListMultiVariantProducts :many
+-- Товары категорий, у которых больше одного варианта: им нужны отличия.
+SELECT id, category_id
+FROM products p
+WHERE tenant_id = current_tenant_id() AND category_id = ANY(@category_ids::uuid[])
+  AND (SELECT count(*) FROM product_variants v WHERE v.tenant_id = p.tenant_id AND v.product_id = p.id) > 1;
 
 -- name: DeleteProductValues :exec
 DELETE FROM product_attribute_values WHERE tenant_id = current_tenant_id() AND product_id = @product_id;
 
 -- name: CreateProductValue :batchexec
 INSERT INTO product_attribute_values (
-    tenant_id, product_id, attribute_id, option_id, number, flag, text_ru, text_tg
-) VALUES (current_tenant_id(), @product_id, @attribute_id, @option_id, @number, @flag, @text_ru, @text_tg);
+    tenant_id, product_id, variant_id, attribute_id, option_id, number, flag, text_ru, text_tg
+) VALUES (
+    current_tenant_id(), @product_id, sqlc.narg('variant_id'), @attribute_id, @option_id, @number, @flag, @text_ru, @text_tg
+);

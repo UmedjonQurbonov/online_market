@@ -22,6 +22,7 @@ export default async function AttributesPage({ params }: Props) {
     return [
       t.attributeTypes[attribute.type] + (unit && `, ${unit}`),
       attribute.required && t.requiredShort,
+      attribute.distinguishes_variants && t.variantsShort,
       attribute.filterable && t.filterableShort,
       attribute.on_card && t.onCardShort,
       owner && owner.id !== category.id && t.inherited(localName(owner, lang)),

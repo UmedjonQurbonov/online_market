@@ -12,8 +12,7 @@ type templateCategory struct {
 // templates - стартовые каталоги по видам бизнеса. Обязательных атрибутов в них
 // нет, чтобы не мешать заполнять первые товары.
 //
-// Размера и цвета у одежды нет намеренно: это варианты товара (ADDENDUM 5.3).
-// TODO(stage-5): решить, нужны ли им атрибуты, вместе с вариантами товара.
+// Размер и цвет одежды и обуви различают варианты товара (ADR-007).
 // TODO(stage-4): таджикские названия должен проверить носитель языка.
 var templates = map[string][]templateCategory{
 	"building": {
@@ -82,26 +81,55 @@ var templates = map[string][]templateCategory{
 		}},
 	},
 	"clothing": {
-		clothes("Женская одежда", "Либоси занона",
+		clothes("Женская одежда", "Либоси занона", adultSizes(),
 			templateCategory{ru: "Платья", tg: "Куртаҳо"}, templateCategory{ru: "Верхняя одежда", tg: "Либоси болопӯш"}),
-		clothes("Мужская одежда", "Либоси мардона",
+		clothes("Мужская одежда", "Либоси мардона", adultSizes(),
 			templateCategory{ru: "Рубашки и футболки", tg: "Куртаҳо ва футболкаҳо"}, templateCategory{ru: "Брюки и джинсы", tg: "Шимҳо ва ҷинсҳо"},
 			templateCategory{ru: "Верхняя одежда", tg: "Либоси болопӯш"}),
-		clothes("Детская одежда", "Либоси кӯдакона"),
+		// Детскую одежду подбирают по росту.
+		clothes("Детская одежда", "Либоси кӯдакона", size("92", "98", "104", "110", "116", "122", "128", "134", "140", "146", "152", "158", "164")),
 		{ru: "Обувь", tg: "Пойафзол", attributes: []Attribute{
+			size("35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46"),
+			color(),
 			choice(Select, "Для кого", "Барои кӣ", "Женская", "Занона", "Мужская", "Мардона", "Детская", "Кӯдакона"),
 			choice(Multiselect, "Материал верха", "Маводи рӯй", "Кожа", "Чарм", "Искусственная кожа", "Чарми сунъӣ", "Текстиль", "Матоъ"),
 			season(),
 		}},
-		{ru: "Сумки и аксессуары", tg: "Сумкаҳо ва лавозимот"},
+		{ru: "Сумки и аксессуары", tg: "Сумкаҳо ва лавозимот", attributes: []Attribute{color()}},
 	},
 }
 
-func clothes(ru, tg string, children ...templateCategory) templateCategory {
+func clothes(ru, tg string, sizes Attribute, children ...templateCategory) templateCategory {
 	return templateCategory{ru: ru, tg: tg, children: children, attributes: []Attribute{
+		sizes,
+		color(),
 		choice(Multiselect, "Материал", "Матоъ", "Хлопок", "Пахта", "Шёлк", "Абрешим", "Шерсть", "Пашм", "Синтетика", "Синтетика"),
 		season(),
 	}}
+}
+
+func adultSizes() Attribute { return size("XS", "S", "M", "L", "XL", "XXL", "3XL") }
+
+// size - размер, который различает варианты. Обозначения одинаковы на обоих языках.
+func size(names ...string) Attribute {
+	var pairs []string
+	for _, name := range names {
+		pairs = append(pairs, name, name)
+	}
+	return variant(choice(Select, "Размер", "Андоза", pairs...))
+}
+
+func color() Attribute {
+	return variant(choice(Select, "Цвет", "Ранг",
+		"Белый", "Сафед", "Чёрный", "Сиёҳ", "Серый", "Хокистарӣ", "Бежевый", "Беж", "Коричневый", "Қаҳваранг",
+		"Красный", "Сурх", "Розовый", "Гулобӣ", "Жёлтый", "Зард", "Зелёный", "Сабз", "Голубой", "Осмонӣ",
+		"Синий", "Кабуд", "Фиолетовый", "Бунафш", "Разноцветный", "Рангоранг"))
+}
+
+// variant делает атрибут отличием вариантов товара.
+func variant(a Attribute) Attribute {
+	a.DistinguishesVariants = true
+	return a
 }
 
 func season() Attribute {

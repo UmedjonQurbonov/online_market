@@ -26,9 +26,6 @@ const (
 	// ProductsPage - сколько товаров на странице списка.
 	ProductsPage = 50
 
-	// TODO(stage-5.4): до 100 вариантов, которые отличаются атрибутами.
-	maxVariants = 1
-
 	maxProductName = 200
 	maxDescription = 5000
 	maxSKU         = 40
@@ -41,7 +38,7 @@ var (
 	ErrInvalidStatus = errors.New("catalog: invalid product status")
 	// ErrInvalidDescription - описание длиннее 5000 символов или есть только таджикское.
 	ErrInvalidDescription = errors.New("catalog: invalid description")
-	// ErrInvalidVariants - вариантов не один или вариант чужой.
+	// ErrInvalidVariants - вариантов нет, их больше MaxVariants или вариант чужой.
 	ErrInvalidVariants = errors.New("catalog: invalid variants")
 	// ErrInvalidSKU - SKU длиннее 40 символов или с переносом строки.
 	ErrInvalidSKU = errors.New("catalog: invalid sku")
@@ -74,7 +71,8 @@ type Variant struct {
 	ID       pgtype.UUID // у нового пуст
 	SKU      string      // у нового пустой SKU заменяется номером
 	Price    money.Amount
-	OldPrice *money.Amount // цена до скидки
+	OldPrice *money.Amount  // цена до скидки
+	Values   []VariantValue // значения атрибутов-отличий, по ID атрибута
 }
 
 // ProductInput - то, что сотрудник может изменить.
@@ -165,9 +163,14 @@ func (s *Service) Product(ctx context.Context, storeID, id pgtype.UUID) (Product
 		}
 		schema := schemaOf(categories, attributes, found.CategoryID)
 		// После переноса категории лишние значения хранятся, но не показываются.
-		found.Values = slices.DeleteFunc(found.Values, func(v Value) bool {
-			return !slices.ContainsFunc(schema, func(a Attribute) bool { return a.ID == v.AttributeID })
-		})
+		inSchema := func(id pgtype.UUID) bool {
+			return slices.ContainsFunc(schema, func(a Attribute) bool { return a.ID == id })
+		}
+		found.Values = slices.DeleteFunc(found.Values, func(v Value) bool { return !inSchema(v.AttributeID) })
+		for i := range found.Variants {
+			v := &found.Variants[i]
+			v.Values = slices.DeleteFunc(v.Values, func(v VariantValue) bool { return !inSchema(v.AttributeID) })
+		}
 		return nil
 	})
 	if err != nil {
@@ -203,7 +206,7 @@ func (s *Service) CreateProduct(ctx context.Context, userID, storeID pgtype.UUID
 			return fmt.Errorf("create product: %w", err)
 		}
 		created.ID, created.Version, created.Translated = row.ID, int(row.Version), translated(input)
-		if err := saveParts(ctx, q, &created); err != nil {
+		if err := saveParts(ctx, q, &created, nil); err != nil {
 			return err
 		}
 		changes := map[string]audit.Change{}
@@ -252,7 +255,7 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 		}
 		updated.Version = int(newVersion)
 		updated.Translated = translated(updated.ProductInput)
-		if err := saveParts(ctx, q, &updated); err != nil {
+		if err := saveParts(ctx, q, &updated, old.Variants); err != nil {
 			return err
 		}
 		changes := map[string]audit.Change{}
@@ -296,10 +299,11 @@ func (p Product) fields() map[string]any {
 		Price    string         `json:"price"`
 		OldPrice *string        `json:"old_price"`
 		Currency money.Currency `json:"currency"`
+		Values   []VariantValue `json:"values"`
 	}
 	variants := make([]variant, len(p.Variants))
 	for i, v := range p.Variants {
-		variants[i] = variant{ID: v.ID, SKU: v.SKU, Price: v.Price.String(), Currency: v.Price.Currency}
+		variants[i] = variant{ID: v.ID, SKU: v.SKU, Price: v.Price.String(), Currency: v.Price.Currency, Values: v.Values}
 		if v.OldPrice != nil {
 			old := v.OldPrice.String()
 			variants[i].OldPrice = &old
@@ -342,7 +346,7 @@ func cleanProduct(input ProductInput) (ProductInput, error) {
 	if err := input.Quantity.Validate(); err != nil {
 		return input, err
 	}
-	if len(input.Variants) == 0 || len(input.Variants) > maxVariants {
+	if len(input.Variants) == 0 || len(input.Variants) > MaxVariants {
 		return input, ErrInvalidVariants
 	}
 	input.Variants = slices.Clone(input.Variants)
@@ -389,6 +393,9 @@ func checkProduct(ctx context.Context, q *queries.Queries, categories tree, p *P
 		return err
 	}
 	if p.Values, err = cleanValues(schema, p.Values); err != nil {
+		return err
+	}
+	if err := cleanVariantValues(schema, p.Variants); err != nil {
 		return err
 	}
 	for i := range p.Variants {
@@ -473,19 +480,29 @@ func loadVariants(ctx context.Context, q *queries.Queries, products []Product) e
 		p := &products[index[row.ProductID]]
 		p.Variants = append(p.Variants, v)
 	}
-	return nil
+	return loadVariantValues(ctx, q, products)
 }
 
 // saveParts записывает варианты и значения атрибутов, новым вариантам даёт ID.
-func saveParts(ctx context.Context, q *queries.Queries, p *Product) error {
+// existing - варианты до сохранения.
+func saveParts(ctx context.Context, q *queries.Queries, p *Product, existing []Variant) error {
 	keep := []pgtype.UUID{}
+	renamed := []pgtype.UUID{}
 	for _, v := range p.Variants {
 		if v.ID.Valid {
 			keep = append(keep, v.ID)
+			if !slices.ContainsFunc(existing, func(old Variant) bool { return old.ID == v.ID && old.SKU == v.SKU }) {
+				renamed = append(renamed, v.ID)
+			}
 		}
 	}
 	if err := q.DeleteOtherVariants(ctx, queries.DeleteOtherVariantsParams{ProductID: p.ID, Keep: keep}); err != nil {
 		return fmt.Errorf("delete variants: %w", err)
+	}
+	if len(renamed) > 0 {
+		if err := q.FreeVariantSKUs(ctx, queries.FreeVariantSKUsParams{ProductID: p.ID, Ids: renamed}); err != nil {
+			return fmt.Errorf("free variant skus: %w", err)
+		}
 	}
 	for i := range p.Variants {
 		v := &p.Variants[i]
@@ -508,5 +525,5 @@ func saveParts(ctx context.Context, q *queries.Queries, p *Product) error {
 			return fmt.Errorf("save variant: %w", err)
 		}
 	}
-	return saveValues(ctx, q, p.ID, p.Values)
+	return saveValues(ctx, q, p.ID, p.Values, p.Variants)
 }

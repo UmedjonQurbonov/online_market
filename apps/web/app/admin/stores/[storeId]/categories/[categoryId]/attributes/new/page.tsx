@@ -56,6 +56,7 @@ export default async function NewAttributePage(props: Props) {
                 required: false,
                 filterable: false,
                 onCard: true,
+                variants: false,
                 position: "0",
                 options: [],
               }}

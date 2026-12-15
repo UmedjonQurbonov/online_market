@@ -14,21 +14,26 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
-// maxProductBody вмещает описания на двух языках и значения 50 атрибутов.
+// maxProductBody вмещает описания на двух языках, значения 50 атрибутов и 100
+// вариантов.
 const maxProductBody = 256 << 10
 
 type variantResponse struct {
-	ID       pgtype.UUID    `json:"id"`
-	SKU      string         `json:"sku"`
-	Price    string         `json:"price"`
-	OldPrice *string        `json:"old_price"`
-	Currency money.Currency `json:"currency"`
+	ID       pgtype.UUID            `json:"id"`
+	SKU      string                 `json:"sku"`
+	Price    string                 `json:"price"`
+	OldPrice *string                `json:"old_price"`
+	Currency money.Currency         `json:"currency"`
+	Values   []catalog.VariantValue `json:"values"`
 }
 
 func newVariantResponses(variants []catalog.Variant) []variantResponse {
 	responses := make([]variantResponse, len(variants))
 	for i, v := range variants {
-		responses[i] = variantResponse{ID: v.ID, SKU: v.SKU, Price: v.Price.String(), Currency: v.Price.Currency}
+		responses[i] = variantResponse{
+			ID: v.ID, SKU: v.SKU, Price: v.Price.String(), Currency: v.Price.Currency,
+			Values: append([]catalog.VariantValue{}, v.Values...), // [] вместо null
+		}
 		if v.OldPrice != nil {
 			old := v.OldPrice.String()
 			responses[i].OldPrice = &old
@@ -154,6 +159,10 @@ type variantRequest struct {
 	SKU      string  `json:"sku"`
 	Price    string  `json:"price"`
 	OldPrice *string `json:"old_price"`
+	Values   []struct {
+		AttributeID string `json:"attribute_id"`
+		OptionID    string `json:"option_id"`
+	} `json:"values"`
 }
 
 type valueRequest struct {
@@ -200,6 +209,16 @@ func (p productRequest) input() (catalog.ProductInput, error) {
 				return input, money.ErrInvalidOldPrice
 			}
 			variant.OldPrice = &old
+		}
+		for _, v := range v.Values {
+			var value catalog.VariantValue
+			if value.AttributeID.Scan(v.AttributeID) != nil {
+				return input, catalog.ErrSchemaChanged
+			}
+			if value.OptionID.Scan(v.OptionID) != nil {
+				return input, &catalog.ValueError{AttributeID: value.AttributeID, Err: catalog.ErrInvalidValue}
+			}
+			variant.Values = append(variant.Values, value)
 		}
 		input.Variants = append(input.Variants, variant)
 	}

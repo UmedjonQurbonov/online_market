@@ -8,7 +8,11 @@ import {
 } from "../../../../../lib/categories";
 import { getLang, getMessages } from "../../../../../lib/language";
 import { canEditCatalog, getMyStore } from "../../../../../lib/my-stores";
-import { showPrice, STATUSES } from "../../../../../lib/product-types";
+import {
+  lowestPrice,
+  showPrice,
+  STATUSES,
+} from "../../../../../lib/product-types";
 import { listProducts, type ProductQuery } from "../../../../../lib/products";
 import { requireSession } from "../../../../../lib/session";
 import { AdminHeader } from "../../../header";
@@ -110,6 +114,7 @@ export default async function ProductsPage({ params, searchParams }: Props) {
         <ul className="stores">
           {page.products.map((product) => {
             const [variant] = product.variants;
+            const many = product.variants.length > 1;
             const category = tree.find(({ id }) => id === product.category_id);
             return (
               <li key={product.id}>
@@ -118,12 +123,16 @@ export default async function ProductsPage({ params, searchParams }: Props) {
                 </Link>
                 <span className="details">
                   {[
-                    `${showPrice(variant.price)} ${t.currency}`,
-                    variant.old_price &&
+                    many
+                      ? `${t.priceFrom(showPrice(lowestPrice(product.variants)))} ${t.currency}`
+                      : `${showPrice(variant.price)} ${t.currency}`,
+                    !many &&
+                      variant.old_price &&
                       t.oldPriceShort(showPrice(variant.old_price)),
+                    many && t.variantCount(product.variants.length),
                     t.productStatuses[product.status],
                     category && localName(category, lang),
-                    `${t.sku} ${variant.sku}`,
+                    !many && `${t.sku} ${variant.sku}`,
                     !product.translated && t.noTranslation,
                   ]
                     .filter(Boolean)

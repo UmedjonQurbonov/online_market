@@ -23,6 +23,7 @@ export type AttributeState = {
   required: boolean;
   filterable: boolean;
   onCard: boolean;
+  variants: boolean; // различает варианты товара
   position: string;
   options: OptionRow[];
   error?: StoreError;
@@ -49,6 +50,7 @@ export async function saveAttribute(
     required: form.has("required"),
     filterable: form.has("filterable"),
     onCard: form.has("on_card"),
+    variants: form.has("distinguishes_variants"),
     position: field(form, "position"),
     options: hasOptions(type) ? readOptions(form) : [],
   };
@@ -63,6 +65,7 @@ export async function saveAttribute(
     required: input.required,
     filterable: input.filterable,
     on_card: input.onCard,
+    distinguishes_variants: input.variants,
     position: Number(input.position),
     options: input.options.map(({ id, nameRu, nameTg }) => ({
       id: id || null,

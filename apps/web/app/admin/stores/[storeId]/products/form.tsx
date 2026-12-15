@@ -9,12 +9,14 @@ import {
   STATUSES,
   UNITS,
   valueField,
+  variantRows,
 } from "../../../../../lib/product-types";
 import {
   deleteProduct,
   saveProduct,
   type ProductState,
 } from "../../products";
+import { VariantsEditor } from "./variants";
 
 type Ids = { csrfToken: string; storeId: string; productId?: string };
 
@@ -48,6 +50,9 @@ export function ProductForm({
   const [state, action, pending] = useActionState(saveProduct, initial);
   const one = (name: string) => state.fields[name]?.[0] ?? "";
   const all = (name: string) => state.fields[name] ?? [];
+  const variantAttributes = schema.filter((a) => a.distinguishes_variants);
+  const common = schema.filter((a) => !a.distinguishes_variants);
+  const failed = schema.find(({ id }) => id === state.attributeId);
 
   const text = (
     name: string,
@@ -79,7 +84,9 @@ export function ProductForm({
       <HiddenIds {...ids} />
       <input type="hidden" name="$version" value={version ?? ""} />
       <input type="hidden" name="$category_id" value={categoryId} />
-      <input type="hidden" name="variant_id" value={one("variant_id")} />
+      {variantAttributes.map(({ id }) => (
+        <input key={id} type="hidden" name="variant_attribute" value={id} />
+      ))}
       {/* Новая попытка создаёт поля заново, со значениями из ответа. */}
       <div key={state.attempt}>
         {text("name_ru", t.nameRu, { lang: "ru", maxLength: 200, required: true })}
@@ -101,10 +108,12 @@ export function ProductForm({
           defaultValue={one("description_tg")}
         />
 
-        <h2>{t.priceAndSku}</h2>
-        {text("price", t.price, { required: true, inputMode: "decimal", hint: t.priceHint })}
-        {text("old_price", t.oldPrice, { inputMode: "decimal", hint: t.oldPriceHint })}
-        {text("sku", t.sku, { maxLength: 40, hint: t.skuHint })}
+        <h2>{variantAttributes.length > 0 ? t.productVariants : t.priceAndSku}</h2>
+        <VariantsEditor
+          initial={variantRows(state.fields, variantAttributes.map(({ id }) => id))}
+          attributes={variantAttributes}
+        />
+        <h2>{t.quantity}</h2>
         <label htmlFor="unit">{t.unit}</label>
         <select id="unit" name="unit" defaultValue={one("unit")}>
           {UNITS.map((unit) => (
@@ -116,8 +125,8 @@ export function ProductForm({
         {text("min_quantity", t.minQuantity, { required: true, inputMode: "decimal" })}
         {text("quantity_step", t.quantityStep, { required: true, inputMode: "decimal", hint: t.quantityHint })}
 
-        {schema.length > 0 && <h2>{t.attributes}</h2>}
-        {schema.map((attribute) => (
+        {common.length > 0 && <h2>{t.attributes}</h2>}
+        {common.map((attribute) => (
           <AttributeField
             key={attribute.id}
             attribute={attribute}
@@ -144,6 +153,7 @@ export function ProductForm({
         <p className="hint">{t.statusHint}</p>
       </div>
       <p className="message" role="alert">
+        {failed && `${localName(failed, lang)}: `}
         {state.error && t.storeErrors[state.error]}
       </p>
       <button disabled={pending}>{t.save}</button>

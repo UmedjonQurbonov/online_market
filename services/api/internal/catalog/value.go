@@ -67,6 +67,13 @@ func cleanValues(schema []Attribute, values []Value) ([]Value, error) {
 		value := given[attribute.ID]
 		delete(given, attribute.ID)
 		value.TextRU, value.TextTG = strings.TrimSpace(value.TextRU), strings.TrimSpace(value.TextTG)
+		if attribute.DistinguishesVariants {
+			// Значение отличия задаётся у каждого варианта, а не у товара.
+			if !value.empty() {
+				return nil, &ValueError{attribute.ID, ErrInvalidValue}
+			}
+			continue
+		}
 		if value.empty() {
 			if attribute.Required {
 				return nil, &ValueError{attribute.ID, ErrValueRequired}
@@ -153,8 +160,8 @@ func loadValues(ctx context.Context, q *queries.Queries, productID pgtype.UUID) 
 	return values, nil
 }
 
-// saveValues заменяет значения товара.
-func saveValues(ctx context.Context, q *queries.Queries, productID pgtype.UUID, values []Value) error {
+// saveValues заменяет значения товара и его вариантов.
+func saveValues(ctx context.Context, q *queries.Queries, productID pgtype.UUID, values []Value, variants []Variant) error {
 	if err := q.DeleteProductValues(ctx, productID); err != nil {
 		return fmt.Errorf("delete product values: %w", err)
 	}
@@ -174,6 +181,13 @@ func saveValues(ctx context.Context, q *queries.Queries, productID pgtype.UUID, 
 		for _, id := range v.OptionIDs {
 			row.OptionID = id
 			rows = append(rows, row)
+		}
+	}
+	for _, variant := range variants {
+		for _, v := range variant.Values {
+			rows = append(rows, queries.CreateProductValueParams{
+				ProductID: productID, VariantID: variant.ID, AttributeID: v.AttributeID, OptionID: v.OptionID,
+			})
 		}
 	}
 	if len(rows) == 0 {

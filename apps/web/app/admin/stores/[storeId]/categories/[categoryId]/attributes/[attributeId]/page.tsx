@@ -55,6 +55,7 @@ export default async function AttributePage({ params }: Props) {
             required: attribute.required,
             filterable: attribute.filterable,
             onCard: attribute.on_card,
+            variants: attribute.distinguishes_variants,
             position: String(attribute.position),
             options: attribute.options.map(({ id, name_ru, name_tg }) => ({
               id,

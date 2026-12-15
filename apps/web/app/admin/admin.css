@@ -327,9 +327,17 @@ legend {
   padding: 0;
 }
 
+/* Вариант товара: группа полей с чертой сверху. */
+.variant {
+  margin: 16px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
 /* Эти кнопки работают только со скриптами. */
 @media (scripting: none) {
-  fieldset button {
+  fieldset button,
+  .script-only {
     display: none;
   }
 }

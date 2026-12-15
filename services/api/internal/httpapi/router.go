@@ -166,6 +166,12 @@ const (
 	codeInvalidQuantityStep = "invalid_quantity_step"
 	codeInvalidPrice        = "invalid_price"
 	codeInvalidOldPrice     = "invalid_old_price"
+
+	codeInvalidVariantAttribute = "invalid_variant_attribute"
+	codeVariantAttributeLimit   = "variant_attribute_limit_reached"
+	codeAttributeInUse          = "attribute_in_use"
+	codeVariantsNotDistinct     = "variants_not_distinct"
+	codeVariantsWouldMerge      = "variants_would_merge"
 )
 
 type errorResponse struct {

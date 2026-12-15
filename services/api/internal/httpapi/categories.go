@@ -213,6 +213,11 @@ var catalogErrors = []struct {
 	{quantity.ErrInvalidStep, http.StatusBadRequest, codeInvalidQuantityStep},
 	{money.ErrInvalidPrice, http.StatusBadRequest, codeInvalidPrice},
 	{money.ErrInvalidOldPrice, http.StatusBadRequest, codeInvalidOldPrice},
+	{catalog.ErrInvalidVariantAttribute, http.StatusBadRequest, codeInvalidVariantAttribute},
+	{catalog.ErrVariantAttributeLimit, http.StatusConflict, codeVariantAttributeLimit},
+	{catalog.ErrAttributeInUse, http.StatusConflict, codeAttributeInUse},
+	{catalog.ErrVariantsNotDistinct, http.StatusBadRequest, codeVariantsNotDistinct},
+	{catalog.ErrVariantsWouldMerge, http.StatusConflict, codeVariantsWouldMerge},
 }
 
 func writeCatalogError(w http.ResponseWriter, err error) {

@@ -52,6 +52,7 @@ const EMPTY: AttributeState = {
   required: false,
   filterable: false,
   onCard: false,
+  variants: false,
   position: "0",
   options: [],
 };
@@ -101,6 +102,7 @@ const numberBody = {
   required: true,
   filterable: true,
   on_card: false,
+  distinguishes_variants: false,
   position: 7,
   options: [],
 };
@@ -131,7 +133,7 @@ test("изменение не отправляет тип: API его не пр�
 
 test("варианты отправляются по порядку, у новых ID пуст", async () => {
   const received = await apiResponds(200, { id: "a1" });
-  const form = formOf({ type: "select", attribute_id: "a1", on_card: "on" }, [
+  const form = formOf({ type: "select", attribute_id: "a1", on_card: "on", distinguishes_variants: "on" }, [
     ["o2", "М500", ""],
     ["", "М400", "М400"],
     ["o1", "", ""],
@@ -142,6 +144,7 @@ test("варианты отправляются по порядку, у новы
     min: null,
     max: null,
     on_card: true,
+    distinguishes_variants: true,
     options: [
       { id: "o2", name_ru: "М500", name_tg: "" },
       { id: null, name_ru: "М400", name_tg: "М400" },
@@ -160,6 +163,9 @@ test.each([
   [409, "attribute_exists"],
   [409, "option_in_use"],
   [403, "attribute_limit_reached"],
+  [400, "invalid_variant_attribute"],
+  [409, "variant_attribute_limit_reached"],
+  [409, "attribute_in_use"],
 ])("ошибка %s %s сохраняет введённое", async (status, code) => {
   await apiResponds(status, { code });
   expect(await saveAttribute(EMPTY, formOf(number))).toEqual({
@@ -173,6 +179,7 @@ test.each([
     required: true,
     filterable: true,
     onCard: false,
+    variants: false,
     position: "7",
     options: [],
     error: code,

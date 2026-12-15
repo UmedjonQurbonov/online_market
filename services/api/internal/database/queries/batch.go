@@ -19,8 +19,10 @@ var (
 
 const createProductValue = `-- name: CreateProductValue :batchexec
 INSERT INTO product_attribute_values (
-    tenant_id, product_id, attribute_id, option_id, number, flag, text_ru, text_tg
-) VALUES (current_tenant_id(), $1, $2, $3, $4, $5, $6, $7)
+    tenant_id, product_id, variant_id, attribute_id, option_id, number, flag, text_ru, text_tg
+) VALUES (
+    current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8
+)
 `
 
 type CreateProductValueBatchResults struct {
@@ -31,6 +33,7 @@ type CreateProductValueBatchResults struct {
 
 type CreateProductValueParams struct {
 	ProductID   pgtype.UUID
+	VariantID   pgtype.UUID
 	AttributeID pgtype.UUID
 	OptionID    pgtype.UUID
 	Number      pgtype.Numeric
@@ -44,6 +47,7 @@ func (q *Queries) CreateProductValue(ctx context.Context, arg []CreateProductVal
 	for _, a := range arg {
 		vals := []interface{}{
 			a.ProductID,
+			a.VariantID,
 			a.AttributeID,
 			a.OptionID,
 			a.Number,

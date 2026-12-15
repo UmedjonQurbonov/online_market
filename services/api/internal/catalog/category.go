@@ -191,7 +191,8 @@ func (s *Service) DeleteCategory(ctx context.Context, userID, storeID, id pgtype
 }
 
 // checkMove проверяет, что на новом месте унаследованные атрибуты не совпадут с
-// атрибутами самой категории и её подкатегорий.
+// атрибутами самой категории и её подкатегорий, а варианты товаров не станут
+// одинаковыми из-за потерянных отличий.
 func checkMove(ctx context.Context, q *queries.Queries, categories tree, moved Category) error {
 	attributes, err := loadAttributes(ctx, q)
 	if err != nil {
@@ -203,7 +204,10 @@ func checkMove(ctx context.Context, q *queries.Queries, categories tree, moved C
 			after[i] = moved
 		}
 	}
-	return checkSchemas(after, attributes)
+	if err := checkSchemas(after, attributes); err != nil {
+		return err
+	}
+	return checkDistinct(ctx, q, after, attributes, after.branch(moved.ID))
 }
 
 // change выполняет fn, пока категории и атрибуты магазина больше никто не меняет.

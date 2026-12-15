@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -53,4 +54,24 @@ func TestTemplatesAreValid(t *testing.T) {
 			t.Errorf("%s: %d categories, %d attributes", name, len(categories), len(attributes))
 		}
 	}
+}
+
+// Магазин одежды сразу заводит размеры и цвета вариантами одного товара.
+func TestClothingSizesDistinguishVariants(t *testing.T) {
+	var walk func(items []templateCategory, inherited []string)
+	walk = func(items []templateCategory, inherited []string) {
+		for _, item := range items {
+			names := slices.Clone(inherited)
+			for _, a := range item.attributes {
+				if a.DistinguishesVariants {
+					names = append(names, a.NameRU)
+				}
+			}
+			if len(item.children) == 0 && item.ru != "Сумки и аксессуары" && !slices.Equal(names, []string{"Размер", "Цвет"}) {
+				t.Errorf("clothing: %s: variant attributes %v", item.ru, names)
+			}
+			walk(item.children, names)
+		}
+	}
+	walk(templates["clothing"], nil)
 }

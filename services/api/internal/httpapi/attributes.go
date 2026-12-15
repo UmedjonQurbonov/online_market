@@ -30,6 +30,7 @@ type attributeResponse struct {
 	Position   int                   `json:"position"`
 	Options    []catalog.Option      `json:"options"`
 	Products   int                   `json:"product_count"`
+	Variants   bool                  `json:"distinguishes_variants"`
 }
 
 func newAttributeResponse(a catalog.Attribute) attributeResponse {
@@ -38,7 +39,7 @@ func newAttributeResponse(a catalog.Attribute) attributeResponse {
 		UnitRU: a.UnitRU, UnitTG: a.UnitTG, Decimals: a.Decimals, Min: a.Min, Max: a.Max,
 		Required: a.Required, Filterable: a.Filterable, OnCard: a.OnCard, Position: a.Position,
 		Options:  append([]catalog.Option{}, a.Options...), // [] вместо null
-		Products: a.Products,
+		Products: a.Products, Variants: a.DistinguishesVariants,
 	}
 }
 
@@ -80,6 +81,7 @@ type attributeSettings struct {
 	OnCard     bool              `json:"on_card"`
 	Position   int               `json:"position"`
 	Options    []attributeOption `json:"options"`
+	Variants   bool              `json:"distinguishes_variants"`
 }
 
 type attributeOption struct {
@@ -98,6 +100,7 @@ func (s attributeSettings) input() (catalog.AttributeInput, error) {
 	input := catalog.AttributeInput{
 		NameRU: s.NameRU, NameTG: s.NameTG, UnitRU: s.UnitRU, UnitTG: s.UnitTG, Decimals: s.Decimals,
 		Required: s.Required, Filterable: s.Filterable, OnCard: s.OnCard, Position: s.Position,
+		DistinguishesVariants: s.Variants,
 	}
 	for _, limit := range []struct {
 		text *string

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -96,7 +97,7 @@ func TestProductFlow(t *testing.T) {
 	}))
 	created := decodeProduct(t, rec, 201)
 	want := `{"id":"` + created.ID + `","category_id":"` + category + `","status":"draft","name_ru":"Плитка","name_tg":"Кошин","unit":"m2",` +
-		`"variants":[{"id":"` + created.Variants[0].ID + `","sku":"PL-1","price":"89.90","old_price":"100.00","currency":"TJS"}],"translated":false`
+		`"variants":[{"id":"` + created.Variants[0].ID + `","sku":"PL-1","price":"89.90","old_price":"100.00","currency":"TJS","values":[]}],"translated":false`
 	full := want + `,"version":1,"description_ru":"Первая\nвторая","description_tg":"","min_quantity":"1.44","quantity_step":"1.44","values":[]}`
 	expect(t, rec, 201, full)
 	expect(t, s.call(t, token, "GET", path+"/"+created.ID, ""), 200, full)
@@ -125,7 +126,7 @@ func TestProductFlow(t *testing.T) {
 	}
 
 	log := auditLog(t, s.db)[2:] // раньше - магазин и категория
-	variant := `{"id": "` + created.Variants[0].ID + `", "sku": "PL-1", "price": "%s", "currency": "TJS", "old_price": %s}`
+	variant := `{"id": "` + created.Variants[0].ID + `", "sku": "PL-1", "price": "%s", "values": null, "currency": "TJS", "old_price": %s}`
 	if len(log) != 3 || !strings.Contains(log[0], "product.create store-a "+created.ID) || !strings.Contains(log[2], "product.delete store-a "+created.ID) ||
 		log[1] != "+992918000001 product.update store-a "+created.ID+` {"status": {"new": "active", "old": "draft"}, "variants": {"new": [`+
 			fmt.Sprintf(variant, "95.00", "null")+`], "old": [`+fmt.Sprintf(variant, "89.90", `"100.00"`)+`]}}` {
@@ -227,7 +228,9 @@ func TestProductValidation(t *testing.T) {
 		{fields{"quantity_step": "0.5"}, "invalid_quantity_step"},
 		{fields{"quantity_step": nil}, "invalid_quantity_step"},
 		{fields{"variants": nil}, "invalid_variants"},
-		{fields{"variants": []fields{{"price": "1"}, {"price": "2"}}}, "invalid_variants"},
+		{fields{"variants": slices.Repeat([]fields{{"price": "1"}}, catalog.MaxVariants+1)}, "invalid_variants"},
+		// У категории нет отличий: два варианта ничем не отличаются.
+		{fields{"variants": []fields{{"price": "1"}, {"price": "2"}}}, "variants_not_distinct"},
 		{fields{"variants": variant(fields{"sku": strings.Repeat("x", 41)})}, "invalid_sku"},
 		{fields{"variants": variant(fields{"sku": "a\nb"})}, "invalid_sku"},
 		{fields{"variants": variant(fields{"price": "0"})}, "invalid_price"},

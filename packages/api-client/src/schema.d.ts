@@ -337,7 +337,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge";
             /**
              * Format: uuid
              * @description Атрибут с неверным значением, только у invalid_value и value_required
@@ -396,6 +396,14 @@ export interface components {
             old_price: string | null;
             /** @enum {string} */
             currency: "TJS";
+            /** @description Значения атрибутов-отличий. Незаполненного атрибута в списке нет */
+            values: components["schemas"]["VariantValue"][];
+        };
+        VariantValue: {
+            /** Format: uuid */
+            attribute_id: string;
+            /** Format: uuid */
+            option_id: string;
         };
         ProductSummary: {
             /** @description Есть таджикское название и, если есть описание, таджикское описание */
@@ -482,6 +490,12 @@ export interface components {
             price: string;
             /** @description Больше price */
             old_price?: string | null;
+            /** @description Значения атрибутов-отличий. Незаполненные атрибуты не передаются */
+            values?: components["schemas"]["VariantValueInput"][];
+        };
+        VariantValueInput: {
+            attribute_id: string;
+            option_id: string;
         };
         ProductValueInput: {
             attribute_id: string;
@@ -516,7 +530,7 @@ export interface components {
             min_quantity: string;
             /** @example 1.44 */
             quantity_step: string;
-            /** @description Пока ровно один */
+            /** @description От 1 до 100. Сочетания значений атрибутов-отличий у них не повторяются */
             variants: components["schemas"]["ProductVariantInput"][];
             /** @description Незаполненные атрибуты можно не передавать */
             values?: components["schemas"]["ProductValueInput"][];
@@ -546,7 +560,7 @@ export interface components {
             min_quantity: string;
             /** @example 1.44 */
             quantity_step: string;
-            /** @description Пока ровно один */
+            /** @description От 1 до 100. Сочетания значений атрибутов-отличий у них не повторяются */
             variants: components["schemas"]["ProductVariantInput"][];
             /** @description Незаполненные атрибуты можно не передавать */
             values?: components["schemas"]["ProductValueInput"][];
@@ -591,6 +605,8 @@ export interface components {
             position: number;
             /** @description Варианты в порядке показа, обязательны у select и multiselect */
             options: components["schemas"]["AttributeOption"][];
+            /** @description Значение задаётся у каждого варианта товара. Только у select, не больше двух у товаров категории */
+            distinguishes_variants: boolean;
             /** @description У скольких товаров заполнен. Их значения пропадут при удалении атрибута */
             product_count: number;
         };
@@ -630,6 +646,8 @@ export interface components {
             position?: number;
             /** @description Варианты в порядке показа, обязательны у select и multiselect */
             options?: components["schemas"]["AttributeOptionInput"][];
+            /** @description Только у select, не больше двух у товаров категории. Нельзя изменить, пока атрибут заполнен у товаров */
+            distinguishes_variants?: boolean;
         };
         UpdateAttributeRequest: {
             /** @description От 1 до 100 символов */
@@ -656,6 +674,8 @@ export interface components {
             position?: number;
             /** @description Варианты в порядке показа, обязательны у select и multiselect */
             options?: components["schemas"]["AttributeOptionInput"][];
+            /** @description Только у select, не больше двух у товаров категории. Нельзя изменить, пока атрибут заполнен у товаров */
+            distinguishes_variants?: boolean;
         };
         CreateStoreRequest: {
             /** @description От 1 до 100 символов */
@@ -1355,7 +1375,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description В этом разделе уже есть категория с таким названием (category_exists) либо при переносе совпадут названия атрибутов (attribute_exists) */
+            /** @description В этом разделе уже есть категория с таким названием (category_exists), при переносе совпадут названия атрибутов (attribute_exists), станет больше двух атрибутов-отличий (variant_attribute_limit_reached) или варианты какого-то товара станут одинаковыми (variants_would_merge) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1509,7 +1529,7 @@ export interface operations {
                     "application/json": components["schemas"]["Attribute"];
                 };
             };
-            /** @description invalid_type, invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options или invalid_request */
+            /** @description invalid_type, invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options, invalid_variant_attribute (отличать варианты может только select) или invalid_request */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1537,7 +1557,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) */
+            /** @description Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) либо у товаров станет больше двух атрибутов-отличий (variant_attribute_limit_reached) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1582,7 +1602,7 @@ export interface operations {
                     "application/json": components["schemas"]["Attribute"];
                 };
             };
-            /** @description invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options или invalid_request */
+            /** @description invalid_name (русское название), invalid_name_tg, invalid_unit, invalid_decimals, invalid_range, invalid_filter, invalid_position, invalid_options, invalid_variant_attribute или invalid_request */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1610,7 +1630,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) либо удаляемый вариант указан у товара (option_in_use) */
+            /** @description Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists), удаляемый вариант указан у товара (option_in_use), у товаров станет больше двух атрибутов-отличий (variant_attribute_limit_reached) либо признак отличия меняется у атрибута, который заполнен у товаров (attribute_in_use) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1661,6 +1681,15 @@ export interface operations {
             };
             /** @description Магазина, категории или атрибута нет либо пользователь не состоит в магазине (not_found) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Без этого атрибута-отличия варианты какого-то товара станут одинаковыми (variants_would_merge) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1843,7 +1872,7 @@ export interface operations {
                     "application/json": components["schemas"]["Product"];
                 };
             };
-            /** @description invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants, invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request */
+            /** @description invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants (нет вариантов, их больше 100 или вариант чужой), variants_not_distinct (у двух вариантов одинаковые отличия), invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1967,7 +1996,7 @@ export interface operations {
                     "application/json": components["schemas"]["Product"];
                 };
             };
-            /** @description invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants, invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request */
+            /** @description invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants (нет вариантов, их больше 100 или вариант чужой), variants_not_distinct (у двух вариантов одинаковые отличия), invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request */
             400: {
                 headers: {
                     [name: string]: unknown;
