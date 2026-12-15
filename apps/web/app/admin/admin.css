@@ -239,7 +239,8 @@ h2 {
 
 .sections {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 0 20px;
   margin-bottom: 20px;
   border-bottom: 1px solid var(--line);
 }
@@ -444,6 +445,35 @@ textarea {
   margin: 20px 0;
   padding: 0 0 20px;
   border-bottom: 1px solid var(--line);
+}
+
+/* Название и значение в одной строке, длинный текст - под названием. */
+.facts {
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 8px 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
 }
 
 .pages {

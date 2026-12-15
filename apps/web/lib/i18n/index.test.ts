@@ -27,7 +27,7 @@ test("таджикские тексты не скопированы с русс�
     expect(text.trim(), path).not.toBe("");
     // Слова и единицы, одинаковые в обоих языках.
     if ([".category", ".attribute", ".sku"].includes(path)) continue;
-    if (path.startsWith(".units.") && path !== ".units.piece") continue; // слово одинаково в обоих языках
+    if (/^\.units(Short)?\./.test(path) && !path.endsWith(".piece")) continue; // слово одинаково в обоих языках
     expect(text, path).not.toBe(ru.get(path));
   }
 });
