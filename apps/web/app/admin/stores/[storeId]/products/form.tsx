@@ -158,6 +158,7 @@ export function ProductForm({
       <p className="message" role="alert">
         {failed && `${localName(failed, lang)}: `}
         {state.error && t.storeErrors[state.error]}
+        {state.limit !== undefined && ` ${t.planLimit(state.limit)}`}
       </p>
       <button disabled={pending}>{t.save}</button>
     </form>

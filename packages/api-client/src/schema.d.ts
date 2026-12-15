@@ -448,12 +448,14 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "invalid_image" | "image_too_large" | "image_limit_reached";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached";
             /**
              * Format: uuid
              * @description Атрибут с неверным значением, только у invalid_value и value_required
              */
             attribute_id?: string;
+            /** @description Лимит тарифа, только у active_product_limit_reached */
+            limit?: number;
         };
         Store: {
             /** Format: uuid */
@@ -2091,7 +2093,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или достигнут лимит (product_limit_reached) */
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token), достигнут лимит магазина (product_limit_reached) или лимит активных товаров тарифа (active_product_limit_reached, в нём есть limit) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2215,7 +2217,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или товар становится активным сверх лимита тарифа (active_product_limit_reached, в нём есть limit) */
             403: {
                 headers: {
                     [name: string]: unknown;

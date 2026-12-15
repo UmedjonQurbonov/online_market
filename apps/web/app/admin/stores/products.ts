@@ -14,6 +14,7 @@ export type ProductState = {
   fields: Fields;
   error?: StoreError;
   attributeId?: string; // атрибут, в котором ошибка
+  limit?: number; // лимит тарифа, если отказ из-за него
   attempt: number; // новая попытка - заново созданные поля формы
 };
 
@@ -28,6 +29,7 @@ export async function saveProduct(
   const fields = readFields(form);
   const body = productBody(fields, field(form, "$category_id"));
   let attributeId: string | undefined;
+  let limit: number | undefined;
   const result = await send(async () => {
     const options = {
       headers: await sessionHeaders("user", form),
@@ -45,10 +47,11 @@ export async function saveProduct(
           ...options,
         });
     attributeId = answer.error?.attribute_id;
+    limit = answer.error?.limit;
     return answer;
   });
   if (result.error) {
-    return { fields, error: result.error, attributeId, attempt: previous.attempt + 1 };
+    return { fields, error: result.error, attributeId, limit, attempt: previous.attempt + 1 };
   }
   redirect(`/stores/${storeId}/products`);
 }

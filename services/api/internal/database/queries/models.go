@@ -81,6 +81,11 @@ type OtpSend struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Plan struct {
+	Code              string
+	MaxActiveProducts pgtype.Int4
+}
+
 type PlatformTotpUse struct {
 	Phone    string
 	LastStep int64
@@ -176,6 +181,7 @@ type Store struct {
 	Status      string
 	PublishedAt pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
+	PlanCode    string
 }
 
 type StoreMember struct {

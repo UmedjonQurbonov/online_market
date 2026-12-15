@@ -15,13 +15,14 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/decimal"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/plan"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/quantity"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
 const (
-	// MaxProducts - лимит на магазин вместе с черновиками и архивом. Лимит тарифа
-	// на активные товары появится на этапе 5.7.
+	// MaxProducts - лимит на магазин вместе с черновиками и архивом, на любом
+	// тарифе. Активные товары ограничивает ещё и тариф: пакет plan.
 	MaxProducts = 10_000
 	// ProductsPage - сколько товаров на странице списка.
 	ProductsPage = 50
@@ -215,6 +216,11 @@ func (s *Service) CreateProduct(ctx context.Context, userID, storeID pgtype.UUID
 		if err := checkProduct(ctx, q, categories, &created, nil); err != nil {
 			return err
 		}
+		if input.Status == Active {
+			if err := plan.EnforceActiveProducts(ctx, q); err != nil {
+				return err
+			}
+		}
 		row, err := q.CreateProduct(ctx, queries.CreateProductParams{
 			CategoryID: input.CategoryID, Status: string(input.Status), NameRu: input.NameRU, NameTg: input.NameTG,
 			DescriptionRu: input.DescriptionRU, DescriptionTg: input.DescriptionTG, Unit: string(input.Quantity.Unit),
@@ -270,6 +276,13 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 		}
 		if err := checkProduct(ctx, q, categories, &updated, old.Variants); err != nil {
 			return err
+		}
+		// Товар, который уже продаётся, можно менять и сверх лимита: после смены
+		// тарифа у магазина может оказаться больше активных товаров.
+		if input.Status == Active && old.Status != Active {
+			if err := plan.EnforceActiveProducts(ctx, q); err != nil {
+				return err
+			}
 		}
 		updated.Version, updated.Translated = old.Version, old.Translated
 		before := old.fields()

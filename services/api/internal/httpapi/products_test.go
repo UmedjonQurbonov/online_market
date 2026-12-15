@@ -527,3 +527,108 @@ func TestProductLimit(t *testing.T) {
 	addProduct(t, s, token, s.a, category, nil)
 	expect(t, s.call(t, token, "POST", productsPath(s.a), productBody(category, nil)), 403, `{"code":"product_limit_reached"}`)
 }
+
+// fillActive добавляет активные товары в обход API.
+func (s *shop) fillActive(t *testing.T, storeID, categoryID string, count int) {
+	t.Helper()
+	s.exec(t, `INSERT INTO products (tenant_id, category_id, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step)
+		SELECT $1, $2, 'active', 'n', '', '', '', 'piece', 1, 1 FROM generate_series(1, $3::int)`, storeID, categoryID, count)
+}
+
+func TestActiveProductLimit(t *testing.T) {
+	const full = `{"code":"active_product_limit_reached","limit":50}`
+	s := newShop(t)
+	token, path := s.member(t, s.a, "owner"), productsPath(s.a)
+	category := addCategory(t, s, token, s.a, "Цемент", "")
+	active := fields{"status": "active"}
+
+	// Черновики, архив и товары другого магазина в лимит не входят.
+	other := addCategory(t, s, s.member(t, s.b, "owner"), s.b, "Цемент", "")
+	s.fillActive(t, s.b, other, 60)
+	draft := addProduct(t, s, token, s.a, category, nil)
+	addProduct(t, s, token, s.a, category, fields{"status": "archived"})
+	s.fillActive(t, s.a, category, 49)
+	last := addProduct(t, s, token, s.a, category, active) // 50-й
+	expect(t, s.call(t, token, "POST", path, productBody(category, active)), 403, full)
+
+	save := func(p product, status string, changes fields) *httptest.ResponseRecorder {
+		body := fields{"version": p.Version, "status": status, "variants": []fields{{"id": p.Variants[0].ID, "price": "75.00"}}}
+		maps.Copy(body, changes)
+		return s.call(t, token, "PUT", path+"/"+p.ID, productBody(category, body))
+	}
+	log := len(auditLog(t, s.db))
+	expect(t, save(draft, "active", nil), 403, full)
+	if got := getProduct(t, s, token, s.a, draft.ID); got.Version != 1 || len(auditLog(t, s.db)) != log {
+		t.Errorf("refused product was changed: %+v", got)
+	}
+	// Неверные данные важнее лимита: их показывают первыми.
+	expect(t, s.call(t, token, "POST", path, productBody(category, fields{"status": "active", "unit": "x"})), 400, `{"code":"invalid_product_unit"}`)
+
+	// Активный товар и черновик можно менять и при полном лимите, черновики - добавлять.
+	draft = decodeProduct(t, save(draft, "draft", fields{"name_ru": "Новое"}), 200)
+	last = decodeProduct(t, save(last, "active", fields{"name_ru": "Новое"}), 200)
+	addProduct(t, s, token, s.a, category, nil)
+
+	// Архив освобождает место, и только одно.
+	last = decodeProduct(t, save(last, "archived", nil), 200)
+	draft = decodeProduct(t, save(draft, "active", nil), 200)
+	expect(t, save(last, "active", nil), 403, full)
+	// Удаление тоже.
+	expect(t, s.call(t, token, "DELETE", path+"/"+draft.ID, ""), 204, "")
+	last = decodeProduct(t, save(last, "active", nil), 200)
+
+	// Тарифы выше: лимит из базы действует сразу.
+	s.exec(t, "UPDATE stores SET plan_code = 'basic' WHERE id = $1", s.a)
+	s.fillActive(t, s.a, category, 949)
+	addProduct(t, s, token, s.a, category, active) // 1000-й
+	expect(t, s.call(t, token, "POST", path, productBody(category, active)), 403, `{"code":"active_product_limit_reached","limit":1000}`)
+	s.exec(t, "UPDATE stores SET plan_code = 'pro' WHERE id = $1", s.a)
+	addProduct(t, s, token, s.a, category, active)
+
+	// Возврат на Free ничего не удаляет и не мешает менять активные товары.
+	s.exec(t, "UPDATE stores SET plan_code = 'free' WHERE id = $1", s.a)
+	expect(t, s.call(t, token, "POST", path, productBody(category, active)), 403, full)
+	decodeProduct(t, save(last, "active", fields{"name_ru": "Ещё новее"}), 200)
+	if n := s.count(t, "products WHERE status = 'active' AND tenant_id = '"+s.a+"'"); n != 1001 {
+		t.Errorf("%d active products, want 1001", n)
+	}
+}
+
+// 10 одновременных запросов при одном свободном месте: половина создаёт товар,
+// половина делает активным черновик. SKU указаны: номер от сервера сам выстроил бы
+// запросы в очередь. За один раз гонка может не проявиться, поэтому их пять.
+func TestParallelActiveProducts(t *testing.T) {
+	s := newShop(t)
+	token, path := s.member(t, s.a, "owner"), productsPath(s.a)
+	category := addCategory(t, s, token, s.a, "Цемент", "")
+	for range 5 {
+		s.exec(t, "DELETE FROM products")
+		s.fillActive(t, s.a, category, 49)
+		drafts := make([]product, 5)
+		for i := range drafts {
+			drafts[i] = addProduct(t, s, token, s.a, category, nil)
+		}
+		codes := make([]int, 2*len(drafts))
+		var wg sync.WaitGroup
+		for i, draft := range drafts {
+			wg.Go(func() {
+				codes[2*i] = s.call(t, token, "POST", path, productBody(category, fields{
+					"status": "active", "variants": []fields{{"sku": fmt.Sprintf("P-%d", i), "price": "75.00"}},
+				})).Code
+			})
+			wg.Go(func() {
+				codes[2*i+1] = s.call(t, token, "PUT", path+"/"+draft.ID, productBody(category, fields{
+					"version": 1, "status": "active", "variants": []fields{{"id": draft.Variants[0].ID, "price": "75.00"}},
+				})).Code
+			})
+		}
+		wg.Wait()
+		slices.Sort(codes)
+		if codes[0] >= 300 || codes[1] != 403 || codes[len(codes)-1] != 403 {
+			t.Errorf("codes = %v, want one success", codes)
+		}
+		if n := s.count(t, "products WHERE status = 'active'"); n != 50 {
+			t.Errorf("%d active products, want 50", n)
+		}
+	}
+}

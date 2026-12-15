@@ -94,6 +94,13 @@ test("ошибка атрибута сохраняет введённое и у�
   expect(state.fields).not.toHaveProperty("csrf_token");
 });
 
+test("лимит тарифа сохраняет введённое и называет число", async () => {
+  await apiResponds(403, { code: "active_product_limit_reached", limit: 50 });
+  const state = await saveProduct(EMPTY, formOf({ name_ru: "Мой цемент" }));
+  expect(state).toMatchObject({ error: "active_product_limit_reached", limit: 50, attempt: 1 });
+  expect(state.fields.name_ru).toEqual(["Мой цемент"]);
+});
+
 test.each([
   [409, "product_changed"],
   [409, "sku_taken"],

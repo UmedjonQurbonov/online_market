@@ -110,6 +110,11 @@ func TestAppRoleCannotGrantAccess(t *testing.T) {
 		"UPDATE stores SET status = 'active'",
 		"UPDATE stores SET slug = 'other'",
 		"UPDATE stores SET published_at = now()",
+		"UPDATE stores SET plan_code = 'pro'",
+		"INSERT INTO stores (id, slug, name, plan_code) VALUES (current_tenant_id(), 'other', 'x', 'pro')",
+		"UPDATE plans SET max_active_products = NULL",
+		"INSERT INTO plans (code) VALUES ('x')",
+		"DELETE FROM plans",
 	} {
 		err := db.App.WithTenantTx(t.Context(), storeA, func(tx pgx.Tx) error {
 			_, err := tx.Exec(t.Context(), sql)

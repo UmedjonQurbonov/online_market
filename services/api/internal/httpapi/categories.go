@@ -11,6 +11,7 @@ import (
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/plan"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/quantity"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
@@ -208,6 +209,7 @@ var catalogErrors = []struct {
 	{catalog.ErrSchemaChanged, http.StatusConflict, codeSchemaChanged},
 	{catalog.ErrProductChanged, http.StatusConflict, codeProductChanged},
 	{catalog.ErrProductLimit, http.StatusForbidden, codeProductLimitReached},
+	{plan.ErrActiveProducts, http.StatusForbidden, codeActiveProductLimit},
 	{quantity.ErrInvalidUnit, http.StatusBadRequest, codeInvalidProductUnit},
 	{quantity.ErrInvalidMin, http.StatusBadRequest, codeInvalidMinQuantity},
 	{quantity.ErrInvalidStep, http.StatusBadRequest, codeInvalidQuantityStep},
@@ -229,6 +231,10 @@ func writeCatalogError(w http.ResponseWriter, err error) {
 			var valueErr *catalog.ValueError
 			if errors.As(err, &valueErr) {
 				response.AttributeID = &valueErr.AttributeID
+			}
+			var limitErr *plan.LimitError
+			if errors.As(err, &limitErr) {
+				response.Limit = &limitErr.Limit
 			}
 			writeJSON(w, known.status, response)
 			return

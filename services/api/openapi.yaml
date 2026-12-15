@@ -940,7 +940,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или достигнут лимит (product_limit_reached)
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token), достигнут лимит магазина (product_limit_reached) или лимит активных товаров тарифа (active_product_limit_reached, в нём есть limit)
           content:
             application/json:
               schema:
@@ -1037,7 +1037,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или товар становится активным сверх лимита тарифа (active_product_limit_reached, в нём есть limit)
           content:
             application/json:
               schema:
@@ -1525,10 +1525,14 @@ components:
             - invalid_image
             - image_too_large
             - image_limit_reached
+            - active_product_limit_reached
         attribute_id:
           type: string
           format: uuid
           description: Атрибут с неверным значением, только у invalid_value и value_required
+        limit:
+          type: integer
+          description: Лимит тарифа, только у active_product_limit_reached
     Store:
       type: object
       additionalProperties: false

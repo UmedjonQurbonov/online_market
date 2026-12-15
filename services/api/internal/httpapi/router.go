@@ -189,12 +189,15 @@ const (
 	codeInvalidImage       = "invalid_image"
 	codeImageTooLarge      = "image_too_large"
 	codeImageLimitReached  = "image_limit_reached"
+	codeActiveProductLimit = "active_product_limit_reached"
 )
 
 type errorResponse struct {
 	Code string `json:"code"`
 	// Атрибут с неверным значением, только у ошибок в значениях товара.
 	AttributeID *pgtype.UUID `json:"attribute_id,omitempty"`
+	// Лимит тарифа, только у active_product_limit_reached.
+	Limit *int `json:"limit,omitempty"`
 }
 
 func writeError(w http.ResponseWriter, status int, code string) {
