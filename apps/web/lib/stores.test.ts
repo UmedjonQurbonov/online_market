@@ -17,11 +17,16 @@ async function apiResponds(status: number, body: string) {
 }
 
 test("магазин опубликован", async () => {
-  await apiResponds(200, '{"slug":"stroy-market","name":"Стройбозор"}');
-  expect(await getPublicStore("stroy-market")).toEqual({
+  const store = {
     slug: "stroy-market",
     name: "Стройбозор",
-  });
+    phone: "+992372210000",
+    pickup: { address_ru: "Рудаки, 1", address_tg: "" },
+    delivery: null,
+    currency: "TJS",
+  };
+  await apiResponds(200, JSON.stringify(store));
+  expect(await getPublicStore("stroy-market")).toEqual(store);
 });
 
 test("магазин недоступен покупателям", async () => {

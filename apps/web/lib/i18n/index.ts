@@ -1,21 +1,11 @@
+import type { Lang } from "./lang";
 import { ru, type Messages } from "./ru";
 import { tg } from "./tg";
 
-/** Коды BCP 47: таджикский - tg, а не tj. */
-export type Lang = "ru" | "tg";
+export { languageNames, parseLang, type Lang } from "./lang";
 
 /** Полноту перевода проверяет TypeScript: пропущенный текст не соберётся. */
 export const messages: Record<Lang, Messages> = { ru, tg };
-
-export const languageNames: Record<Lang, string> = {
-  ru: "Русский",
-  tg: "Тоҷикӣ",
-};
-
-/** Неизвестный язык заменяется русским. */
-export function parseLang(value: unknown): Lang {
-  return value === "tg" ? "tg" : "ru";
-}
 
 export function formatWait(t: Messages, seconds: number): string {
   if (seconds < 60) return t.seconds(seconds);

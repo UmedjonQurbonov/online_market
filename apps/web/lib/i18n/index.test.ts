@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { guestOrderTexts } from "./guest-order";
 import { formatWait, messages } from "./index";
+import { storeTexts } from "./store";
 
 test.each([
   [45, "45 сек", "45 сония"],
@@ -25,12 +26,13 @@ function texts(value: unknown, path = ""): [string, string][] {
 test.each([
   ["админка", messages],
   ["страница заказа", guestOrderTexts],
+  ["витрина", storeTexts],
 ])("таджикские тексты не скопированы с русских: %s", (_name, dictionary) => {
   const ru = new Map(texts(dictionary.ru));
   for (const [path, text] of texts(dictionary.tg)) {
     expect(text.trim(), path).not.toBe("");
     // Слова и единицы, одинаковые в обоих языках.
-    if ([".category", ".attribute", ".sku"].includes(path)) continue;
+    if ([".category", ".attribute", ".sku", ".phone"].includes(path)) continue;
     if (/^\.units(Short)?\./.test(path) && !path.endsWith(".piece")) continue; // слово одинаково в обоих языках
     expect(text, path).not.toBe(ru.get(path));
   }

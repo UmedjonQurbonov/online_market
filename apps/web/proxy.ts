@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { resolveSite } from "./lib/host";
+import { parseLang } from "./lib/i18n/lang";
+import { LANG_COOKIE, langCookieOptions } from "./lib/lang-cookie";
 import { parsePhotoPath } from "./lib/photos";
+import { storeRoute } from "./lib/store-routes";
 
 const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
 
@@ -52,13 +55,29 @@ export function proxy(request: NextRequest) {
   }
 
   const url = request.nextUrl.clone();
-  const prefix = site.kind === "admin" ? "/admin" : `/store/${site.slug}`;
-  url.pathname = prefix + url.pathname;
-  const response = NextResponse.rewrite(url);
   if (site.kind === "admin") {
+    url.pathname = `/admin${url.pathname}`;
+    const response = NextResponse.rewrite(url);
     // Страница магазина не может показать админку во фрейме и украсть клик.
     response.headers.set("X-Frame-Options", "DENY");
-  } else if (request.nextUrl.pathname.startsWith("/order/")) {
+    return response;
+  }
+
+  const savedLang = request.cookies.get(LANG_COOKIE)?.value;
+  const route = storeRoute(url.pathname, parseLang(savedLang));
+  if (route.kind === "redirect") {
+    return NextResponse.redirect(ownOrigin + route.path + url.search);
+  }
+  url.pathname = `/store/${site.slug}${route.path}`;
+  if (route.kind === "missing") {
+    return NextResponse.rewrite(url, { status: 404 });
+  }
+  const response = NextResponse.rewrite(url);
+  if (route.lang) {
+    if (route.lang !== savedLang) {
+      response.cookies.set(LANG_COOKIE, route.lang, langCookieOptions);
+    }
+  } else {
     // Адрес страницы статуса сам открывает заказ (ADR-009): он не должен попасть
     // в поисковик, в общий кеш и в Referer на других сайтах.
     response.headers.set("X-Robots-Tag", "noindex, nofollow");

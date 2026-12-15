@@ -8,8 +8,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
@@ -20,9 +22,19 @@ type StoreFinder interface {
 	GetPublicStoreBySlug(ctx context.Context, slug string) (queries.GetPublicStoreBySlugRow, error)
 }
 
+// StoreCheckout отдаёт настройки получения заказа.
+type StoreCheckout interface {
+	Checkout(ctx context.Context, storeID pgtype.UUID) (store.CheckoutSettings, error)
+}
+
+// publicStoreResponse содержит только то, что магазин показывает всем.
 type publicStoreResponse struct {
-	Slug string `json:"slug"`
-	Name string `json:"name"`
+	Slug     string         `json:"slug"`
+	Name     string         `json:"name"`
+	Phone    string         `json:"phone"`
+	Pickup   *pickupOffer   `json:"pickup"`
+	Delivery *deliveryOffer `json:"delivery"`
+	Currency money.Currency `json:"currency"`
 }
 
 // publicHandler обрабатывает запрос покупателя к открытому магазину.
@@ -52,7 +64,23 @@ func inPublicStore(stores StoreFinder, next publicHandler) http.HandlerFunc {
 	}
 }
 
-// handlePublicStore отдаёт витрине данные магазина.
-func handlePublicStore(w http.ResponseWriter, _ *http.Request, current queries.GetPublicStoreBySlugRow) {
-	writeJSON(w, http.StatusOK, publicStoreResponse{Slug: current.Slug, Name: current.Name})
+// handlePublicStore отдаёт витрине название и контакты магазина. Адрес и
+// условия выключенного способа не отдаются: владелец их больше не показывает.
+func handlePublicStore(stores StoreCheckout) publicHandler {
+	return func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow) {
+		settings, err := stores.Checkout(r.Context(), current.ID)
+		if err != nil {
+			slog.Error("get public store contacts", "error", err)
+			writeError(w, http.StatusInternalServerError, codeInternal)
+			return
+		}
+		response := publicStoreResponse{Slug: current.Slug, Name: current.Name, Phone: settings.Phone, Currency: money.TJS}
+		if settings.PickupEnabled {
+			response.Pickup = newPickupOffer(settings)
+		}
+		if settings.DeliveryEnabled {
+			response.Delivery = newDeliveryOffer(settings)
+		}
+		writeJSON(w, http.StatusOK, response)
+	}
 }

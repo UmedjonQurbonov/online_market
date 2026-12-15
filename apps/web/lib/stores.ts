@@ -1,5 +1,8 @@
+import type { components } from "@online-market/api-client";
 import { cache } from "react";
 import { requestOptions, serverApi } from "./api";
+
+export type PublicStore = components["schemas"]["PublicStore"];
 
 /**
  * Данные магазина для витрины или null, если магазин недоступен покупателям.

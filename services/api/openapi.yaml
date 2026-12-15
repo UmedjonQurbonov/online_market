@@ -3397,12 +3397,42 @@ components:
     PublicStore:
       type: object
       additionalProperties: false
-      required: [slug, name]
+      required: [slug, name, phone, pickup, delivery, currency]
       properties:
         slug:
           type: string
         name:
           type: string
+        phone:
+          type: string
+          description: Телефон для покупателей в формате E.164. Пусто, если не указан
+        pickup:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [address_ru, address_tg]
+          description: Самовывоз, null - выключен
+          properties:
+            address_ru:
+              type: string
+            address_tg:
+              type: string
+        delivery:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [price, terms_ru, terms_tg]
+          description: Доставка, null - выключена
+          properties:
+            price:
+              type: string
+            terms_ru:
+              type: string
+            terms_tg:
+              type: string
+        currency:
+          type: string
+          enum: [TJS]
     Health:
       type: object
       additionalProperties: false

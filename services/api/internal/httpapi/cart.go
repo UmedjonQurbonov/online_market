@@ -13,6 +13,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/order"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/quantity"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
 // maxCartBody с запасом вмещает order.MaxLines строк.
@@ -88,6 +89,14 @@ type deliveryOffer struct {
 	TermsTG string `json:"terms_tg"`
 }
 
+func newPickupOffer(c store.CheckoutSettings) *pickupOffer {
+	return &pickupOffer{AddressRU: c.PickupAddressRU, AddressTG: c.PickupAddressTG}
+}
+
+func newDeliveryOffer(c store.CheckoutSettings) *deliveryOffer {
+	return &deliveryOffer{Price: c.DeliveryPrice.String(), TermsRU: c.DeliveryTermsRU, TermsTG: c.DeliveryTermsTG}
+}
+
 type cartResponse struct {
 	Lines    []cartLineResponse `json:"lines"`
 	Valid    bool               `json:"valid"`
@@ -156,12 +165,10 @@ func newCartResponse(q order.Quote, photos Photos, storeID pgtype.UUID) cartResp
 		response.Method = &q.Method
 	}
 	if q.Offers(order.Pickup) {
-		response.Pickup = &pickupOffer{AddressRU: q.Checkout.PickupAddressRU, AddressTG: q.Checkout.PickupAddressTG}
+		response.Pickup = newPickupOffer(q.Checkout)
 	}
 	if q.Offers(order.Delivery) {
-		response.Delivery = &deliveryOffer{
-			Price: q.Checkout.DeliveryPrice.String(), TermsRU: q.Checkout.DeliveryTermsRU, TermsTG: q.Checkout.DeliveryTermsTG,
-		}
+		response.Delivery = newDeliveryOffer(q.Checkout)
 	}
 	for i, line := range q.Lines {
 		result := cartLineResponse{

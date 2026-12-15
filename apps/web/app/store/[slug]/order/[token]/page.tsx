@@ -3,7 +3,7 @@ import { showDecimal } from "../../../../../lib/attribute-types";
 import { getGuestOrder } from "../../../../../lib/guest-order";
 import { languageNames, messages, parseLang } from "../../../../../lib/i18n";
 import { guestOrderTexts } from "../../../../../lib/i18n/guest-order";
-import { localName } from "../../../../../lib/names";
+import { localName, localText } from "../../../../../lib/names";
 import { showTime, statusName } from "../../../../../lib/order-types";
 import { showPrice } from "../../../../../lib/product-types";
 import { BothLanguages } from "./both";
@@ -51,14 +51,17 @@ export default async function OrderStatusPage(props: Props) {
   const own = guestOrderTexts[lang];
   const other = lang === "ru" ? "tg" : "ru";
   const money = (amount: string) => `${showPrice(amount)} ${t.currency}`;
-  const pickupAddress = localName(
-    { name_ru: store.pickup_address_ru, name_tg: store.pickup_address_tg },
+  const pickupAddress = localText(
+    store.pickup_address_ru,
+    store.pickup_address_tg,
     lang,
   );
   return (
     <main lang={lang}>
       <header>
-        <span>{store.name}</span>
+        <a className="store-name" href={`/${lang}`}>
+          {store.name}
+        </a>
         <a href={`?lang=${other}`} lang={other}>
           {languageNames[other]}
         </a>
@@ -83,7 +86,7 @@ export default async function OrderStatusPage(props: Props) {
                 line.old_price && t.oldPriceShort(showPrice(line.old_price)),
                 ...line.choices.map(
                   (choice) =>
-                    `${localName(choice, lang)}: ${localName({ name_ru: choice.value_ru, name_tg: choice.value_tg }, lang)}`,
+                    `${localName(choice, lang)}: ${localText(choice.value_ru, choice.value_tg, lang)}`,
                 ),
               ]
                 .filter(Boolean)
@@ -138,7 +141,7 @@ export default async function OrderStatusPage(props: Props) {
         <>
           <h2>{own.questions}</h2>
           <p>{own.questionsHint}</p>
-          <a className="call" href={`tel:${store.phone}`}>
+          <a className="button" href={`tel:${store.phone}`}>
             {store.phone}
           </a>
         </>

@@ -1370,6 +1370,21 @@ export interface components {
         PublicStore: {
             slug: string;
             name: string;
+            /** @description Телефон для покупателей в формате E.164. Пусто, если не указан */
+            phone: string;
+            /** @description Самовывоз, null - выключен */
+            pickup: {
+                address_ru: string;
+                address_tg: string;
+            } | null;
+            /** @description Доставка, null - выключена */
+            delivery: {
+                price: string;
+                terms_ru: string;
+                terms_tg: string;
+            } | null;
+            /** @enum {string} */
+            currency: "TJS";
         };
         Health: {
             /** @enum {string} */

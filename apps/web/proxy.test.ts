@@ -9,9 +9,11 @@ import { config, proxy } from "./proxy";
 beforeEach(() => vi.stubEnv("PLATFORM_DOMAIN", "market.test"));
 afterEach(() => vi.unstubAllEnvs());
 
-function visit(host: string, path = "/") {
+function visit(host: string, path = "/", cookie = "") {
   return proxy(
-    new NextRequest(`http://internal:3000${path}`, { headers: { host } }),
+    new NextRequest(`http://internal:3000${path}`, {
+      headers: { host, cookie },
+    }),
   );
 }
 
@@ -23,9 +25,10 @@ function rewrittenPath(host: string, path?: string) {
 }
 
 test.each([
-  ["stroy.market.test", "/", "/store/stroy"],
-  ["STROY.Market.Test:3000", "/", "/store/stroy"],
-  ["stroy.market.test", "/ru/p?a=1&b=2", "/store/stroy/ru/p?a=1&b=2"],
+  ["stroy.market.test", "/ru", "/store/stroy/ru"],
+  ["STROY.Market.Test:3000", "/tg", "/store/stroy/tg"],
+  ["stroy.market.test", "/tg/contacts?a=1&b=2", "/store/stroy/tg/contacts?a=1&b=2"],
+  ["stroy.market.test", "/order/token?lang=tg", "/store/stroy/order/token?lang=tg"],
   ["app.market.test", "/", "/admin"],
   ["app.market.test", "/orders", "/admin/orders"],
 ])("%s%s -> %s", (host, path, expected) => {
@@ -33,12 +36,55 @@ test.each([
 });
 
 test.each([
-  ["stroy.market.test", "/store/other", "/store/stroy/store/other"],
-  ["stroy.market.test", "/admin", "/store/stroy/admin"],
-  ["stroy.market.test", "/%2e%2e/%2e%2e/admin", "/store/stroy/admin"],
+  ["stroy.market.test", "/store/other/ru", "/store/stroy/ru/missing"],
+  ["stroy.market.test", "/admin", "/store/stroy/ru/missing"],
+  ["stroy.market.test", "/%2e%2e/%2e%2e/admin", "/store/stroy/ru/missing"],
+  ["stroy.market.test", "/ru/..%2f..%2fother/ru", "/store/stroy/ru/missing"],
   ["app.market.test", "/store/stroy", "/admin/store/stroy"],
 ])("внутренний путь %s%s недоступен напрямую", (host, path, expected) => {
   expect(rewrittenPath(host, path)).toBe(expected);
+});
+
+// Код 404 нужен поисковикам, а текст - покупателю без JavaScript.
+test.each([
+  ["/nope", "", "ru"],
+  ["/nope", "lang=tg", "tg"],
+  ["/tg/nope", "", "tg"],
+  ["/ru/nope", "lang=tg", "ru"],
+  ["/ru/contacts/more", "", "ru"],
+  ["/ru/missing", "", "ru"],
+  ["/RU", "", "ru"],
+  ["/rus", "", "ru"],
+  ["/order", "", "ru"],
+  ["/order/token/more", "", "ru"],
+  ["/favicon.ico", "lang=x", "ru"],
+])("неизвестный адрес витрины %s (%s) получает 404 на %s", (path, cookie, lang) => {
+  const response = visit("stroy.market.test", path, cookie);
+  expect(response.status).toBe(404);
+  expect(getRewrittenUrl(response)).toContain(`/store/stroy/${lang}/missing`);
+  expect(response.headers.get("set-cookie")).toBeNull();
+});
+
+test.each([
+  ["/", "", "/ru"],
+  ["/", "lang=tg", "/tg"],
+  ["/", "lang=//evil.test", "/ru"],
+  ["/?utm=a", "lang=tg", "/tg?utm=a"],
+])("главная %s с cookie %j ведёт на %s", (path, cookie, expected) => {
+  const response = visit("Stroy.market.test:3000", path, cookie);
+  expect(response.status).toBe(307);
+  expect(response.headers.get("location")).toBe(
+    `http://stroy.market.test:3000${expected}`,
+  );
+});
+
+test("витрина запоминает язык, на котором её смотрели", () => {
+  const saved = (path: string, cookie?: string) =>
+    visit("stroy.market.test", path, cookie).headers.get("set-cookie");
+  expect(saved("/tg/contacts")).toMatch(/^lang=tg; Path=\/; .*Secure; HttpOnly; SameSite=lax$/);
+  expect(saved("/ru", "lang=tg")).toMatch(/^lang=ru;/);
+  expect(saved("/tg", "lang=tg")).toBeNull();
+  expect(saved("/order/token?lang=tg")).toBeNull();
 });
 
 const ID = "01a277fc-3db1-7d6e-b0ec-1c5b62ba5cce";
@@ -161,7 +207,7 @@ test("страницу заказа нельзя индексировать, к�
   const closed = ["noindex, nofollow", "no-store", "no-referrer"];
   expect(headers("stroy.market.test", "/order/token")).toEqual(closed);
   expect(headers("stroy.market.test", "/order/token?lang=tg")).toEqual(closed);
-  expect(headers("stroy.market.test", "/")).toEqual([null, null, null]);
+  expect(headers("stroy.market.test", "/ru")).toEqual([null, null, null]);
 });
 
 test("админку нельзя показать во фрейме", () => {

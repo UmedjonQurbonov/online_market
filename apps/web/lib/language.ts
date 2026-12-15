@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { messages, parseLang, type Lang } from "./i18n";
-
-const LANG_COOKIE = "lang";
+import { LANG_COOKIE, langCookieOptions } from "./lang-cookie";
 
 /** Язык админки, выбранный в этом браузере. По умолчанию русский. */
 export async function getLang(): Promise<Lang> {
@@ -13,11 +12,5 @@ export async function getMessages() {
 }
 
 export async function saveLang(lang: Lang) {
-  (await cookies()).set(LANG_COOKIE, lang, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 365 * 24 * 60 * 60,
-  });
+  (await cookies()).set(LANG_COOKIE, lang, langCookieOptions);
 }

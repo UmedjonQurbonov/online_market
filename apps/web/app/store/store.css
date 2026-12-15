@@ -1,0 +1,109 @@
+/* Общие стили витрины и страницы заказа. */
+:root {
+  color-scheme: light;
+  --ink: #14171a;
+  --muted: #5b6570;
+  --line: #c9d0d6;
+  --accent: #0b6b4f;
+  --error: #b3261e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 16px/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+header,
+main,
+footer {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+}
+
+header a,
+footer a {
+  display: inline-block;
+  padding: 10px 0;
+}
+
+nav {
+  display: flex;
+  gap: 24px;
+}
+
+.store-name {
+  color: inherit;
+  font-size: 19px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+  margin-top: 32px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+a {
+  color: var(--accent);
+}
+
+h1 {
+  margin: 16px 0 8px;
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 32px 0 8px;
+  font-size: 19px;
+}
+
+p {
+  margin: 8px 0;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button,
+.button {
+  display: inline-block;
+  margin: 8px 0 16px;
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 3px solid #7cc4ae;
+  outline-offset: 1px;
+}
