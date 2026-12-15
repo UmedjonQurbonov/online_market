@@ -117,7 +117,13 @@ export default async function ProductsPage({ params, searchParams }: Props) {
             const many = product.variants.length > 1;
             const category = tree.find(({ id }) => id === product.category_id);
             return (
-              <li key={product.id}>
+              <li key={product.id} className="product">
+                <span className="thumb">
+                  {product.main_image && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={product.main_image.thumb} alt="" loading="lazy" />
+                  )}
+                </span>
                 <Link href={`${path}/${product.id}`}>
                   {localName(product, lang)}
                 </Link>

@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { resolveSite } from "./lib/host";
+import { parsePhotoPath } from "./lib/photos";
 
 const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
 
 /**
  * Направляет запрос в раздел app/store или app/admin по домену. Внутренний
  * префикс добавляется всегда, поэтому открыть чужой раздел по прямому пути
- * нельзя. Права доступа проверяет Go API.
+ * нельзя. Исключение - фотографии товаров: их адрес один на всех сайтах.
+ * Права доступа проверяет Go API.
  *
  * Изменяющие запросы принимаются только со страниц того же сайта (ADR-003).
  * Встроенной проверки Server Actions мало: она пропускает запросы без Origin.
@@ -43,6 +45,10 @@ export function proxy(request: NextRequest) {
     request.headers.get("origin") !== ownOrigin
   ) {
     return new NextResponse("Forbidden", { status: 403 });
+  }
+
+  if (parsePhotoPath(request.nextUrl.pathname)) {
+    return NextResponse.next();
   }
 
   const url = request.nextUrl.clone();

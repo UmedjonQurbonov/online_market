@@ -14,6 +14,7 @@ import { getProduct } from "../../../../../lib/products";
 import { requireSession } from "../../../../../lib/session";
 import { AdminHeader } from "../../../header";
 import { DeleteProductForm, ProductForm } from "./form";
+import { Photos } from "./photos";
 import { StockForm } from "./stock";
 
 type Props = { storeId: string; productId?: string; categoryId?: string };
@@ -86,6 +87,16 @@ export async function ProductEditor({ storeId, productId, categoryId }: Props) {
               {category ? t.changeCategory : t.next}
             </button>
           </form>
+        )}
+        {product ? (
+          <Photos
+            csrfToken={session.csrf_token}
+            storeId={store.id}
+            productId={product.id}
+            photos={product.images}
+          />
+        ) : (
+          category && <p className="hint">{t.photosAfterSave}</p>
         )}
         {category && schema && (
           <ProductForm

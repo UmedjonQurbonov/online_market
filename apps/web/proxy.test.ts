@@ -41,6 +41,28 @@ test.each([
   expect(rewrittenPath(host, path)).toBe(expected);
 });
 
+const ID = "01a277fc-3db1-7d6e-b0ec-1c5b62ba5cce";
+const PHOTO = `/files/stores/${ID}/products/${ID}/${ID}/thumb.webp`;
+
+test("адрес фотографии одинаков на всех сайтах", () => {
+  for (const host of ["stroy.market.test", "app.market.test"]) {
+    const response = visit(host, PHOTO);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(getRewrittenUrl(response)).toBeNull();
+  }
+  expect(visit("evil.test", PHOTO).status).toBe(404);
+});
+
+test.each([
+  ["/files/", "/admin/files/"],
+  ["/files/../store/stroy", "/admin/store/stroy"],
+  ["/files/..%2fstore/stroy", "/admin/files/..%2fstore/stroy"],
+  [`/x${PHOTO}`, `/admin/x${PHOTO}`],
+  [`${PHOTO}/more`, `/admin${PHOTO}/more`],
+])("остальное под /files остаётся в своём разделе: %s", (path, expected) => {
+  expect(rewrittenPath("app.market.test", path)).toBe(expected);
+});
+
 test.each([
   "",
   "evil.test",

@@ -23,9 +23,9 @@ export function serverApi() {
 }
 
 /** Общие параметры запроса: без кеша и с ограничением времени. */
-export function requestOptions() {
+export function requestOptions(timeout = TIMEOUT_MS) {
   return {
     cache: "no-store",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeout),
   } as const;
 }

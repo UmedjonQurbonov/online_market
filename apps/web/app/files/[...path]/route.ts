@@ -1,0 +1,43 @@
+import { requestOptions, serverApi } from "../../../lib/api";
+import { parsePhotoPath } from "../../../lib/photos";
+
+const notFound = () =>
+  new Response("Not found", {
+    status: 404,
+    headers: { "Cache-Control": "no-store" },
+  });
+
+/**
+ * Отдаёт фотографию товара из локального хранилища Go API (ADR-008): браузер
+ * к API не обращается. В production FILES_PUBLIC_URL ведёт прямо в хранилище.
+ * Фотографии публичны, поэтому сессия не проверяется.
+ */
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ path: string[] }> },
+) {
+  const path = parsePhotoPath(`/files/${(await params).path.join("/")}`);
+  if (!path) return notFound();
+  try {
+    const { data, response } = await serverApi().GET(
+      "/files/stores/{storeId}/products/{productId}/{imageId}/{file}",
+      { params: { path }, parseAs: "arrayBuffer", ...requestOptions() },
+    );
+    if (response.status === 404) return notFound();
+    if (!data) throw new Error(`HTTP ${response.status}`);
+    return new Response(data as ArrayBuffer, {
+      headers: {
+        "Content-Type": "image/webp",
+        "X-Content-Type-Options": "nosniff",
+        // Файл по этому адресу не меняется: новая фотография - новый ID.
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  } catch (error) {
+    console.error("Get photo:", error);
+    return new Response("Unavailable", {
+      status: 502,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+}

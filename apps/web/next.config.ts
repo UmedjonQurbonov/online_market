@@ -5,7 +5,13 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@online-market/api-client"],
   // Не создавать AGENTS.md: правила работы описаны в docs/ADDENDUM.md.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // Фотография до 10 МБ и остальные поля формы. Второй лимит действует до
+    // первого: сверх него proxy молча обрезает тело запроса.
+    serverActions: { bodySizeLimit: "11mb" },
+    proxyClientMaxBodySize: "11mb",
+  },
 };
 
 export default nextConfig;

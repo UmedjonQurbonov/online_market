@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import type { Attribute } from "../../../../../lib/attribute-types";
 import { localName } from "../../../../../lib/names";
 import { useLang, useMessages } from "../../../../../lib/i18n/provider";
@@ -48,6 +48,9 @@ export function ProductForm({
   const t = useMessages();
   const lang = useLang();
   const [state, action, pending] = useActionState(saveProduct, initial);
+  // Загрузка фото обновляет страницу, а поля формы остаются прежними. С новой
+  // версией они затёрли бы то, что за это время сохранил другой сотрудник.
+  const [seenVersion] = useState(version);
   const one = (name: string) => state.fields[name]?.[0] ?? "";
   const all = (name: string) => state.fields[name] ?? [];
   const variantAttributes = schema.filter((a) => a.distinguishes_variants);
@@ -82,7 +85,7 @@ export function ProductForm({
   return (
     <form action={action}>
       <HiddenIds {...ids} />
-      <input type="hidden" name="$version" value={version ?? ""} />
+      <input type="hidden" name="$version" value={seenVersion ?? ""} />
       <input type="hidden" name="$category_id" value={categoryId} />
       {variantAttributes.map(({ id }) => (
         <input key={id} type="hidden" name="variant_attribute" value={id} />
