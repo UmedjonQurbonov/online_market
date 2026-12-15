@@ -2,7 +2,8 @@
 
 -- name: ListProducts :many
 -- Сначала новые: uuidv7 растёт со временем. Пустой фильтр не действует.
-SELECT id, category_id, status, name_ru, name_tg, unit
+SELECT id, category_id, status, name_ru, name_tg, unit,
+       name_tg <> '' AND (description_ru = '' OR description_tg <> '') AS translated
 FROM products p
 WHERE tenant_id = current_tenant_id()
   AND (@status::text = '' OR status = @status)
@@ -16,6 +17,8 @@ WHERE tenant_id = current_tenant_id()
           WHERE v.tenant_id = p.tenant_id AND v.product_id = p.id AND strpos(lower(v.sku), lower(@search)) > 0
       )
   )
+  -- То же условие, что translated выше.
+  AND (NOT @untranslated::boolean OR name_tg = '' OR (description_ru <> '' AND description_tg = ''))
   AND (sqlc.narg('cursor')::uuid IS NULL OR id < sqlc.narg('cursor'))
 ORDER BY id DESC
 LIMIT @max_rows;

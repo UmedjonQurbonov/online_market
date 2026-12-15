@@ -93,6 +93,8 @@ type Product struct {
 	ID      pgtype.UUID
 	Version int
 	ProductInput
+	// Translated - есть таджикское название и, если есть описание, таджикское описание.
+	Translated bool
 }
 
 // ProductFilter - отбор в списке. Пустое поле не действует.
@@ -100,7 +102,9 @@ type ProductFilter struct {
 	Status     ProductStatus
 	CategoryID pgtype.UUID // вместе с подкатегориями
 	Search     string      // часть названия или SKU
-	Cursor     pgtype.UUID // последний товар предыдущей страницы
+	// Untranslated оставляет товары без таджикского названия или описания.
+	Untranslated bool
+	Cursor       pgtype.UUID // последний товар предыдущей страницы
 }
 
 // Products возвращает страницу товаров без описаний и значений атрибутов, сначала
@@ -109,7 +113,7 @@ func (s *Service) Products(ctx context.Context, storeID pgtype.UUID, filter Prod
 	err = s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
 		q := queries.New(tx)
 		params := queries.ListProductsParams{
-			Status: string(filter.Status), Search: strings.TrimSpace(filter.Search), Cursor: filter.Cursor,
+			Status: string(filter.Status), Search: strings.TrimSpace(filter.Search), Cursor: filter.Cursor, Untranslated: filter.Untranslated,
 			AllCategories: !filter.CategoryID.Valid, CategoryIds: []pgtype.UUID{}, MaxRows: ProductsPage + 1,
 		}
 		if filter.CategoryID.Valid {
@@ -131,10 +135,11 @@ func (s *Service) Products(ctx context.Context, storeID pgtype.UUID, filter Prod
 		}
 		products = make([]Product, len(rows))
 		for i, row := range rows {
-			products[i] = Product{ID: row.ID, ProductInput: ProductInput{
-				CategoryID: row.CategoryID, Status: ProductStatus(row.Status), NameRU: row.NameRu, NameTG: row.NameTg,
-				Quantity: quantity.Rule{Unit: quantity.Unit(row.Unit)},
-			}}
+			products[i] = Product{ID: row.ID, Translated: row.Translated.Bool, // колонки NOT NULL, NULL не бывает
+				ProductInput: ProductInput{
+					CategoryID: row.CategoryID, Status: ProductStatus(row.Status), NameRU: row.NameRu, NameTG: row.NameTg,
+					Quantity: quantity.Rule{Unit: quantity.Unit(row.Unit)},
+				}}
 		}
 		return loadVariants(ctx, q, products)
 	})
@@ -197,7 +202,7 @@ func (s *Service) CreateProduct(ctx context.Context, userID, storeID pgtype.UUID
 		if err != nil {
 			return fmt.Errorf("create product: %w", err)
 		}
-		created.ID, created.Version = row.ID, int(row.Version)
+		created.ID, created.Version, created.Translated = row.ID, int(row.Version), translated(input)
 		if err := saveParts(ctx, q, &created); err != nil {
 			return err
 		}
@@ -232,7 +237,7 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 		if err := checkProduct(ctx, q, categories, &updated, old.Variants); err != nil {
 			return err
 		}
-		updated.Version = old.Version
+		updated.Version, updated.Translated = old.Version, old.Translated
 		before := old.fields()
 		if reflect.DeepEqual(before, updated.fields()) {
 			return nil
@@ -246,6 +251,7 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 			return fmt.Errorf("update product: %w", err)
 		}
 		updated.Version = int(newVersion)
+		updated.Translated = translated(updated.ProductInput)
 		if err := saveParts(ctx, q, &updated); err != nil {
 			return err
 		}
@@ -304,6 +310,10 @@ func (p Product) fields() map[string]any {
 		"description_ru": p.DescriptionRU, "description_tg": p.DescriptionTG, "unit": p.Quantity.Unit,
 		"min_quantity": p.Quantity.Min, "quantity_step": p.Quantity.Step, "variants": variants, "values": p.Values,
 	}
+}
+
+func translated(p ProductInput) bool {
+	return p.NameTG != "" && (p.DescriptionRU == "" || p.DescriptionTG != "")
 }
 
 // cleanProduct проверяет всё, для чего не нужна база.
@@ -434,6 +444,7 @@ func loadProduct(ctx context.Context, q *queries.Queries, id pgtype.UUID) (Produ
 			Unit: quantity.Unit(row.Unit), Min: *decimal.FromNumeric(row.MinQuantity), Step: *decimal.FromNumeric(row.QuantityStep),
 		},
 	}}}
+	one[0].Translated = translated(one[0].ProductInput)
 	if err := loadVariants(ctx, q, one); err != nil {
 		return Product{}, err
 	}

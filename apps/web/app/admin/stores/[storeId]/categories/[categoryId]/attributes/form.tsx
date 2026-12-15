@@ -171,13 +171,19 @@ export function AttributeForm({
 }
 
 /** Устроена как удаление категории. */
-export function DeleteAttributeForm(ids: Ids) {
+export function DeleteAttributeForm({
+  products,
+  ...ids
+}: Ids & { products: number }) {
   const t = useMessages();
   const [state, action, pending] = useActionState(deleteAttribute, {});
   return (
     <details open={Boolean(state.error)}>
       <summary>{t.deleteAttribute}</summary>
-      <p>{t.deleteAttributeHint}</p>
+      <p>
+        {t.deleteAttributeHint}
+        {products > 0 && ` ${t.deleteAttributeValues(products)}`}
+      </p>
       <form action={action}>
         <HiddenIds {...ids} />
         <p className="message" role="alert">

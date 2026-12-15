@@ -63,7 +63,7 @@ export default async function AttributePage({ params }: Props) {
             })),
           }}
         />
-        <DeleteAttributeForm {...form} />
+        <DeleteAttributeForm {...form} products={attribute.product_count} />
       </main>
     </>
   );

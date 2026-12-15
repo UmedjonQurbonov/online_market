@@ -29,6 +29,7 @@ type attributeResponse struct {
 	OnCard     bool                  `json:"on_card"`
 	Position   int                   `json:"position"`
 	Options    []catalog.Option      `json:"options"`
+	Products   int                   `json:"product_count"`
 }
 
 func newAttributeResponse(a catalog.Attribute) attributeResponse {
@@ -36,7 +37,8 @@ func newAttributeResponse(a catalog.Attribute) attributeResponse {
 		ID: a.ID, CategoryID: a.CategoryID, Type: a.Type, NameRU: a.NameRU, NameTG: a.NameTG,
 		UnitRU: a.UnitRU, UnitTG: a.UnitTG, Decimals: a.Decimals, Min: a.Min, Max: a.Max,
 		Required: a.Required, Filterable: a.Filterable, OnCard: a.OnCard, Position: a.Position,
-		Options: append([]catalog.Option{}, a.Options...), // [] вместо null
+		Options:  append([]catalog.Option{}, a.Options...), // [] вместо null
+		Products: a.Products,
 	}
 }
 

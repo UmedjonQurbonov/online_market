@@ -41,7 +41,8 @@ label {
 }
 
 input:not([type="hidden"]),
-select {
+select,
+textarea {
   width: 100%;
   min-height: 48px;
   padding: 0 12px;
@@ -331,4 +332,39 @@ legend {
   fieldset button {
     display: none;
   }
+}
+
+textarea {
+  min-height: 120px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.narrow textarea + label,
+.narrow input + label,
+.narrow .hint + label,
+.narrow .address + label,
+.narrow select + label,
+.narrow .message + label {
+  margin-top: 18px;
+}
+
+.narrow input[name$=":tg"] {
+  margin-top: 6px;
+}
+
+.filters {
+  margin: 20px 0;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pages {
+  display: flex;
+  gap: 24px;
+  padding: 8px 0;
+}
+
+[aria-invalid="true"] {
+  border-color: var(--error);
 }

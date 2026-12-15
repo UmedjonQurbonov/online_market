@@ -96,7 +96,7 @@ func TestProductFlow(t *testing.T) {
 	}))
 	created := decodeProduct(t, rec, 201)
 	want := `{"id":"` + created.ID + `","category_id":"` + category + `","status":"draft","name_ru":"Плитка","name_tg":"Кошин","unit":"m2",` +
-		`"variants":[{"id":"` + created.Variants[0].ID + `","sku":"PL-1","price":"89.90","old_price":"100.00","currency":"TJS"}]`
+		`"variants":[{"id":"` + created.Variants[0].ID + `","sku":"PL-1","price":"89.90","old_price":"100.00","currency":"TJS"}],"translated":false`
 	full := want + `,"version":1,"description_ru":"Первая\nвторая","description_tg":"","min_quantity":"1.44","quantity_step":"1.44","values":[]}`
 	expect(t, rec, 201, full)
 	expect(t, s.call(t, token, "GET", path+"/"+created.ID, ""), 200, full)
@@ -333,6 +333,23 @@ func TestProductValues(t *testing.T) {
 		t.Errorf("version = %d after saving the same values", got.Version)
 	}
 
+	// Перед удалением атрибута видно, у скольких товаров он заполнен.
+	decodeProduct(t, post(brandValue), 201)
+	var schema struct {
+		Attributes []struct {
+			NameRU   string `json:"name_ru"`
+			Products int    `json:"product_count"`
+		}
+	}
+	if err := json.Unmarshal(s.call(t, token, "GET", attributesPath(s.a, category), "").Body.Bytes(), &schema); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range schema.Attributes {
+		if want := map[string]int{"Вес": 1, "Морозостойкий": 1, "Применение": 1, "Марка": 2}[a.NameRU]; a.Products != want {
+			t.Errorf("%s: %d products, want %d", a.NameRU, a.Products, want)
+		}
+	}
+
 	// Вариант, указанный у товара, не удаляется, но переименовывается.
 	editBrand := func(options string) *httptest.ResponseRecorder {
 		return s.call(t, token, "PUT", attributePath(s.a, brand.ID), `{"name_ru":"Марка","options":[`+options+`]}`)
@@ -348,7 +365,7 @@ func TestProductValues(t *testing.T) {
 		t.Errorf("after move: %v, %d rows", got.Values, s.count(t, "product_attribute_values"))
 	}
 	expect(t, put(1, category, values), 409, `{"code":"schema_changed"}`)
-	if got := decodeProduct(t, put(1, category, []fields{values[0]}), 200); got.Version != 2 || s.count(t, "product_attribute_values") != 1 {
+	if got := decodeProduct(t, put(1, category, []fields{values[0]}), 200); got.Version != 2 || s.count(t, "product_attribute_values") != 2 { // и у второго товара
 		t.Errorf("after save: %v, %d rows", got, s.count(t, "product_attribute_values"))
 	}
 	// Удаление атрибута удаляет и его варианты, и значения товаров.
@@ -465,6 +482,7 @@ func TestProductList(t *testing.T) {
 		"?q=_":                         "Цемент 100%",
 		"?q=zzz":                       "",
 		"?status=draft&q=%D0%B3%D0%B8": "Гипс",
+		"?untranslated=true":           "Краска,Цемент 100%",
 	} {
 		if names, next := listNames(t, s, token, s.a, query); names != want || next != "" {
 			t.Errorf("%q = %q, next %q; want %q", query, names, next, want)

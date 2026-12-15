@@ -11,6 +11,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAttributeProducts = `-- name: CountAttributeProducts :many
+SELECT attribute_id, count(DISTINCT product_id) AS products
+FROM product_attribute_values
+WHERE tenant_id = current_tenant_id() AND attribute_id = ANY($1::uuid[])
+GROUP BY attribute_id
+`
+
+type CountAttributeProductsRow struct {
+	AttributeID pgtype.UUID
+	Products    int64
+}
+
+// У скольких товаров заполнен атрибут: столько значений пропадёт при его удалении.
+func (q *Queries) CountAttributeProducts(ctx context.Context, attributeIds []pgtype.UUID) ([]CountAttributeProductsRow, error) {
+	rows, err := q.db.Query(ctx, countAttributeProducts, attributeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountAttributeProductsRow
+	for rows.Next() {
+		var i CountAttributeProductsRow
+		if err := rows.Scan(&i.AttributeID, &i.Products); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAttribute = `-- name: CreateAttribute :one
 INSERT INTO attributes (
     tenant_id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals,

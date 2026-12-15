@@ -2,7 +2,10 @@ import Link from "next/link";
 import { getMessages } from "../../../../lib/language";
 import type { MyStore } from "../../../../lib/my-stores";
 
-type Props = { store: MyStore; section: "settings" | "categories" };
+type Props = {
+  store: MyStore;
+  section: "settings" | "categories" | "products";
+};
 
 /** Название магазина и его разделы. */
 export async function StoreHeader({ store, section }: Props) {
@@ -28,6 +31,12 @@ export async function StoreHeader({ store, section }: Props) {
           aria-current={current("categories")}
         >
           {t.categories}
+        </Link>
+        <Link
+          href={`/stores/${store.id}/products`}
+          aria-current={current("products")}
+        >
+          {t.products}
         </Link>
       </nav>
     </>

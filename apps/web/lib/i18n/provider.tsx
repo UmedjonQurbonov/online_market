@@ -16,6 +16,11 @@ export function LangProvider({
   return <LangContext value={lang}>{children}</LangContext>;
 }
 
+/** Язык интерфейса: от него зависит, какое название показать. */
+export function useLang(): Lang {
+  return useContext(LangContext);
+}
+
 export function useMessages() {
   return messages[useContext(LangContext)];
 }

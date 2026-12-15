@@ -807,6 +807,12 @@ paths:
           description: Часть названия или SKU без учёта регистра
           schema:
             type: string
+        - name: untranslated
+          in: query
+          description: true - только товары без таджикского названия или описания
+          schema:
+            type: string
+            enum: ["true"]
         - name: cursor
           in: query
           description: next_cursor предыдущей страницы
@@ -1312,8 +1318,11 @@ components:
     ProductSummary:
       type: object
       additionalProperties: false
-      required: [id, category_id, status, name_ru, name_tg, unit, variants]
+      required: [translated, id, category_id, status, name_ru, name_tg, unit, variants]
       properties:
+        translated:
+          type: boolean
+          description: Есть таджикское название и, если есть описание, таджикское описание
         id:
           type: string
           format: uuid
@@ -1380,8 +1389,11 @@ components:
     Product:
       type: object
       additionalProperties: false
-      required: [id, category_id, version, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step, variants, values]
+      required: [translated, id, category_id, version, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step, variants, values]
       properties:
+        translated:
+          type: boolean
+          description: Есть таджикское название и, если есть описание, таджикское описание
         id:
           type: string
           format: uuid
@@ -1569,7 +1581,7 @@ components:
     Attribute:
       type: object
       additionalProperties: false
-      required: [id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals, min, max, required, filterable, on_card, position, options]
+      required: [product_count, id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals, min, max, required, filterable, on_card, position, options]
       properties:
         id:
           type: string
@@ -1624,6 +1636,9 @@ components:
           description: Варианты в порядке показа, обязательны у select и multiselect
           items:
             $ref: "#/components/schemas/AttributeOption"
+        product_count:
+          type: integer
+          description: У скольких товаров заполнен. Их значения пропадут при удалении атрибута
     AttributeList:
       type: object
       additionalProperties: false

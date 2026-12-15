@@ -2,6 +2,7 @@ import type { components } from "@online-market/api-client";
 import { redirect } from "next/navigation";
 import { requestOptions, serverApi } from "./api";
 import type { Lang } from "./i18n";
+import { localName } from "./names";
 import { sessionHeaders } from "./session";
 
 export type Category = components["schemas"]["Category"];
@@ -27,12 +28,7 @@ export async function listCategories(storeId: string): Promise<Category[]> {
   return data.categories;
 }
 
-type Named = { name_ru: string; name_tg: string };
-
-/** Без таджикского перевода показывается русское название. */
-export function localName(item: Named, lang: Lang): string {
-  return (lang === "tg" && item.name_tg) || item.name_ru;
-}
+export { localName };
 
 /** Дерево сверху вниз, внутри раздела - по алфавиту языка lang. */
 export function toTree(categories: Category[], lang: Lang): TreeItem[] {

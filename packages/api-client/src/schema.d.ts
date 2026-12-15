@@ -398,6 +398,8 @@ export interface components {
             currency: "TJS";
         };
         ProductSummary: {
+            /** @description Есть таджикское название и, если есть описание, таджикское описание */
+            translated: boolean;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -436,6 +438,8 @@ export interface components {
             text_tg: string;
         };
         Product: {
+            /** @description Есть таджикское название и, если есть описание, таджикское описание */
+            translated: boolean;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -587,6 +591,8 @@ export interface components {
             position: number;
             /** @description Варианты в порядке показа, обязательны у select и multiselect */
             options: components["schemas"]["AttributeOption"][];
+            /** @description У скольких товаров заполнен. Их значения пропадут при удалении атрибута */
+            product_count: number;
         };
         AttributeList: {
             attributes: components["schemas"]["Attribute"][];
@@ -1752,6 +1758,8 @@ export interface operations {
                 category_id?: string;
                 /** @description Часть названия или SKU без учёта регистра */
                 q?: string;
+                /** @description true - только товары без таджикского названия или описания */
+                untranslated?: "true";
                 /** @description next_cursor предыдущей страницы */
                 cursor?: string;
             };

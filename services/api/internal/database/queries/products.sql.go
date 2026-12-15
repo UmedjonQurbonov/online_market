@@ -213,7 +213,8 @@ func (q *Queries) ListProductValues(ctx context.Context, productID pgtype.UUID) 
 
 const listProducts = `-- name: ListProducts :many
 
-SELECT id, category_id, status, name_ru, name_tg, unit
+SELECT id, category_id, status, name_ru, name_tg, unit,
+       name_tg <> '' AND (description_ru = '' OR description_tg <> '') AS translated
 FROM products p
 WHERE tenant_id = current_tenant_id()
   AND ($1::text = '' OR status = $1)
@@ -227,9 +228,11 @@ WHERE tenant_id = current_tenant_id()
           WHERE v.tenant_id = p.tenant_id AND v.product_id = p.id AND strpos(lower(v.sku), lower($4)) > 0
       )
   )
-  AND ($5::uuid IS NULL OR id < $5)
+  -- То же условие, что translated выше.
+  AND (NOT $5::boolean OR name_tg = '' OR (description_ru <> '' AND description_tg = ''))
+  AND ($6::uuid IS NULL OR id < $6)
 ORDER BY id DESC
-LIMIT $6
+LIMIT $7
 `
 
 type ListProductsParams struct {
@@ -237,6 +240,7 @@ type ListProductsParams struct {
 	AllCategories bool
 	CategoryIds   []pgtype.UUID
 	Search        string
+	Untranslated  bool
 	Cursor        pgtype.UUID
 	MaxRows       int32
 }
@@ -248,6 +252,7 @@ type ListProductsRow struct {
 	NameRu     string
 	NameTg     string
 	Unit       string
+	Translated pgtype.Bool
 }
 
 // Все запросы выполняются в WithTenantTx, изменения - после LockCategories.
@@ -258,6 +263,7 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]L
 		arg.AllCategories,
 		arg.CategoryIds,
 		arg.Search,
+		arg.Untranslated,
 		arg.Cursor,
 		arg.MaxRows,
 	)
@@ -275,6 +281,7 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]L
 			&i.NameRu,
 			&i.NameTg,
 			&i.Unit,
+			&i.Translated,
 		); err != nil {
 			return nil, err
 		}

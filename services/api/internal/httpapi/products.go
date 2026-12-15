@@ -46,12 +46,13 @@ type productSummary struct {
 	NameTG     string                `json:"name_tg"`
 	Unit       quantity.Unit         `json:"unit"`
 	Variants   []variantResponse     `json:"variants"`
+	Translated bool                  `json:"translated"`
 }
 
 func newProductSummary(p catalog.Product) productSummary {
 	return productSummary{
 		ID: p.ID, CategoryID: p.CategoryID, Status: p.Status, NameRU: p.NameRU, NameTG: p.NameTG,
-		Unit: p.Quantity.Unit, Variants: newVariantResponses(p.Variants),
+		Unit: p.Quantity.Unit, Variants: newVariantResponses(p.Variants), Translated: p.Translated,
 	}
 }
 
@@ -86,7 +87,9 @@ func newProductResponse(p catalog.Product) productResponse {
 func handleListProducts(catalogs Catalog) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		query := r.URL.Query()
-		filter := catalog.ProductFilter{Status: catalog.ProductStatus(query.Get("status")), Search: query.Get("q")}
+		filter := catalog.ProductFilter{
+			Status: catalog.ProductStatus(query.Get("status")), Search: query.Get("q"), Untranslated: query.Get("untranslated") == "true",
+		}
 		if filter.Status != "" && !filter.Status.Valid() {
 			writeCatalogError(w, catalog.ErrInvalidStatus)
 			return

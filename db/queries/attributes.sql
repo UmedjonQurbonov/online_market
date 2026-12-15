@@ -7,6 +7,13 @@ FROM attributes
 WHERE tenant_id = current_tenant_id()
 ORDER BY position, id;
 
+-- name: CountAttributeProducts :many
+-- У скольких товаров заполнен атрибут: столько значений пропадёт при его удалении.
+SELECT attribute_id, count(DISTINCT product_id) AS products
+FROM product_attribute_values
+WHERE tenant_id = current_tenant_id() AND attribute_id = ANY(@attribute_ids::uuid[])
+GROUP BY attribute_id;
+
 -- name: ListAttributeOptions :many
 SELECT attribute_id, id, name_ru, name_tg
 FROM attribute_options

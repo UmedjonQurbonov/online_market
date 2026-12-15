@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -101,6 +102,7 @@ type Attribute struct {
 	ID, CategoryID pgtype.UUID
 	Type           AttributeType
 	AttributeInput
+	Products int // у скольких товаров заполнен, только в Schema
 }
 
 // Schema возвращает атрибуты товаров категории вместе с унаследованными:
@@ -121,7 +123,22 @@ func (s *Service) Schema(ctx context.Context, storeID, categoryID pgtype.UUID) (
 			return err
 		}
 		schema = schemaOf(categories, attributes, categoryID)
-		return loadOptions(ctx, q, schema)
+		if err := loadOptions(ctx, q, schema); err != nil {
+			return err
+		}
+		ids := make([]pgtype.UUID, len(schema))
+		for i, a := range schema {
+			ids[i] = a.ID
+		}
+		counts, err := q.CountAttributeProducts(ctx, ids)
+		if err != nil {
+			return fmt.Errorf("count attribute products: %w", err)
+		}
+		for _, row := range counts {
+			i := slices.IndexFunc(schema, func(a Attribute) bool { return a.ID == row.AttributeID })
+			schema[i].Products = int(row.Products)
+		}
+		return nil
 	})
 	return schema, err
 }
