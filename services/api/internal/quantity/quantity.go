@@ -49,6 +49,14 @@ func (u Unit) digits() (int, bool) {
 	return 0, false
 }
 
+// Stores сообщает, что такое количество может лежать на складе: от нуля до Max
+// и не точнее, чем разрешает единица. Шаг и минимум продажи здесь не важны:
+// остаток плитки - не обязательно целые упаковки.
+func (u Unit) Stores(q decimal.Decimal) bool {
+	digits, ok := u.digits()
+	return ok && q >= 0 && q <= Max && q.Fits(digits)
+}
+
 // Rule - в каких количествах продаётся товар. Плитка по 1,44 м² в упаковке:
 // SquareMeter, минимум 1.44, шаг 1.44.
 type Rule struct {

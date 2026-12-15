@@ -139,6 +139,26 @@ type SkuCounter struct {
 	LastSku  int64
 }
 
+type Stock struct {
+	TenantID  pgtype.UUID
+	ProductID pgtype.UUID
+	VariantID pgtype.UUID
+	OnHand    pgtype.Numeric
+	Reserved  pgtype.Numeric
+}
+
+type StockReservation struct {
+	ID         pgtype.UUID
+	TenantID   pgtype.UUID
+	ProductID  pgtype.UUID
+	VariantID  pgtype.UUID
+	RequestKey string
+	Quantity   pgtype.Numeric
+	Status     string
+	ExpiresAt  pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
+}
+
 type Store struct {
 	ID          pgtype.UUID
 	Slug        string

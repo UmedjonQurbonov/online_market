@@ -75,6 +75,13 @@ func TestAppRoleCannotRewriteIdentity(t *testing.T) {
 		// Вариант нельзя перевести в другой товар или в другую валюту.
 		"UPDATE product_variants SET product_id = uuidv7()",
 		"UPDATE product_variants SET currency_code = 'TJS'",
+		// Остаток не переносится на другой вариант, резерв меняет только статус.
+		"UPDATE stock SET variant_id = uuidv7()",
+		"DELETE FROM stock",
+		"UPDATE stock_reservations SET quantity = 1",
+		"UPDATE stock_reservations SET variant_id = uuidv7()",
+		"UPDATE stock_reservations SET expires_at = 'infinity'",
+		"DELETE FROM stock_reservations",
 	} {
 		if _, err := db.App.Pool().Exec(t.Context(), sql); pgError(err).Code != insufficientPrivilege {
 			t.Errorf("%s: error = %v, want %s", sql, err, insufficientPrivilege)

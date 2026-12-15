@@ -995,7 +995,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Товар уже изменил кто-то другой (product_changed), SKU занят (sku_taken) или атрибута больше нет у категории (schema_changed)
+          description: Товар уже изменил кто-то другой (product_changed), SKU занят (sku_taken), атрибута больше нет у категории (schema_changed), единица меняется при ненулевом остатке (unit_in_use) или удаляется вариант с активным резервом (variant_reserved)
           content:
             application/json:
               schema:
@@ -1026,6 +1026,77 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Магазина или товара нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: У варианта товара есть активный резерв (variant_reserved)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/variants/{variantId}/stock:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: variantId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setStock
+      summary: Записать физический остаток варианта
+      description: Остаток меняется отдельно от товара. Если он изменился после того, как сотрудник его увидел, запись не выполняется
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetStockRequest"
+      responses:
+        "200":
+          description: Остаток записан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockLevel"
+        "400":
+          description: Остаток меньше нуля, больше 1000000 или точнее, чем разрешает единица товара (invalid_stock), либо invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или варианта нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Остаток уже изменился (stock_changed) или новый меньше зарезервированного (stock_below_reserved)
           content:
             application/json:
               schema:
@@ -1218,6 +1289,11 @@ components:
             - attribute_in_use
             - variants_not_distinct
             - variants_would_merge
+            - invalid_stock
+            - stock_changed
+            - stock_below_reserved
+            - unit_in_use
+            - variant_reserved
         attribute_id:
           type: string
           format: uuid
@@ -1309,7 +1385,7 @@ components:
     ProductVariant:
       type: object
       additionalProperties: false
-      required: [id, sku, price, old_price, currency, values]
+      required: [id, sku, price, old_price, currency, values, on_hand, reserved]
       properties:
         id:
           type: string
@@ -1331,6 +1407,42 @@ components:
           description: Значения атрибутов-отличий. Незаполненного атрибута в списке нет
           items:
             $ref: "#/components/schemas/VariantValue"
+        on_hand:
+          type: string
+          description: Физический остаток. Меняется отдельным запросом setStock
+          example: "12.5"
+        reserved:
+          type: string
+          description: Зарезервировано заказами. Доступно on_hand - reserved
+          example: "0"
+    SetStockRequest:
+      type: object
+      additionalProperties: false
+      required: [seen_on_hand, on_hand]
+      properties:
+        seen_on_hand:
+          type: string
+          description: Остаток, который сотрудник видел на экране
+          example: "10"
+        on_hand:
+          type: string
+          description: Новый остаток, от 0 до 1000000. У штучных единиц целый
+          example: "12"
+    StockLevel:
+      type: object
+      additionalProperties: false
+      required: [variant_id, on_hand, reserved, available]
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        on_hand:
+          type: string
+        reserved:
+          type: string
+        available:
+          type: string
+          description: on_hand - reserved
     VariantValue:
       type: object
       additionalProperties: false

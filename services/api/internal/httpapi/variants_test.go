@@ -139,8 +139,8 @@ func TestProductVariants(t *testing.T) {
 	saved := s.call(t, token, "GET", path+"/"+created.ID, "").Body.String()
 	for _, part := range []string{
 		`"sku":"TS-M-W","price":"100.00","old_price":null,"currency":"TJS","values":[`,
-		`"sku":"TS-M","price":"100.00","old_price":null,"currency":"TJS","values":[{"attribute_id":"` + size.ID + `","option_id":"` + M + `"}]}`,
-		`"sku":"1001","price":"100.00","old_price":null,"currency":"TJS","values":[]}`,
+		`"sku":"TS-M","price":"100.00","old_price":null,"currency":"TJS","values":[{"attribute_id":"` + size.ID + `","option_id":"` + M + `"}],"on_hand":"0"`,
+		`"sku":"1001","price":"100.00","old_price":null,"currency":"TJS","values":[],"on_hand":"0"`,
 	} {
 		if !strings.Contains(saved, part) {
 			t.Errorf("no %s in %s", part, saved)
@@ -204,7 +204,7 @@ func TestProductVariants(t *testing.T) {
 	}
 	expectStatus(t, s.call(t, token, "PUT", categoriesPath(s.a)+"/"+shirts, categoryBody("Футболки", "", plain)), 200)
 	// Размера в новой схеме нет: значение хранится, но не показывается.
-	if got := getProduct(t, s, token, s.a, created.ID); !strings.Contains(s.call(t, token, "GET", path+"/"+created.ID, "").Body.String(), `"values":[]}],`) {
+	if got := getProduct(t, s, token, s.a, created.ID); !strings.Contains(s.call(t, token, "GET", path+"/"+created.ID, "").Body.String(), `"values":[],"on_hand":"0","reserved":"0"}],`) {
 		t.Errorf("variant values after move: %+v", got.Variants)
 	}
 	expect(t, s.call(t, token, "DELETE", attributePath(s.a, size.ID), ""), 204, "")

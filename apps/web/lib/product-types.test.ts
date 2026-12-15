@@ -24,7 +24,7 @@ const product: Product = {
   quantity_step: "1.44",
   translated: false,
   variants: [
-    { id: "v1", sku: "PL-1", price: "89.90", old_price: "100.00", currency: "TJS", values: [] },
+    { id: "v1", sku: "PL-1", price: "89.90", old_price: "100.00", currency: "TJS", values: [], on_hand: "0", reserved: "0" },
   ],
   values: [
     { attribute_id: "w", option_ids: [], number: "0.5", flag: null, text_ru: "", text_tg: "" },
@@ -110,9 +110,10 @@ const shirt: Product = {
     {
       id: "v1", sku: "S-W", price: "100.00", old_price: null, currency: "TJS",
       values: [{ attribute_id: "size", option_id: "s" }, { attribute_id: "color", option_id: "w" }],
+      on_hand: "0", reserved: "0",
     },
-    { id: "v2", sku: "M", price: "90.00", old_price: "95.00", currency: "TJS", values: [{ attribute_id: "size", option_id: "m" }] },
-    { id: "v3", sku: "1001", price: "120.00", old_price: null, currency: "TJS", values: [] },
+    { id: "v2", sku: "M", price: "90.00", old_price: "95.00", currency: "TJS", values: [{ attribute_id: "size", option_id: "m" }], on_hand: "0", reserved: "0" },
+    { id: "v3", sku: "1001", price: "120.00", old_price: null, currency: "TJS", values: [], on_hand: "0", reserved: "0" },
   ],
 };
 

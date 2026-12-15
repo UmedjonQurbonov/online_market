@@ -379,10 +379,12 @@ func (q *Queries) ListVariantValues(ctx context.Context, productIds []pgtype.UUI
 }
 
 const listVariants = `-- name: ListVariants :many
-SELECT product_id, id, sku, price_minor, old_price_minor, currency_code
-FROM product_variants
-WHERE tenant_id = current_tenant_id() AND product_id = ANY($1::uuid[])
-ORDER BY product_id, position
+SELECT v.product_id, v.id, v.sku, v.price_minor, v.old_price_minor, v.currency_code,
+       coalesce(s.on_hand, 0)::numeric(14, 3) AS on_hand, coalesce(s.reserved, 0)::numeric(14, 3) AS reserved
+FROM product_variants v
+LEFT JOIN stock s ON s.tenant_id = v.tenant_id AND s.variant_id = v.id
+WHERE v.tenant_id = current_tenant_id() AND v.product_id = ANY($1::uuid[])
+ORDER BY v.product_id, v.position
 `
 
 type ListVariantsRow struct {
@@ -392,8 +394,11 @@ type ListVariantsRow struct {
 	PriceMinor    int64
 	OldPriceMinor pgtype.Int8
 	CurrencyCode  string
+	OnHand        pgtype.Numeric
+	Reserved      pgtype.Numeric
 }
 
+// Нет строки остатка - остаток и резерв нулевые.
 func (q *Queries) ListVariants(ctx context.Context, productIds []pgtype.UUID) ([]ListVariantsRow, error) {
 	rows, err := q.db.Query(ctx, listVariants, productIds)
 	if err != nil {
@@ -410,6 +415,8 @@ func (q *Queries) ListVariants(ctx context.Context, productIds []pgtype.UUID) ([
 			&i.PriceMinor,
 			&i.OldPriceMinor,
 			&i.CurrencyCode,
+			&i.OnHand,
+			&i.Reserved,
 		); err != nil {
 			return nil, err
 		}

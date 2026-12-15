@@ -30,6 +30,7 @@ type Deps struct {
 	Sessions    Sessions
 	StoreAdmin  StoreAdmin
 	Catalog     Catalog
+	Stock       Stock
 	Platform    Platform
 	InternalKey string
 }
@@ -76,6 +77,7 @@ func NewRouter(d Deps) http.Handler {
 			r.Get(products+"/{productId}", inStore(d.StoreAdmin, store.ViewStore, handleGetProduct(d.Catalog)))
 			r.Put(products+"/{productId}", inStore(d.StoreAdmin, store.EditCatalog, handleUpdateProduct(d.Catalog)))
 			r.Delete(products+"/{productId}", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteProduct(d.Catalog)))
+			r.Put("/admin/stores/{storeId}/variants/{variantId}/stock", inStore(d.StoreAdmin, store.EditCatalog, handleSetStock(d.Stock)))
 		})
 
 		r.Group(func(r chi.Router) {
@@ -172,6 +174,12 @@ const (
 	codeAttributeInUse          = "attribute_in_use"
 	codeVariantsNotDistinct     = "variants_not_distinct"
 	codeVariantsWouldMerge      = "variants_would_merge"
+
+	codeInvalidStock       = "invalid_stock"
+	codeStockChanged       = "stock_changed"
+	codeStockBelowReserved = "stock_below_reserved"
+	codeUnitInUse          = "unit_in_use"
+	codeVariantReserved    = "variant_reserved"
 )
 
 type errorResponse struct {

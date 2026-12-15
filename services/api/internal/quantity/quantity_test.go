@@ -79,3 +79,30 @@ func TestRuleCheck(t *testing.T) {
 		t.Errorf("empty rule: error = %v", err)
 	}
 }
+
+func TestUnitStores(t *testing.T) {
+	for _, tc := range []struct {
+		unit Unit
+		q    string
+		want bool
+	}{
+		{Piece, "0", true},
+		{Piece, "15", true},
+		{Piece, "1.5", false},
+		{Kilogram, "1.5", true},
+		{Kilogram, "0.001", true},
+		{SquareMeter, "2.5", true}, // не кратно упаковке 1,44 - это допустимо
+		{Kilogram, "1000000", true},
+		{Kilogram, "1000000.001", false},
+		{Kilogram, "-1", false},
+		{Unit("box"), "1", false},
+	} {
+		q, err := decimal.Parse(tc.q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := tc.unit.Stores(q); got != tc.want {
+			t.Errorf("%s.Stores(%s) = %v, want %v", tc.unit, tc.q, got, tc.want)
+		}
+	}
+}

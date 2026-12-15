@@ -334,6 +334,12 @@ legend {
   border-top: 1px solid var(--line);
 }
 
+/* Остаток варианта: своя маленькая форма. */
+.stock {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
 /* Эти кнопки работают только со скриптами. */
 @media (scripting: none) {
   fieldset button,

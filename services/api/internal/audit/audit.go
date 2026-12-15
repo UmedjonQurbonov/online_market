@@ -33,6 +33,7 @@ const (
 	ProductCreate   Action = "product.create"
 	ProductUpdate   Action = "product.update"
 	ProductDelete   Action = "product.delete"
+	StockUpdate     Action = "stock.update"
 )
 
 // Change - прежнее и новое значение поля. У созданного

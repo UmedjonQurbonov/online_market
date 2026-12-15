@@ -20,6 +20,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/platform"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/stock"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
@@ -62,6 +63,7 @@ func run() error {
 			Sessions:    session.NewService(db, session.User),
 			StoreAdmin:  store.NewService(db),
 			Catalog:     catalog.NewService(db),
+			Stock:       stock.NewService(db),
 			Platform:    platform.NewService(cfg.PlatformAdmins, codes, session.NewService(db, session.Platform), db),
 			InternalKey: cfg.InternalKey,
 		}),

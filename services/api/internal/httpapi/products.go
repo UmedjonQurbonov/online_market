@@ -25,6 +25,8 @@ type variantResponse struct {
 	OldPrice *string                `json:"old_price"`
 	Currency money.Currency         `json:"currency"`
 	Values   []catalog.VariantValue `json:"values"`
+	OnHand   decimal.Decimal        `json:"on_hand"`
+	Reserved decimal.Decimal        `json:"reserved"`
 }
 
 func newVariantResponses(variants []catalog.Variant) []variantResponse {
@@ -33,6 +35,7 @@ func newVariantResponses(variants []catalog.Variant) []variantResponse {
 		responses[i] = variantResponse{
 			ID: v.ID, SKU: v.SKU, Price: v.Price.String(), Currency: v.Price.Currency,
 			Values: append([]catalog.VariantValue{}, v.Values...), // [] вместо null
+			OnHand: v.OnHand, Reserved: v.Reserved,
 		}
 		if v.OldPrice != nil {
 			old := v.OldPrice.String()

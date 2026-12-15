@@ -8,11 +8,13 @@ import {
 } from "../../../../../lib/categories";
 import { getLang, getMessages } from "../../../../../lib/language";
 import { canEditCatalog, getMyStore } from "../../../../../lib/my-stores";
-import { productFields } from "../../../../../lib/product-types";
+import { showDecimal } from "../../../../../lib/attribute-types";
+import { productFields, type Variant } from "../../../../../lib/product-types";
 import { getProduct } from "../../../../../lib/products";
 import { requireSession } from "../../../../../lib/session";
 import { AdminHeader } from "../../../header";
 import { DeleteProductForm, ProductForm } from "./form";
+import { StockForm } from "./stock";
 
 type Props = { storeId: string; productId?: string; categoryId?: string };
 
@@ -37,6 +39,17 @@ export async function ProductEditor({ storeId, productId, categoryId }: Props) {
     tree.find(({ id }) => id === product?.category_id);
   const schema = category && (await listAttributes(store.id, category.id));
   const here = product ? `${list}/${product.id}` : `${list}/new`;
+  // Вариант в блоке остатков: значения отличий и артикул.
+  const variantLabel = (variant: Variant) => {
+    if (product?.variants.length === 1) return t.onHand;
+    const names = variant.values.flatMap(({ attribute_id, option_id }) => {
+      const option = schema
+        ?.find(({ id }) => id === attribute_id)
+        ?.options.find(({ id }) => id === option_id);
+      return option ? [localName(option, lang)] : [];
+    });
+    return [...names, `${t.sku} ${variant.sku}`].join(" · ");
+  };
   return (
     <>
       <AdminHeader session={session} />
@@ -85,6 +98,27 @@ export async function ProductEditor({ storeId, productId, categoryId }: Props) {
             schema={schema}
             initial={{ fields: productFields(product ?? undefined), attempt: 0 }}
           />
+        )}
+        {product && (
+          <section>
+            <h2>{t.stock}</h2>
+            <p className="hint">{t.stockHint}</p>
+            {product.variants.map((variant) => (
+              <StockForm
+                key={variant.id}
+                csrfToken={session.csrf_token}
+                storeId={store.id}
+                variantId={variant.id}
+                label={variantLabel(variant)}
+                unit={t.units[product.unit]}
+                initial={{
+                  onHand: showDecimal(variant.on_hand),
+                  seen: variant.on_hand,
+                  reserved: variant.reserved,
+                }}
+              />
+            ))}
+          </section>
         )}
         {product && (
           <DeleteProductForm

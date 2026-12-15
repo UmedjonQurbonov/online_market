@@ -53,10 +53,13 @@ RETURNING version;
 DELETE FROM products WHERE tenant_id = current_tenant_id() AND id = @id;
 
 -- name: ListVariants :many
-SELECT product_id, id, sku, price_minor, old_price_minor, currency_code
-FROM product_variants
-WHERE tenant_id = current_tenant_id() AND product_id = ANY(@product_ids::uuid[])
-ORDER BY product_id, position;
+-- Нет строки остатка - остаток и резерв нулевые.
+SELECT v.product_id, v.id, v.sku, v.price_minor, v.old_price_minor, v.currency_code,
+       coalesce(s.on_hand, 0)::numeric(14, 3) AS on_hand, coalesce(s.reserved, 0)::numeric(14, 3) AS reserved
+FROM product_variants v
+LEFT JOIN stock s ON s.tenant_id = v.tenant_id AND s.variant_id = v.id
+WHERE v.tenant_id = current_tenant_id() AND v.product_id = ANY(@product_ids::uuid[])
+ORDER BY v.product_id, v.position;
 
 -- name: CreateVariant :one
 INSERT INTO product_variants (tenant_id, product_id, sku, price_minor, old_price_minor, currency_code, position)

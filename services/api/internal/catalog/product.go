@@ -52,6 +52,10 @@ var (
 	ErrHasProducts = errors.New("catalog: category has products")
 	// ErrOptionInUse - вариант выбора указан у товара.
 	ErrOptionInUse = errors.New("catalog: option is in use")
+	// ErrUnitInUse - единицу нельзя изменить, пока у товара есть остаток или резерв.
+	ErrUnitInUse = errors.New("catalog: unit is in use")
+	// ErrVariantReserved - вариант с активным резервом удалить нельзя.
+	ErrVariantReserved = errors.New("catalog: variant is reserved")
 )
 
 // ProductStatus - виден ли товар покупателям.
@@ -73,6 +77,8 @@ type Variant struct {
 	Price    money.Amount
 	OldPrice *money.Amount  // цена до скидки
 	Values   []VariantValue // значения атрибутов-отличий, по ID атрибута
+	// Остаток и резерв только читаются: их меняет пакет stock.
+	OnHand, Reserved decimal.Decimal
 }
 
 // ProductInput - то, что сотрудник может изменить.
@@ -230,12 +236,24 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 	}
 	updated := Product{ID: id, ProductInput: input}
 	err = s.change(ctx, storeID, func(q *queries.Queries, categories tree) error {
+		if err := q.LockProduct(ctx, id); err != nil {
+			return fmt.Errorf("lock product: %w", err)
+		}
 		old, err := loadProduct(ctx, q, id)
 		if err != nil {
 			return err
 		}
 		if old.Version != version {
 			return ErrProductChanged
+		}
+		if err := checkStock(ctx, q, old, &updated); err != nil {
+			return err
+		}
+		for i := range updated.Variants {
+			v := &updated.Variants[i]
+			if j := slices.IndexFunc(old.Variants, func(o Variant) bool { return o.ID == v.ID }); v.ID.Valid && j >= 0 {
+				v.OnHand, v.Reserved = old.Variants[j].OnHand, old.Variants[j].Reserved
+			}
 		}
 		if err := checkProduct(ctx, q, categories, &updated, old.Variants); err != nil {
 			return err
@@ -276,8 +294,14 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 // TODO(stage-6): товар, который есть в заказе, удалить нельзя.
 func (s *Service) DeleteProduct(ctx context.Context, userID, storeID, id pgtype.UUID) error {
 	return s.change(ctx, storeID, func(q *queries.Queries, _ tree) error {
+		if err := q.LockProduct(ctx, id); err != nil {
+			return fmt.Errorf("lock product: %w", err)
+		}
 		old, err := loadProduct(ctx, q, id)
 		if err != nil {
+			return err
+		}
+		if err := checkStock(ctx, q, old, nil); err != nil {
 			return err
 		}
 		if err := q.DeleteProduct(ctx, id); err != nil {
@@ -418,6 +442,32 @@ func checkProduct(ctx context.Context, q *queries.Queries, categories tree, p *P
 	return nil
 }
 
+// checkStock не даёт удалить вариант с активным резервом и сменить единицу,
+// пока есть остаток. updated - товар после изменения, nil при удалении. Товар
+// заблокирован: резерв и изменение остатка ждут конца транзакции.
+func checkStock(ctx context.Context, q *queries.Queries, old Product, updated *Product) error {
+	reserved, err := q.ActiveReservationVariants(ctx, old.ID)
+	if err != nil {
+		return fmt.Errorf("active reservations: %w", err)
+	}
+	for _, id := range reserved {
+		if updated == nil || !slices.ContainsFunc(updated.Variants, func(v Variant) bool { return v.ID == id }) {
+			return ErrVariantReserved
+		}
+	}
+	if updated == nil || updated.Quantity.Unit == old.Quantity.Unit {
+		return nil
+	}
+	used, err := q.ProductHasStock(ctx, old.ID)
+	if err != nil {
+		return fmt.Errorf("product stock: %w", err)
+	}
+	if used {
+		return ErrUnitInUse
+	}
+	return nil
+}
+
 // freeSKU назначает следующий номер, пропуская занятые вручную.
 func freeSKU(ctx context.Context, q *queries.Queries) (string, error) {
 	for {
@@ -473,7 +523,10 @@ func loadVariants(ctx context.Context, q *queries.Queries, products []Product) e
 		return fmt.Errorf("list variants: %w", err)
 	}
 	for _, row := range rows {
-		v := Variant{ID: row.ID, SKU: row.Sku, Price: money.Amount{Minor: row.PriceMinor, Currency: money.Currency(row.CurrencyCode)}}
+		v := Variant{
+			ID: row.ID, SKU: row.Sku, Price: money.Amount{Minor: row.PriceMinor, Currency: money.Currency(row.CurrencyCode)},
+			OnHand: *decimal.FromNumeric(row.OnHand), Reserved: *decimal.FromNumeric(row.Reserved),
+		}
 		if row.OldPriceMinor.Valid {
 			v.OldPrice = &money.Amount{Minor: row.OldPriceMinor.Int64, Currency: v.Price.Currency}
 		}

@@ -218,6 +218,8 @@ var catalogErrors = []struct {
 	{catalog.ErrAttributeInUse, http.StatusConflict, codeAttributeInUse},
 	{catalog.ErrVariantsNotDistinct, http.StatusBadRequest, codeVariantsNotDistinct},
 	{catalog.ErrVariantsWouldMerge, http.StatusConflict, codeVariantsWouldMerge},
+	{catalog.ErrUnitInUse, http.StatusConflict, codeUnitInUse},
+	{catalog.ErrVariantReserved, http.StatusConflict, codeVariantReserved},
 }
 
 func writeCatalogError(w http.ResponseWriter, err error) {
