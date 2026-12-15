@@ -25,9 +25,13 @@ type publicStoreResponse struct {
 	Name string `json:"name"`
 }
 
-// handlePublicStore отдаёт витрине данные магазина. Ответ 404 одинаков для
-// несуществующего, неопубликованного и заблокированного магазина (ADR-002).
-func handlePublicStore(stores StoreFinder) http.HandlerFunc {
+// publicHandler обрабатывает запрос покупателя к открытому магазину.
+type publicHandler func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow)
+
+// inPublicStore находит магазин по slug. Все маршруты /public/stores/{slug}
+// создаются через эту функцию. Ответ 404 одинаков для несуществующего,
+// неопубликованного и заблокированного магазина (ADR-002).
+func inPublicStore(stores StoreFinder, next publicHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		slug := chi.URLParam(r, "slug")
 		if !store.ValidSlug(slug) {
@@ -44,6 +48,11 @@ func handlePublicStore(stores StoreFinder) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, codeInternal)
 			return
 		}
-		writeJSON(w, http.StatusOK, publicStoreResponse{Slug: found.Slug, Name: found.Name})
+		next(w, r, found)
 	}
+}
+
+// handlePublicStore отдаёт витрине данные магазина.
+func handlePublicStore(w http.ResponseWriter, _ *http.Request, current queries.GetPublicStoreBySlugRow) {
+	writeJSON(w, http.StatusOK, publicStoreResponse{Slug: current.Slug, Name: current.Name})
 }

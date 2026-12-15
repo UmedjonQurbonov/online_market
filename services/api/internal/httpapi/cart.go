@@ -1,0 +1,179 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/decimal"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/order"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/quantity"
+)
+
+// maxCartBody с запасом вмещает order.MaxLines строк.
+const maxCartBody = 16 << 10
+
+// Orders рассчитывает корзину.
+type Orders interface {
+	// Quote возвращает order.ErrInvalidCart, если строк слишком много или
+	// вариант повторяется.
+	Quote(ctx context.Context, storeID pgtype.UUID, lines []order.CartLine, method order.Method) (order.Quote, error)
+}
+
+type cartRequest struct {
+	Lines []struct {
+		VariantID string `json:"variant_id"`
+		Quantity  string `json:"quantity"`
+	} `json:"lines"`
+	Method *order.Method `json:"method"`
+}
+
+type choiceResponse struct {
+	NameRU  string `json:"name_ru"`
+	NameTG  string `json:"name_tg"`
+	ValueRU string `json:"value_ru"`
+	ValueTG string `json:"value_tg"`
+}
+
+type cartProduct struct {
+	ID           pgtype.UUID      `json:"id"`
+	NameRU       string           `json:"name_ru"`
+	NameTG       string           `json:"name_tg"`
+	SKU          string           `json:"sku"`
+	Choices      []choiceResponse `json:"choices"`
+	Image        *imageURLs       `json:"image"`
+	Unit         quantity.Unit    `json:"unit"`
+	MinQuantity  decimal.Decimal  `json:"min_quantity"`
+	QuantityStep decimal.Decimal  `json:"quantity_step"`
+	Price        string           `json:"price"`
+	OldPrice     *string          `json:"old_price"`
+}
+
+type cartLineResponse struct {
+	VariantID pgtype.UUID      `json:"variant_id"`
+	Quantity  string           `json:"quantity"`
+	Problem   *order.Problem   `json:"problem"`
+	Available *decimal.Decimal `json:"available"`
+	Product   *cartProduct     `json:"product"`
+	Total     *string          `json:"total"`
+	OldTotal  *string          `json:"old_total"`
+}
+
+type pickupOffer struct {
+	AddressRU string `json:"address_ru"`
+	AddressTG string `json:"address_tg"`
+}
+
+type deliveryOffer struct {
+	Price   string `json:"price"`
+	TermsRU string `json:"terms_ru"`
+	TermsTG string `json:"terms_tg"`
+}
+
+type cartResponse struct {
+	Lines    []cartLineResponse `json:"lines"`
+	Valid    bool               `json:"valid"`
+	Pickup   *pickupOffer       `json:"pickup"`
+	Delivery *deliveryOffer     `json:"delivery"`
+	Method   *order.Method      `json:"method"`
+	Subtotal string             `json:"subtotal"`
+	Discount string             `json:"discount"`
+	Shipping *string            `json:"shipping"`
+	Total    string             `json:"total"`
+	Currency money.Currency     `json:"currency"`
+}
+
+// handleQuoteCart считает корзину покупателя. Цен и сумм в запросе нет.
+func handleQuoteCart(orders Orders, photos Photos) publicHandler {
+	return func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow) {
+		var body cartRequest
+		if !readJSON(w, r, maxCartBody, &body) {
+			return
+		}
+		var method order.Method
+		if body.Method != nil {
+			method = *body.Method
+			if method != order.Pickup && method != order.Delivery {
+				writeError(w, http.StatusBadRequest, codeInvalidRequest)
+				return
+			}
+		}
+		lines := make([]order.CartLine, len(body.Lines))
+		for i, line := range body.Lines {
+			lines[i].Quantity = line.Quantity
+			if lines[i].VariantID.Scan(line.VariantID) != nil {
+				writeError(w, http.StatusBadRequest, codeInvalidCart)
+				return
+			}
+		}
+		quote, err := orders.Quote(r.Context(), current.ID, lines, method)
+		if errors.Is(err, order.ErrInvalidCart) {
+			writeError(w, http.StatusBadRequest, codeInvalidCart)
+			return
+		}
+		if err != nil {
+			slog.Error("quote cart", "error", err)
+			writeError(w, http.StatusInternalServerError, codeInternal)
+			return
+		}
+		writeJSON(w, http.StatusOK, newCartResponse(quote, photos, current.ID))
+	}
+}
+
+func newCartResponse(q order.Quote, photos Photos, storeID pgtype.UUID) cartResponse {
+	response := cartResponse{
+		Lines: make([]cartLineResponse, len(q.Lines)), Valid: q.Valid(), Currency: q.Total.Currency,
+		Subtotal: q.Subtotal.String(), Discount: q.Discount.String(), Shipping: amountText(q.Shipping), Total: q.Total.String(),
+	}
+	if q.Method != "" {
+		response.Method = &q.Method
+	}
+	if q.Offers(order.Pickup) {
+		response.Pickup = &pickupOffer{AddressRU: q.Checkout.PickupAddressRU, AddressTG: q.Checkout.PickupAddressTG}
+	}
+	if q.Offers(order.Delivery) {
+		response.Delivery = &deliveryOffer{
+			Price: q.Checkout.DeliveryPrice.String(), TermsRU: q.Checkout.DeliveryTermsRU, TermsTG: q.Checkout.DeliveryTermsTG,
+		}
+	}
+	for i, line := range q.Lines {
+		result := cartLineResponse{
+			VariantID: line.VariantID, Quantity: line.Quantity, Available: line.Available,
+			Total: amountText(line.Total), OldTotal: amountText(line.OldTotal),
+		}
+		if line.Problem != "" {
+			result.Problem = &line.Problem
+		}
+		if v := line.Variant; v != nil {
+			product := cartProduct{
+				ID: v.ProductID, NameRU: v.NameRU, NameTG: v.NameTG, SKU: v.SKU, Choices: make([]choiceResponse, len(v.Choices)),
+				Unit: v.Quantity.Unit, MinQuantity: v.Quantity.Min, QuantityStep: v.Quantity.Step,
+				Price: v.Price.String(), OldPrice: amountText(v.OldPrice),
+			}
+			for j, choice := range v.Choices {
+				product.Choices[j] = choiceResponse(choice)
+			}
+			if v.ImageID.Valid {
+				urls := urlsOf(photos, storeID, v.ProductID, v.ImageID)
+				product.Image = &urls
+			}
+			result.Product = &product
+		}
+		response.Lines[i] = result
+	}
+	return response
+}
+
+// amountText записывает сумму, nil - это null.
+func amountText(a *money.Amount) *string {
+	if a == nil {
+		return nil
+	}
+	text := a.String()
+	return &text
+}

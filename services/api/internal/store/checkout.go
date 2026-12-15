@@ -51,7 +51,7 @@ func (s *Service) Checkout(ctx context.Context, storeID pgtype.UUID) (CheckoutSe
 	var settings CheckoutSettings
 	err := s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
 		var err error
-		settings, err = loadCheckout(ctx, queries.New(tx))
+		settings, err = LoadCheckout(ctx, queries.New(tx))
 		return err
 	})
 	return settings, err
@@ -73,7 +73,7 @@ func (s *Service) SaveCheckout(ctx context.Context, userID, storeID pgtype.UUID,
 		} else if err != nil {
 			return fmt.Errorf("lock store: %w", err)
 		}
-		old, err := loadCheckout(ctx, q)
+		old, err := LoadCheckout(ctx, q)
 		if err != nil {
 			return err
 		}
@@ -106,7 +106,8 @@ func (s *Service) SaveCheckout(ctx context.Context, userID, storeID pgtype.UUID,
 	return settings, nil
 }
 
-func loadCheckout(ctx context.Context, q *queries.Queries) (CheckoutSettings, error) {
+// LoadCheckout - то же, что Checkout, в транзакции вызывающего кода.
+func LoadCheckout(ctx context.Context, q *queries.Queries) (CheckoutSettings, error) {
 	row, err := q.GetCheckoutSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return CheckoutSettings{}, nil

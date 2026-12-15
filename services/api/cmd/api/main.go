@@ -19,6 +19,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
 	imageproc "github.com/UmedjonQurbonov/online_market/services/api/internal/images"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/order"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/photos"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/platform"
@@ -83,6 +84,7 @@ func run() error {
 			StoreAdmin:  store.NewService(db),
 			Catalog:     catalog.NewService(db, catalog.WithImageFiles(images)),
 			Stock:       stock.NewService(db),
+			Orders:      order.NewService(db),
 			Photos:      images,
 			Files:       storage,
 			Platform:    platform.NewService(cfg.PlatformAdmins, codes, session.NewService(db, session.Platform), db),

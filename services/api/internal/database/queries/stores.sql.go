@@ -84,12 +84,13 @@ func (q *Queries) GetMyStore(ctx context.Context, storeID pgtype.UUID) (GetMySto
 }
 
 const getPublicStoreBySlug = `-- name: GetPublicStoreBySlug :one
-SELECT slug, name
+SELECT id, slug, name
 FROM stores
 WHERE slug = $1 AND status = 'active' AND published_at <= now()
 `
 
 type GetPublicStoreBySlugRow struct {
+	ID   pgtype.UUID
 	Slug string
 	Name string
 }
@@ -98,7 +99,7 @@ type GetPublicStoreBySlugRow struct {
 func (q *Queries) GetPublicStoreBySlug(ctx context.Context, slug string) (GetPublicStoreBySlugRow, error) {
 	row := q.db.QueryRow(ctx, getPublicStoreBySlug, slug)
 	var i GetPublicStoreBySlugRow
-	err := row.Scan(&i.Slug, &i.Name)
+	err := row.Scan(&i.ID, &i.Slug, &i.Name)
 	return i, err
 }
 

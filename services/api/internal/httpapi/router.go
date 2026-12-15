@@ -31,6 +31,7 @@ type Deps struct {
 	StoreAdmin  StoreAdmin
 	Catalog     Catalog
 	Stock       Stock
+	Orders      Orders
 	Photos      Photos
 	Files       FileOpener // nil, если файлы отдаёт само хранилище
 	Platform    Platform
@@ -45,7 +46,8 @@ func NewRouter(d Deps) http.Handler {
 	r.Get("/health", handleHealth(d.DB))
 	r.Group(func(r chi.Router) {
 		r.Use(requireInternalKey(d.InternalKey))
-		r.Get("/public/stores/{slug}", handlePublicStore(d.Stores))
+		r.Get("/public/stores/{slug}", inPublicStore(d.Stores, handlePublicStore))
+		r.Post("/public/stores/{slug}/cart", inPublicStore(d.Stores, handleQuoteCart(d.Orders, d.Photos)))
 		r.Get("/files/stores/{storeId}/products/{productId}/{imageId}/{file}", handleFile(d.Files))
 		r.Post("/auth/otp", handleSendOTP(d.OTP))
 		r.Post("/auth/otp/verify", handleVerifyOTP(d.OTP, d.Sessions))
@@ -196,6 +198,7 @@ const (
 	codeInvalidPickupAddress = "invalid_pickup_address"
 	codeInvalidDeliveryPrice = "invalid_delivery_price"
 	codeInvalidDeliveryTerms = "invalid_delivery_terms"
+	codeInvalidCart          = "invalid_cart"
 )
 
 type errorResponse struct {

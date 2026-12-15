@@ -54,6 +54,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /public/stores/{slug}/cart:
+    post:
+      operationId: quoteCart
+      summary: Рассчитать корзину покупателя
+      description: >-
+        Ничего не записывает и не резервирует. Цены и остаток берутся из базы.
+        Проблема со строкой возвращается вместе с ней, в суммы такая строка не
+        входит.
+      security:
+        - internalKey: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartRequest"
+      responses:
+        "200":
+          description: Расчёт
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+        "400":
+          description: Больше 50 строк, вариант повторяется или его ID неверный (invalid_cart), invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Магазина нет, он не опубликован или заблокирован
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /files/stores/{storeId}/products/{productId}/{imageId}/{file}:
     get:
       operationId: getFile
@@ -1615,6 +1664,7 @@ components:
             - invalid_pickup_address
             - invalid_delivery_price
             - invalid_delivery_terms
+            - invalid_cart
         attribute_id:
           type: string
           format: uuid
@@ -2430,6 +2480,171 @@ components:
         totp:
           type: string
           description: 6 цифр из приложения-аутентификатора
+    CartRequest:
+      type: object
+      additionalProperties: false
+      required: [lines, method]
+      properties:
+        lines:
+          type: array
+          description: Не больше 50 строк, варианты не повторяются
+          items:
+            type: object
+            additionalProperties: false
+            required: [variant_id, quantity]
+            properties:
+              variant_id:
+                type: string
+                format: uuid
+              quantity:
+                type: string
+                description: Например 1.5
+        method:
+          type: string
+          enum: [pickup, delivery, null]
+          nullable: true
+          description: Способ получения, null - ещё не выбран
+    Cart:
+      type: object
+      additionalProperties: false
+      required: [lines, valid, pickup, delivery, method, subtotal, discount, shipping, total, currency]
+      properties:
+        lines:
+          type: array
+          description: В том же порядке, что в запросе
+          items:
+            $ref: "#/components/schemas/CartLine"
+        valid:
+          type: boolean
+          description: Корзина не пуста, и заказать можно каждую строку
+        pickup:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [address_ru, address_tg]
+          description: Самовывоз, null - магазин его не предлагает или пока не принимает заказы
+          properties:
+            address_ru:
+              type: string
+            address_tg:
+              type: string
+        delivery:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [price, terms_ru, terms_tg]
+          description: Доставка, null - магазин её не предлагает или пока не принимает заказы
+          properties:
+            price:
+              type: string
+            terms_ru:
+              type: string
+            terms_tg:
+              type: string
+        method:
+          type: string
+          enum: [pickup, delivery, null]
+          nullable: true
+          description: Способ из запроса, null - не выбран или уже недоступен
+        subtotal:
+          type: string
+          description: Сумма строк без проблем
+        discount:
+          type: string
+          description: Сколько экономит покупатель по сравнению с ценами до скидки
+        shipping:
+          type: string
+          nullable: true
+          description: Стоимость доставки, null - доставка не выбрана
+        total:
+          type: string
+          description: Сумма строк и доставка
+        currency:
+          type: string
+          enum: [TJS]
+    CartLine:
+      type: object
+      additionalProperties: false
+      required: [variant_id, quantity, problem, available, product, total, old_total]
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          description: Как в запросе
+        problem:
+          type: string
+          enum: [unavailable, invalid_quantity, total_too_small, not_enough, null]
+          nullable: true
+          description: >-
+            Почему строку нельзя заказать: товар не продаётся, количество не
+            подходит минимуму и шагу, стоимость округлилась до нуля, не хватает
+            остатка
+        available:
+          type: string
+          nullable: true
+          description: Сколько можно заказать с учётом шага, только у not_enough
+        product:
+          allOf:
+            - $ref: "#/components/schemas/CartProduct"
+          nullable: true
+          description: null у unavailable
+        total:
+          type: string
+          nullable: true
+          description: Итог строки, null - есть проблема
+        old_total:
+          type: string
+          nullable: true
+          description: Итог по цене до скидки, null - скидки нет или есть проблема
+    CartProduct:
+      type: object
+      additionalProperties: false
+      required: [id, name_ru, name_tg, sku, choices, image, unit, min_quantity, quantity_step, price, old_price]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name_ru:
+          type: string
+        name_tg:
+          type: string
+          description: Пусто, если перевода нет
+        sku:
+          type: string
+        choices:
+          type: array
+          description: Чем отличается вариант, например размер и цвет
+          items:
+            type: object
+            additionalProperties: false
+            required: [name_ru, name_tg, value_ru, value_tg]
+            properties:
+              name_ru:
+                type: string
+              name_tg:
+                type: string
+              value_ru:
+                type: string
+              value_tg:
+                type: string
+        image:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrls"
+          nullable: true
+        unit:
+          type: string
+          enum: [piece, pack, set, pair, kg, g, m, m2, m3, l]
+        min_quantity:
+          type: string
+        quantity_step:
+          type: string
+        price:
+          type: string
+        old_price:
+          type: string
+          nullable: true
     PublicStore:
       type: object
       additionalProperties: false

@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{slug}/cart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Рассчитать корзину покупателя
+         * @description Ничего не записывает и не резервирует. Цены и остаток берутся из базы. Проблема со строкой возвращается вместе с ней, в суммы такая строка не входит.
+         */
+        post: operations["quoteCart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/stores/{storeId}/products/{productId}/{imageId}/{file}": {
         parameters: {
             query?: never;
@@ -468,7 +488,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms" | "invalid_cart";
             /**
              * Format: uuid
              * @description Атрибут с неверным значением, только у invalid_value и value_required
@@ -935,6 +955,93 @@ export interface components {
             /** @description 6 цифр из приложения-аутентификатора */
             totp: string;
         };
+        CartRequest: {
+            /** @description Не больше 50 строк, варианты не повторяются */
+            lines: {
+                /** Format: uuid */
+                variant_id: string;
+                /** @description Например 1.5 */
+                quantity: string;
+            }[];
+            /**
+             * @description Способ получения, null - ещё не выбран
+             * @enum {string|null}
+             */
+            method: "pickup" | "delivery" | null;
+        };
+        Cart: {
+            /** @description В том же порядке, что в запросе */
+            lines: components["schemas"]["CartLine"][];
+            /** @description Корзина не пуста, и заказать можно каждую строку */
+            valid: boolean;
+            /** @description Самовывоз, null - магазин его не предлагает или пока не принимает заказы */
+            pickup: {
+                address_ru: string;
+                address_tg: string;
+            } | null;
+            /** @description Доставка, null - магазин её не предлагает или пока не принимает заказы */
+            delivery: {
+                price: string;
+                terms_ru: string;
+                terms_tg: string;
+            } | null;
+            /**
+             * @description Способ из запроса, null - не выбран или уже недоступен
+             * @enum {string|null}
+             */
+            method: "pickup" | "delivery" | null;
+            /** @description Сумма строк без проблем */
+            subtotal: string;
+            /** @description Сколько экономит покупатель по сравнению с ценами до скидки */
+            discount: string;
+            /** @description Стоимость доставки, null - доставка не выбрана */
+            shipping: string | null;
+            /** @description Сумма строк и доставка */
+            total: string;
+            /** @enum {string} */
+            currency: "TJS";
+        };
+        CartLine: {
+            /** Format: uuid */
+            variant_id: string;
+            /** @description Как в запросе */
+            quantity: string;
+            /**
+             * @description Почему строку нельзя заказать: товар не продаётся, количество не подходит минимуму и шагу, стоимость округлилась до нуля, не хватает остатка
+             * @enum {string|null}
+             */
+            problem: "unavailable" | "invalid_quantity" | "total_too_small" | "not_enough" | null;
+            /** @description Сколько можно заказать с учётом шага, только у not_enough */
+            available: string | null;
+            /** @description null у unavailable */
+            product: components["schemas"]["CartProduct"] | null;
+            /** @description Итог строки, null - есть проблема */
+            total: string | null;
+            /** @description Итог по цене до скидки, null - скидки нет или есть проблема */
+            old_total: string | null;
+        };
+        CartProduct: {
+            /** Format: uuid */
+            id: string;
+            name_ru: string;
+            /** @description Пусто, если перевода нет */
+            name_tg: string;
+            sku: string;
+            /** @description Чем отличается вариант, например размер и цвет */
+            choices: {
+                name_ru: string;
+                name_tg: string;
+                value_ru: string;
+                value_tg: string;
+            }[];
+            image: components["schemas"]["ImageUrls"] | null;
+            /** @enum {string} */
+            unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
+            min_quantity: string;
+            quantity_step: string;
+            price: string;
+            old_price: string | null;
+        };
         PublicStore: {
             slug: string;
             name: string;
@@ -1027,6 +1134,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicStore"];
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Магазина нет, он не опубликован или заблокирован */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    quoteCart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartRequest"];
+            };
+        };
+        responses: {
+            /** @description Расчёт */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            /** @description Больше 50 строк, вариант повторяется или его ID неверный (invalid_cart), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             401: components["responses"]["InvalidInternalKey"];

@@ -344,6 +344,72 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]L
 	return items, nil
 }
 
+const listSaleVariants = `-- name: ListSaleVariants :many
+SELECT v.id, v.product_id, p.category_id, p.name_ru, p.name_tg, p.unit, p.min_quantity, p.quantity_step,
+       v.sku, v.price_minor, v.old_price_minor, v.currency_code,
+       (coalesce(s.on_hand - s.reserved, 0) + coalesce((
+           SELECT sum(r.quantity) FROM stock_reservations r
+           WHERE r.tenant_id = v.tenant_id AND r.product_id = v.product_id AND r.variant_id = v.id
+             AND r.status = 'active' AND r.expires_at <= now()
+       ), 0))::numeric(14, 3) AS available
+FROM product_variants v
+JOIN products p ON p.tenant_id = v.tenant_id AND p.id = v.product_id
+LEFT JOIN stock s ON s.tenant_id = v.tenant_id AND s.variant_id = v.id
+WHERE v.tenant_id = current_tenant_id() AND v.id = ANY($1::uuid[]) AND p.status = 'active'
+`
+
+type ListSaleVariantsRow struct {
+	ID            pgtype.UUID
+	ProductID     pgtype.UUID
+	CategoryID    pgtype.UUID
+	NameRu        string
+	NameTg        string
+	Unit          string
+	MinQuantity   pgtype.Numeric
+	QuantityStep  pgtype.Numeric
+	Sku           string
+	PriceMinor    int64
+	OldPriceMinor pgtype.Int8
+	CurrencyCode  string
+	Available     pgtype.Numeric
+}
+
+// Варианты, которые покупатель может купить. Просроченный резерв уже не
+// занимает товар: его освободят перед созданием заказа (ADR-009).
+func (q *Queries) ListSaleVariants(ctx context.Context, ids []pgtype.UUID) ([]ListSaleVariantsRow, error) {
+	rows, err := q.db.Query(ctx, listSaleVariants, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSaleVariantsRow
+	for rows.Next() {
+		var i ListSaleVariantsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProductID,
+			&i.CategoryID,
+			&i.NameRu,
+			&i.NameTg,
+			&i.Unit,
+			&i.MinQuantity,
+			&i.QuantityStep,
+			&i.Sku,
+			&i.PriceMinor,
+			&i.OldPriceMinor,
+			&i.CurrencyCode,
+			&i.Available,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVariantValues = `-- name: ListVariantValues :many
 SELECT variant_id::uuid AS variant_id, attribute_id, option_id::uuid AS option_id
 FROM product_attribute_values

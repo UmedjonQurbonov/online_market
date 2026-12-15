@@ -78,8 +78,11 @@ func (s stubSessions) Create(context.Context, string) (session.New, error) {
 	return session.New{}, errors.New("secret details")
 }
 
-// Маршруты, которые изменяют данные до входа: сессии ещё нет.
-var publicWrites = map[string]bool{"POST /auth/otp": true, "POST /auth/otp/verify": true, "POST /platform/login": true}
+// Маршруты с POST без сессии: вход и запросы покупателя, у которого её не бывает.
+var publicWrites = map[string]bool{
+	"POST /auth/otp": true, "POST /auth/otp/verify": true, "POST /platform/login": true,
+	"POST /public/stores/{slug}/cart": true, // только расчёт, ничего не записывает
+}
 
 // Новые маршруты проверяются автоматически: с сессией - на 401 и CSRF, а
 // изменяющий маршрут без сессии нужно явно внести в publicWrites.

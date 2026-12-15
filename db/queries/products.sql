@@ -121,3 +121,18 @@ INSERT INTO product_attribute_values (
 ) VALUES (
     current_tenant_id(), @product_id, sqlc.narg('variant_id'), @attribute_id, @option_id, @number, @flag, @text_ru, @text_tg
 );
+
+-- name: ListSaleVariants :many
+-- Варианты, которые покупатель может купить. Просроченный резерв уже не
+-- занимает товар: его освободят перед созданием заказа (ADR-009).
+SELECT v.id, v.product_id, p.category_id, p.name_ru, p.name_tg, p.unit, p.min_quantity, p.quantity_step,
+       v.sku, v.price_minor, v.old_price_minor, v.currency_code,
+       (coalesce(s.on_hand - s.reserved, 0) + coalesce((
+           SELECT sum(r.quantity) FROM stock_reservations r
+           WHERE r.tenant_id = v.tenant_id AND r.product_id = v.product_id AND r.variant_id = v.id
+             AND r.status = 'active' AND r.expires_at <= now()
+       ), 0))::numeric(14, 3) AS available
+FROM product_variants v
+JOIN products p ON p.tenant_id = v.tenant_id AND p.id = v.product_id
+LEFT JOIN stock s ON s.tenant_id = v.tenant_id AND s.variant_id = v.id
+WHERE v.tenant_id = current_tenant_id() AND v.id = ANY(@ids::uuid[]) AND p.status = 'active';
