@@ -473,6 +473,11 @@ func TestOrderLogs(t *testing.T) {
 	if !strings.Contains(logs.String(), "create order") {
 		t.Errorf("failure is not logged: %s", logs.String())
 	}
+	s.exec(t, "ALTER TABLE store_checkout RENAME TO moved")
+	expect(t, s.guestView(t, "store-a", created.Token), 500, `{"code":"internal"}`)
+	if !strings.Contains(logs.String(), "get order status") {
+		t.Errorf("failure is not logged: %s", logs.String())
+	}
 	for _, secret := range []string{"900000001", "900 00", "Фирдавс", created.Token, guest(1)} {
 		if strings.Contains(logs.String(), secret) {
 			t.Errorf("log contains %q: %s", secret, logs.String())

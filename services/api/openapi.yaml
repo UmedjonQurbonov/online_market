@@ -205,6 +205,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /public/stores/{slug}/order:
+    get:
+      operationId: getOrderStatus
+      summary: Заказ для страницы статуса
+      description: >-
+        Доступ даёт только токен из ссылки. Работает и у заблокированного или
+        снятого с публикации магазина. Телефон и адрес покупателя скрыты, имени,
+        комментария и причины отмены в ответе нет.
+      security:
+        - internalKey: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Order-Token
+          in: header
+          required: true
+          description: Токен из ссылки покупателя. Это секрет
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Заказ
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestOrder"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Ссылки с таким токеном в этом магазине нет либо магазин удалён (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: После завершения заказа прошло 30 дней (link_expired)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /files/stores/{storeId}/products/{productId}/{imageId}/{file}:
     get:
       operationId: getFile
@@ -1949,6 +2004,7 @@ components:
             - invalid_address
             - consent_required
             - invalid_reason
+            - link_expired
         attribute_id:
           type: string
           format: uuid
@@ -3168,6 +3224,100 @@ components:
           nullable: true
         total:
           type: string
+    GuestOrder:
+      type: object
+      description: Заказ, каким его видит покупатель по ссылке
+      additionalProperties: false
+      required: [number, status, created_at, lang, method, masked_phone, masked_address, lines, subtotal, discount, shipping, total, currency, store]
+      properties:
+        number:
+          type: integer
+          format: int64
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        created_at:
+          type: string
+          format: date-time
+        lang:
+          type: string
+          enum: [ru, tg]
+          description: Язык, на котором оформлен заказ
+        method:
+          type: string
+          enum: [pickup, delivery]
+        masked_phone:
+          type: string
+          description: "Телефон покупателя, видны последние 3 цифры: +992 •• ••• •7 57"
+        masked_address:
+          type: string
+          description: Первые символы адреса доставки, пусто у самовывоза
+        lines:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name_ru, name_tg, choices, unit, quantity, price, old_price, total]
+            properties:
+              name_ru:
+                type: string
+              name_tg:
+                type: string
+              choices:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [name_ru, name_tg, value_ru, value_tg]
+                  properties:
+                    name_ru:
+                      type: string
+                    name_tg:
+                      type: string
+                    value_ru:
+                      type: string
+                    value_tg:
+                      type: string
+              unit:
+                type: string
+                enum: [piece, pack, set, pair, kg, g, m, m2, m3, l]
+              quantity:
+                type: string
+              price:
+                type: string
+              old_price:
+                type: string
+                nullable: true
+              total:
+                type: string
+        subtotal:
+          type: string
+        discount:
+          type: string
+          description: Сколько сэкономил покупатель, в subtotal уже учтено
+        shipping:
+          type: string
+          nullable: true
+          description: Стоимость доставки, null у самовывоза
+        total:
+          type: string
+        currency:
+          type: string
+          enum: [TJS]
+        store:
+          type: object
+          description: Контакты магазина сейчас, а не в момент заказа
+          additionalProperties: false
+          required: [name, phone, pickup_address_ru, pickup_address_tg]
+          properties:
+            name:
+              type: string
+            phone:
+              type: string
+            pickup_address_ru:
+              type: string
+              description: Пусто у доставки
+            pickup_address_tg:
+              type: string
     OrderEvent:
       type: object
       additionalProperties: false

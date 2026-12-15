@@ -3,6 +3,8 @@ package database
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 
@@ -94,6 +96,20 @@ func setContext(ctx context.Context, tx pgx.Tx, setting string, id pgtype.UUID) 
 // GetPublicStoreBySlug ищет опубликованный магазин до установки контекста.
 func (db *DB) GetPublicStoreBySlug(ctx context.Context, slug string) (queries.GetPublicStoreBySlugRow, error) {
 	return queries.New(db.pool).GetPublicStoreBySlug(ctx, slug)
+}
+
+// FindOrderLink ищет заказ по SHA-256 токена страницы статуса до установки
+// контекста магазина. Возвращает pgx.ErrNoRows, если такой ссылки нет. Заказ
+// вызывающий код читает в WithTenantTx.
+func (db *DB) FindOrderLink(ctx context.Context, tokenHash [sha256.Size]byte) (link queries.GetOrderLinkRow, err error) {
+	err = pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config('app.order_token_hash', $1, true)", hex.EncodeToString(tokenHash[:])); err != nil {
+			return fmt.Errorf("set order token: %w", err)
+		}
+		link, err = queries.New(tx).GetOrderLink(ctx)
+		return err
+	})
+	return link, err
 }
 
 // WithPlatformTx выполняет fn в транзакции без контекста магазина. Она для

@@ -26,6 +26,8 @@ type Orders interface {
 	// Create возвращает ошибки проверки из пакетов order и phone,
 	// *order.ChangedError и *order.LimitError.
 	Create(ctx context.Context, storeID pgtype.UUID, request order.Request, input order.Input) (order.Created, error)
+	// GuestView возвращает order.ErrNotFound и order.ErrLinkExpired.
+	GuestView(ctx context.Context, slug, token string) (order.GuestOrder, error)
 
 	// Остальное - для сотрудников. Get и SetStatus возвращают order.ErrNotFound,
 	// если заказа в магазине нет.

@@ -1,0 +1,149 @@
+import type { Metadata } from "next";
+import { showDecimal } from "../../../../../lib/attribute-types";
+import { getGuestOrder } from "../../../../../lib/guest-order";
+import { languageNames, messages, parseLang } from "../../../../../lib/i18n";
+import { guestOrderTexts } from "../../../../../lib/i18n/guest-order";
+import { localName } from "../../../../../lib/names";
+import { showTime, statusName } from "../../../../../lib/order-types";
+import { showPrice } from "../../../../../lib/product-types";
+import { BothLanguages } from "./both";
+
+type Props = {
+  params: Promise<{ slug: string; token: string }>;
+  searchParams: Promise<{ lang?: string | string[] }>;
+};
+
+async function load({ params, searchParams }: Props) {
+  const { slug, token } = await params;
+  const order = await getGuestOrder(slug, token);
+  // Не notFound(): без JavaScript Next.js показал бы пустую страницу.
+  if (!order) return "notFound";
+  if (order === "expired") return order;
+  // Сначала язык, на котором оформлен заказ, другой выбирают ссылкой.
+  const lang = parseLang((await searchParams).lang ?? order.lang);
+  return { order, lang };
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const loaded = await load(props);
+  if (typeof loaded === "string") {
+    return { title: guestOrderTexts.ru[`${loaded}Title`] };
+  }
+  const { order, lang } = loaded;
+  return {
+    title: `${messages[lang].orderN(order.number)} - ${order.store.name}`,
+  };
+}
+
+/** Статус заказа для покупателя без входа (ADR-009). Работает без JavaScript. */
+export default async function OrderStatusPage(props: Props) {
+  const loaded = await load(props);
+  if (typeof loaded === "string") {
+    return (
+      <main>
+        <BothLanguages text={loaded} />
+      </main>
+    );
+  }
+  const { order, lang } = loaded;
+  const { store } = order;
+  const t = messages[lang];
+  const own = guestOrderTexts[lang];
+  const other = lang === "ru" ? "tg" : "ru";
+  const money = (amount: string) => `${showPrice(amount)} ${t.currency}`;
+  const pickupAddress = localName(
+    { name_ru: store.pickup_address_ru, name_tg: store.pickup_address_tg },
+    lang,
+  );
+  return (
+    <main lang={lang}>
+      <header>
+        <span>{store.name}</span>
+        <a href={`?lang=${other}`} lang={other}>
+          {languageNames[other]}
+        </a>
+      </header>
+      <h1>{t.orderN(order.number)}</h1>
+      <p className="status" data-status={order.status}>
+        {order.status === "new"
+          ? own.newStatus
+          : statusName(t, order.status, order.method)}
+      </p>
+      <p className="hint">{own.orderFrom(showTime(order.created_at))}</p>
+
+      <h2>{t.products}</h2>
+      <ul>
+        {order.lines.map((line, i) => (
+          <li key={i}>
+            <strong>{localName(line, lang)}</strong>
+            <strong>{money(line.total)}</strong>
+            <span className="hint">
+              {[
+                `${showDecimal(line.quantity)} ${t.unitsShort[line.unit]} × ${money(line.price)}`,
+                line.old_price && t.oldPriceShort(showPrice(line.old_price)),
+                ...line.choices.map(
+                  (choice) =>
+                    `${localName(choice, lang)}: ${localName({ name_ru: choice.value_ru, name_tg: choice.value_tg }, lang)}`,
+                ),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <dl>
+        {order.shipping !== null && (
+          <>
+            <div>
+              <dt>{t.products}</dt>
+              <dd>{money(order.subtotal)}</dd>
+            </div>
+            <div>
+              <dt>{t.delivery}</dt>
+              <dd>{money(order.shipping)}</dd>
+            </div>
+          </>
+        )}
+        <div className="total">
+          <dt>{t.total}</dt>
+          <dd>{money(order.total)}</dd>
+        </div>
+      </dl>
+      {Number(order.discount) > 0 && (
+        <p className="hint">{t.discountIncluded(money(order.discount))}</p>
+      )}
+
+      <h2>{t[order.method]}</h2>
+      <dl>
+        {pickupAddress && (
+          <div>
+            <dt>{own.pickupAt}</dt>
+            <dd>{pickupAddress}</dd>
+          </div>
+        )}
+        {order.masked_address && (
+          <div>
+            <dt>{own.deliveryAddress}</dt>
+            <dd>{order.masked_address}</dd>
+          </div>
+        )}
+        <div>
+          <dt>{own.yourPhone}</dt>
+          <dd>{order.masked_phone}</dd>
+        </div>
+      </dl>
+
+      {store.phone && (
+        <>
+          <h2>{own.questions}</h2>
+          <p>{own.questionsHint}</p>
+          <a className="call" href={`tel:${store.phone}`}>
+            {store.phone}
+          </a>
+        </>
+      )}
+      <p className="hint">{own.keepLink}</p>
+    </main>
+  );
+}

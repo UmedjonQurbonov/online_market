@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { guestOrderTexts } from "./guest-order";
 import { formatWait, messages } from "./index";
 
 test.each([
@@ -21,9 +22,12 @@ function texts(value: unknown, path = ""): [string, string][] {
 }
 
 // Наличие всех ключей проверяет TypeScript, а забытый перевод - этот тест.
-test("таджикские тексты не скопированы с русских", () => {
-  const ru = new Map(texts(messages.ru));
-  for (const [path, text] of texts(messages.tg)) {
+test.each([
+  ["админка", messages],
+  ["страница заказа", guestOrderTexts],
+])("таджикские тексты не скопированы с русских: %s", (_name, dictionary) => {
+  const ru = new Map(texts(dictionary.ru));
+  for (const [path, text] of texts(dictionary.tg)) {
     expect(text.trim(), path).not.toBe("");
     // Слова и единицы, одинаковые в обоих языках.
     if ([".category", ".attribute", ".sku"].includes(path)) continue;

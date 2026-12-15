@@ -78,6 +78,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{slug}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Заказ для страницы статуса
+         * @description Доступ даёт только токен из ссылки. Работает и у заблокированного или снятого с публикации магазина. Телефон и адрес покупателя скрыты, имени, комментария и причины отмены в ответе нет.
+         */
+        get: operations["getOrderStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/stores/{storeId}/products/{productId}/{imageId}/{file}": {
         parameters: {
             query?: never;
@@ -570,7 +590,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "product_in_orders" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms" | "invalid_cart" | "invalid_comment" | "invalid_address" | "consent_required" | "invalid_reason";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "product_in_orders" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms" | "invalid_cart" | "invalid_comment" | "invalid_address" | "consent_required" | "invalid_reason" | "link_expired";
             /**
              * Format: uuid
              * @description Атрибут с неверным значением, только у invalid_value и value_required
@@ -1255,6 +1275,57 @@ export interface components {
             old_price: string | null;
             total: string;
         };
+        /** @description Заказ, каким его видит покупатель по ссылке */
+        GuestOrder: {
+            /** Format: int64 */
+            number: number;
+            status: components["schemas"]["OrderStatus"];
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * @description Язык, на котором оформлен заказ
+             * @enum {string}
+             */
+            lang: "ru" | "tg";
+            /** @enum {string} */
+            method: "pickup" | "delivery";
+            /** @description Телефон покупателя, видны последние 3 цифры: +992 •• ••• •7 57 */
+            masked_phone: string;
+            /** @description Первые символы адреса доставки, пусто у самовывоза */
+            masked_address: string;
+            lines: {
+                name_ru: string;
+                name_tg: string;
+                choices: {
+                    name_ru: string;
+                    name_tg: string;
+                    value_ru: string;
+                    value_tg: string;
+                }[];
+                /** @enum {string} */
+                unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
+                quantity: string;
+                price: string;
+                old_price: string | null;
+                total: string;
+            }[];
+            subtotal: string;
+            /** @description Сколько сэкономил покупатель, в subtotal уже учтено */
+            discount: string;
+            /** @description Стоимость доставки, null у самовывоза */
+            shipping: string | null;
+            total: string;
+            /** @enum {string} */
+            currency: "TJS";
+            /** @description Контакты магазина сейчас, а не в момент заказа */
+            store: {
+                name: string;
+                phone: string;
+                /** @description Пусто у доставки */
+                pickup_address_ru: string;
+                pickup_address_tg: string;
+            };
+        };
         OrderEvent: {
             /** @description null - заказ создан */
             old_status: components["schemas"]["OrderStatus"] | null;
@@ -1538,6 +1609,60 @@ export interface operations {
                 headers: {
                     /** @description Через сколько секунд можно повторить */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrderStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Токен из ссылки покупателя. Это секрет */
+                "X-Order-Token": string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Заказ */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestOrder"];
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Ссылки с таким токеном в этом магазине нет либо магазин удалён (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description После завершения заказа прошло 30 дней (link_expired) */
+            410: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

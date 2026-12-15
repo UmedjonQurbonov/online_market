@@ -1,4 +1,4 @@
--- Все запросы выполняются в WithTenantTx.
+-- Все запросы, кроме GetOrderLink, выполняются в WithTenantTx.
 
 -- name: LockOrders :exec
 -- Заказы магазина создаются по очереди до конца транзакции: иначе параллельные
@@ -85,6 +85,17 @@ VALUES (current_tenant_id(), @order_id, @old_status, @new_status, @user_id, @rea
 
 -- name: CreateOrderLink :exec
 INSERT INTO order_links (token_hash, tenant_id, order_id) VALUES (@token_hash, current_tenant_id(), @order_id);
+
+-- name: GetOrderLink :one
+-- Вызывает database.FindOrderLink. Условия нет: политика order_links_token_read
+-- показывает только строку с хешем из контекста транзакции.
+SELECT tenant_id, order_id, (expires_at IS NOT NULL AND expires_at <= now())::boolean AS expired
+FROM order_links;
+
+-- name: GetOrderStore :one
+-- Магазин для страницы статуса: она работает и у заблокированного, и у снятого
+-- с публикации. Нет строки - адрес страницы чужой или магазин удалён.
+SELECT name FROM stores WHERE id = current_tenant_id() AND slug = @slug AND status <> 'deleted';
 
 -- name: ListOrders :many
 -- Сначала новые. Пустой фильтр не действует. Ключ резерва - как reservationKey в Go.

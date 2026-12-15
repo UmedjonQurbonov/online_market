@@ -273,7 +273,11 @@ func unprotectedTables(t *testing.T, owner *pgxpool.Pool) []string {
 					AND qual = '(tenant_id = current_tenant_id())'
 					AND with_check = '(tenant_id = current_tenant_id())'
 				)
-				FROM pg_policies WHERE schemaname = 'public' AND tablename = c.relname
+				FROM pg_policies
+				WHERE schemaname = 'public' AND tablename = c.relname
+				-- ссылка покупателя читается по токену: TestOrderTokenContext, ADR-009
+				AND (tablename, policyname, cmd, qual) IS DISTINCT FROM
+					('order_links', 'order_links_token_read', 'SELECT', '(token_hash = current_order_token_hash())')
 			)
 		  )
 		ORDER BY 1`)

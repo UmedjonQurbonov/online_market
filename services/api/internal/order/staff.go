@@ -292,6 +292,36 @@ func confirm(ctx context.Context, q *queries.Queries, id pgtype.UUID) error {
 }
 
 func loadOrder(ctx context.Context, q *queries.Queries, id pgtype.UUID) (Order, error) {
+	found, err := loadContent(ctx, q, id)
+	if err != nil {
+		return Order{}, err
+	}
+	history, err := q.ListOrderHistory(ctx, id)
+	if err != nil {
+		return Order{}, fmt.Errorf("list order history: %w", err)
+	}
+	for _, event := range history {
+		found.History = append(found.History, Event{
+			Old: Status(event.OldStatus.String), New: Status(event.NewStatus), Reason: event.Reason,
+			UserPhone: event.UserPhone.String, CreatedAt: event.CreatedAt.Time,
+		})
+	}
+
+	related, err := q.ListRelatedOrders(ctx, id)
+	if err != nil {
+		return Order{}, fmt.Errorf("list related orders: %w", err)
+	}
+	for _, other := range related {
+		found.Related = append(found.Related, Related{
+			ID: other.ID, Number: other.Number, Status: Status(other.Status), CreatedAt: other.CreatedAt.Time,
+			Total: money.Amount{Minor: other.TotalMinor, Currency: money.Currency(other.CurrencyCode)},
+		})
+	}
+	return found, nil
+}
+
+// loadContent читает сам заказ и его строки, без истории и похожих заказов.
+func loadContent(ctx context.Context, q *queries.Queries, id pgtype.UUID) (Order, error) {
 	row, err := q.GetOrder(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Order{}, ErrNotFound
@@ -338,28 +368,6 @@ func loadOrder(ctx context.Context, q *queries.Queries, id pgtype.UUID) (Order, 
 			Unit: quantity.Unit(line.Unit), Quantity: *decimal.FromNumeric(line.Quantity),
 			Price: money.Amount{Minor: line.PriceMinor, Currency: currency}, OldPrice: amount(line.OldPriceMinor, currency),
 			Total: money.Amount{Minor: line.TotalMinor, Currency: currency},
-		})
-	}
-
-	history, err := q.ListOrderHistory(ctx, id)
-	if err != nil {
-		return Order{}, fmt.Errorf("list order history: %w", err)
-	}
-	for _, event := range history {
-		found.History = append(found.History, Event{
-			Old: Status(event.OldStatus.String), New: Status(event.NewStatus), Reason: event.Reason,
-			UserPhone: event.UserPhone.String, CreatedAt: event.CreatedAt.Time,
-		})
-	}
-
-	related, err := q.ListRelatedOrders(ctx, id)
-	if err != nil {
-		return Order{}, fmt.Errorf("list related orders: %w", err)
-	}
-	for _, other := range related {
-		found.Related = append(found.Related, Related{
-			ID: other.ID, Number: other.Number, Status: Status(other.Status), CreatedAt: other.CreatedAt.Time,
-			Total: money.Amount{Minor: other.TotalMinor, Currency: money.Currency(other.CurrencyCode)},
 		})
 	}
 	return found, nil

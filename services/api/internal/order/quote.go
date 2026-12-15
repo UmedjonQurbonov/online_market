@@ -3,6 +3,7 @@ package order
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 
@@ -96,6 +97,7 @@ func (q Quote) Valid() bool {
 // Database открывает транзакцию магазина.
 type Database interface {
 	WithTenantTx(ctx context.Context, tenantID pgtype.UUID, fn func(tx pgx.Tx) error) error
+	FindOrderLink(ctx context.Context, tokenHash [sha256.Size]byte) (queries.GetOrderLinkRow, error)
 }
 
 // Service работает с заказами.

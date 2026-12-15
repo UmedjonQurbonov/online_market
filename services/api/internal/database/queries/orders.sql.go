@@ -242,6 +242,26 @@ func (q *Queries) GetOrder(ctx context.Context, id pgtype.UUID) (GetOrderRow, er
 	return i, err
 }
 
+const getOrderLink = `-- name: GetOrderLink :one
+SELECT tenant_id, order_id, (expires_at IS NOT NULL AND expires_at <= now())::boolean AS expired
+FROM order_links
+`
+
+type GetOrderLinkRow struct {
+	TenantID pgtype.UUID
+	OrderID  pgtype.UUID
+	Expired  bool
+}
+
+// Вызывает database.FindOrderLink. Условия нет: политика order_links_token_read
+// показывает только строку с хешем из контекста транзакции.
+func (q *Queries) GetOrderLink(ctx context.Context) (GetOrderLinkRow, error) {
+	row := q.db.QueryRow(ctx, getOrderLink)
+	var i GetOrderLinkRow
+	err := row.Scan(&i.TenantID, &i.OrderID, &i.Expired)
+	return i, err
+}
+
 const getOrderStatus = `-- name: GetOrderStatus :one
 SELECT status FROM orders WHERE tenant_id = current_tenant_id() AND id = $1
 `
@@ -252,6 +272,19 @@ func (q *Queries) GetOrderStatus(ctx context.Context, id pgtype.UUID) (string, e
 	var status string
 	err := row.Scan(&status)
 	return status, err
+}
+
+const getOrderStore = `-- name: GetOrderStore :one
+SELECT name FROM stores WHERE id = current_tenant_id() AND slug = $1 AND status <> 'deleted'
+`
+
+// Магазин для страницы статуса: она работает и у заблокированного, и у снятого
+// с публикации. Нет строки - адрес страницы чужой или магазин удалён.
+func (q *Queries) GetOrderStore(ctx context.Context, slug string) (string, error) {
+	row := q.db.QueryRow(ctx, getOrderStore, slug)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const listOrderHistory = `-- name: ListOrderHistory :many
@@ -512,7 +545,7 @@ const lockOrders = `-- name: LockOrders :exec
 SELECT pg_advisory_xact_lock(hashtextextended('orders:' || current_tenant_id()::text, 0))
 `
 
-// Все запросы выполняются в WithTenantTx.
+// Все запросы, кроме GetOrderLink, выполняются в WithTenantTx.
 // Заказы магазина создаются по очереди до конца транзакции: иначе параллельные
 // запросы повторили бы заказ с тем же ключом, превысили лимит или взяли один номер.
 func (q *Queries) LockOrders(ctx context.Context) error {

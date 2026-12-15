@@ -153,6 +153,17 @@ test("изменяющий запрос со своей страницы про�
   }
 });
 
+test("страницу заказа нельзя индексировать, кешировать и передать в Referer", () => {
+  const headers = (host: string, path: string) =>
+    ["x-robots-tag", "cache-control", "referrer-policy"].map((name) =>
+      visit(host, path).headers.get(name),
+    );
+  const closed = ["noindex, nofollow", "no-store", "no-referrer"];
+  expect(headers("stroy.market.test", "/order/token")).toEqual(closed);
+  expect(headers("stroy.market.test", "/order/token?lang=tg")).toEqual(closed);
+  expect(headers("stroy.market.test", "/")).toEqual([null, null, null]);
+});
+
 test("админку нельзя показать во фрейме", () => {
   const header = "x-frame-options";
   expect(visit("app.market.test").headers.get(header)).toBe("DENY");

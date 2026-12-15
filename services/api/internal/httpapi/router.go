@@ -49,6 +49,8 @@ func NewRouter(d Deps) http.Handler {
 		r.Get("/public/stores/{slug}", inPublicStore(d.Stores, handlePublicStore))
 		r.Post("/public/stores/{slug}/cart", inPublicStore(d.Stores, handleQuoteCart(d.Orders, d.Photos)))
 		r.Post("/public/stores/{slug}/orders", inPublicStore(d.Stores, handleCreateOrder(d.Orders, d.Photos)))
+		// Не через inPublicStore: страница статуса работает и у заблокированного магазина.
+		r.Get("/public/stores/{slug}/order", handleOrderStatus(d.Orders))
 		r.Get("/files/stores/{storeId}/products/{productId}/{imageId}/{file}", handleFile(d.Files))
 		r.Post("/auth/otp", handleSendOTP(d.OTP))
 		r.Post("/auth/otp/verify", handleVerifyOTP(d.OTP, d.Sessions))
@@ -212,6 +214,7 @@ const (
 	codeIdempotencyConflict  = "idempotency_conflict"
 	codeInvalidReason        = "invalid_reason"
 	codeOrderChanged         = "order_changed"
+	codeLinkExpired          = "link_expired"
 	codeNotEnoughStock       = "not_enough_stock"
 )
 

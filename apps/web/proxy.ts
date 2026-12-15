@@ -58,6 +58,12 @@ export function proxy(request: NextRequest) {
   if (site.kind === "admin") {
     // Страница магазина не может показать админку во фрейме и украсть клик.
     response.headers.set("X-Frame-Options", "DENY");
+  } else if (request.nextUrl.pathname.startsWith("/order/")) {
+    // Адрес страницы статуса сам открывает заказ (ADR-009): он не должен попасть
+    // в поисковик, в общий кеш и в Referer на других сайтах.
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
   }
   return response;
 }
