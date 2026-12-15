@@ -30,6 +30,9 @@ const (
 	AttributeUpdate Action = "attribute.update"
 	AttributeDelete Action = "attribute.delete"
 	TemplateApply   Action = "template.apply"
+	ProductCreate   Action = "product.create"
+	ProductUpdate   Action = "product.update"
+	ProductDelete   Action = "product.delete"
 )
 
 // Change - прежнее и новое значение поля. У созданного

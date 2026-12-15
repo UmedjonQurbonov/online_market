@@ -161,7 +161,7 @@ func (s *Service) UpdateCategory(ctx context.Context, userID, storeID, id pgtype
 	return updated, nil
 }
 
-// DeleteCategory удаляет категорию без подкатегорий и атрибутов.
+// DeleteCategory удаляет категорию без подкатегорий, атрибутов и товаров.
 func (s *Service) DeleteCategory(ctx context.Context, userID, storeID, id pgtype.UUID) error {
 	return s.change(ctx, storeID, func(q *queries.Queries, categories tree) error {
 		old, ok := categories.find(id)
@@ -220,10 +220,20 @@ func (s *Service) change(ctx context.Context, storeID pgtype.UUID, fn func(q *qu
 		return fn(q, categories)
 	})
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.ConstraintName == "categories_name_key" {
-		return ErrExists
+	if errors.As(err, &pgErr) {
+		if known, ok := constraintErrors[pgErr.ConstraintName]; ok {
+			return known
+		}
 	}
 	return err
+}
+
+// constraintErrors - правила, за которыми следит сама база.
+var constraintErrors = map[string]error{
+	"categories_name_key":                  ErrExists,
+	"products_category_fkey":               ErrHasProducts,
+	"product_variants_sku_key":             ErrSKUTaken,
+	"product_attribute_values_option_fkey": ErrOptionInUse,
 }
 
 // tree - все категории одного магазина.
@@ -248,6 +258,17 @@ func (t tree) find(id pgtype.UUID) (Category, bool) {
 		}
 	}
 	return Category{}, false
+}
+
+// branch возвращает ID категории и всех её подкатегорий.
+func (t tree) branch(id pgtype.UUID) []pgtype.UUID {
+	ids := []pgtype.UUID{id}
+	for _, c := range t {
+		if c.ParentID == id {
+			ids = append(ids, t.branch(c.ID)...)
+		}
+	}
+	return ids
 }
 
 // checkPlace проверяет, что c можно поместить под её родителя.

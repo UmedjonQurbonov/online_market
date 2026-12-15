@@ -191,14 +191,17 @@ func (s *Service) Rename(ctx context.Context, userID, storeID pgtype.UUID, name 
 
 // CleanName убирает пробелы по краям и проверяет название: от 1 до 100 символов
 // без управляющих. Иначе возвращает ErrInvalidName.
-func CleanName(name string) (string, error) {
-	name = strings.TrimSpace(name)
+func CleanName(name string) (string, error) { return CleanLine(name, maxNameLength) }
+
+// CleanLine - то же, но не больше maxLength символов.
+func CleanLine(text string, maxLength int) (string, error) {
+	text = strings.TrimSpace(text)
 	// encoding/json заменяет байты не в UTF-8 на RuneError, то есть текст уже испорчен.
-	if name == "" || strings.ContainsRune(name, utf8.RuneError) || utf8.RuneCountInString(name) > maxNameLength ||
-		strings.ContainsFunc(name, unicode.IsControl) {
+	if text == "" || strings.ContainsRune(text, utf8.RuneError) || utf8.RuneCountInString(text) > maxLength ||
+		strings.ContainsFunc(text, unicode.IsControl) {
 		return "", ErrInvalidName
 	}
-	return name, nil
+	return text, nil
 }
 
 func fromRow(row queries.GetMyStoreRow) Store {

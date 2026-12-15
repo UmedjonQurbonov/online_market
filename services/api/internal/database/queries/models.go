@@ -85,6 +85,44 @@ type PlatformTotpUse struct {
 	LastStep int64
 }
 
+type Product struct {
+	ID            pgtype.UUID
+	TenantID      pgtype.UUID
+	CategoryID    pgtype.UUID
+	Version       int32
+	Status        string
+	NameRu        string
+	NameTg        string
+	DescriptionRu string
+	DescriptionTg string
+	Unit          string
+	MinQuantity   pgtype.Numeric
+	QuantityStep  pgtype.Numeric
+	CreatedAt     pgtype.Timestamptz
+}
+
+type ProductAttributeValue struct {
+	TenantID    pgtype.UUID
+	ProductID   pgtype.UUID
+	AttributeID pgtype.UUID
+	OptionID    pgtype.UUID
+	Number      pgtype.Numeric
+	Flag        pgtype.Bool
+	TextRu      pgtype.Text
+	TextTg      pgtype.Text
+}
+
+type ProductVariant struct {
+	ID            pgtype.UUID
+	TenantID      pgtype.UUID
+	ProductID     pgtype.UUID
+	Sku           string
+	PriceMinor    int64
+	OldPriceMinor pgtype.Int8
+	CurrencyCode  string
+	Position      int32
+}
+
 type Session struct {
 	TokenHash  []byte
 	UserID     pgtype.UUID
@@ -92,6 +130,11 @@ type Session struct {
 	LastSeenAt pgtype.Timestamptz
 	ExpiresAt  pgtype.Timestamptz
 	Kind       string
+}
+
+type SkuCounter struct {
+	TenantID pgtype.UUID
+	LastSku  int64
 }
 
 type Store struct {

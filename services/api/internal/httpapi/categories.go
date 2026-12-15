@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/quantity"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
@@ -30,6 +32,13 @@ type Catalog interface {
 	CreateAttribute(ctx context.Context, userID, storeID, categoryID pgtype.UUID, kind catalog.AttributeType, input catalog.AttributeInput) (catalog.Attribute, error)
 	UpdateAttribute(ctx context.Context, userID, storeID, id pgtype.UUID, input catalog.AttributeInput) (catalog.Attribute, error)
 	DeleteAttribute(ctx context.Context, userID, storeID, id pgtype.UUID) error
+
+	// Products возвращает страницу товаров и есть ли следующая.
+	Products(ctx context.Context, storeID pgtype.UUID, filter catalog.ProductFilter) ([]catalog.Product, bool, error)
+	Product(ctx context.Context, storeID, id pgtype.UUID) (catalog.Product, error)
+	CreateProduct(ctx context.Context, userID, storeID pgtype.UUID, input catalog.ProductInput) (catalog.Product, error)
+	UpdateProduct(ctx context.Context, userID, storeID, id pgtype.UUID, version int, input catalog.ProductInput) (catalog.Product, error)
+	DeleteProduct(ctx context.Context, userID, storeID, id pgtype.UUID) error
 }
 
 // pgtype.UUID записывает пустое значение в JSON как null.
@@ -186,12 +195,35 @@ var catalogErrors = []struct {
 	{catalog.ErrInvalidOptions, http.StatusBadRequest, codeInvalidOptions},
 	{catalog.ErrAttributeExists, http.StatusConflict, codeAttributeExists},
 	{catalog.ErrAttributeLimit, http.StatusForbidden, codeAttributeLimitReached},
+	{catalog.ErrOptionInUse, http.StatusConflict, codeOptionInUse},
+	{catalog.ErrHasProducts, http.StatusConflict, codeCategoryHasProducts},
+	{catalog.ErrInvalidCategory, http.StatusBadRequest, codeInvalidCategory},
+	{catalog.ErrInvalidStatus, http.StatusBadRequest, codeInvalidStatus},
+	{catalog.ErrInvalidDescription, http.StatusBadRequest, codeInvalidDescription},
+	{catalog.ErrInvalidVariants, http.StatusBadRequest, codeInvalidVariants},
+	{catalog.ErrInvalidSKU, http.StatusBadRequest, codeInvalidSKU},
+	{catalog.ErrSKUTaken, http.StatusConflict, codeSKUTaken},
+	{catalog.ErrInvalidValue, http.StatusBadRequest, codeInvalidValue},
+	{catalog.ErrValueRequired, http.StatusBadRequest, codeValueRequired},
+	{catalog.ErrSchemaChanged, http.StatusConflict, codeSchemaChanged},
+	{catalog.ErrProductChanged, http.StatusConflict, codeProductChanged},
+	{catalog.ErrProductLimit, http.StatusForbidden, codeProductLimitReached},
+	{quantity.ErrInvalidUnit, http.StatusBadRequest, codeInvalidProductUnit},
+	{quantity.ErrInvalidMin, http.StatusBadRequest, codeInvalidMinQuantity},
+	{quantity.ErrInvalidStep, http.StatusBadRequest, codeInvalidQuantityStep},
+	{money.ErrInvalidPrice, http.StatusBadRequest, codeInvalidPrice},
+	{money.ErrInvalidOldPrice, http.StatusBadRequest, codeInvalidOldPrice},
 }
 
 func writeCatalogError(w http.ResponseWriter, err error) {
 	for _, known := range catalogErrors {
 		if errors.Is(err, known.err) {
-			writeError(w, known.status, known.code)
+			response := errorResponse{Code: known.code}
+			var valueErr *catalog.ValueError
+			if errors.As(err, &valueErr) {
+				response.AttributeID = &valueErr.AttributeID
+			}
+			writeJSON(w, known.status, response)
 			return
 		}
 	}

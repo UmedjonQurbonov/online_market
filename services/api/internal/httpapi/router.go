@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
@@ -68,6 +69,13 @@ func NewRouter(d Deps) http.Handler {
 			const attribute = "/admin/stores/{storeId}/attributes/{attributeId}"
 			r.Put(attribute, inStore(d.StoreAdmin, store.EditCatalog, handleUpdateAttribute(d.Catalog)))
 			r.Delete(attribute, inStore(d.StoreAdmin, store.EditCatalog, handleDeleteAttribute(d.Catalog)))
+
+			const products = "/admin/stores/{storeId}/products"
+			r.Get(products, inStore(d.StoreAdmin, store.ViewStore, handleListProducts(d.Catalog)))
+			r.Post(products, inStore(d.StoreAdmin, store.EditCatalog, handleCreateProduct(d.Catalog)))
+			r.Get(products+"/{productId}", inStore(d.StoreAdmin, store.ViewStore, handleGetProduct(d.Catalog)))
+			r.Put(products+"/{productId}", inStore(d.StoreAdmin, store.EditCatalog, handleUpdateProduct(d.Catalog)))
+			r.Delete(products+"/{productId}", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteProduct(d.Catalog)))
 		})
 
 		r.Group(func(r chi.Router) {
@@ -139,10 +147,31 @@ const (
 	codeInvalidOptions        = "invalid_options"
 	codeAttributeExists       = "attribute_exists"
 	codeAttributeLimitReached = "attribute_limit_reached"
+
+	codeOptionInUse         = "option_in_use"
+	codeCategoryHasProducts = "category_has_products"
+	codeInvalidCategory     = "invalid_category"
+	codeInvalidStatus       = "invalid_status"
+	codeInvalidDescription  = "invalid_description"
+	codeInvalidVariants     = "invalid_variants"
+	codeInvalidSKU          = "invalid_sku"
+	codeSKUTaken            = "sku_taken"
+	codeInvalidValue        = "invalid_value"
+	codeValueRequired       = "value_required"
+	codeSchemaChanged       = "schema_changed"
+	codeProductChanged      = "product_changed"
+	codeProductLimitReached = "product_limit_reached"
+	codeInvalidProductUnit  = "invalid_product_unit"
+	codeInvalidMinQuantity  = "invalid_min_quantity"
+	codeInvalidQuantityStep = "invalid_quantity_step"
+	codeInvalidPrice        = "invalid_price"
+	codeInvalidOldPrice     = "invalid_old_price"
 )
 
 type errorResponse struct {
 	Code string `json:"code"`
+	// Атрибут с неверным значением, только у ошибок в значениях товара.
+	AttributeID *pgtype.UUID `json:"attribute_id,omitempty"`
 }
 
 func writeError(w http.ResponseWriter, status int, code string) {

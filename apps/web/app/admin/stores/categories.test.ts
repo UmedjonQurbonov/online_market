@@ -107,7 +107,11 @@ test("удаление", async () => {
     "DELETE /admin/stores/s1/categories/c1",
   );
   expect(request.headers["x-csrf-token"]).toBe("csrf");
-  for (const code of ["category_not_empty", "category_has_attributes"]) {
+  for (const code of [
+    "category_not_empty",
+    "category_has_attributes",
+    "category_has_products",
+  ]) {
     await stopApi();
     await apiResponds(409, { code });
     expect(await deleteCategory({}, form)).toEqual({ error: code });

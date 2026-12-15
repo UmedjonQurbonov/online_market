@@ -72,6 +72,9 @@ func TestAppRoleCannotRewriteIdentity(t *testing.T) {
 		"UPDATE attributes SET type = 'text'",
 		"UPDATE attributes SET category_id = uuidv7()",
 		"UPDATE attribute_options SET attribute_id = uuidv7()",
+		// Вариант нельзя перевести в другой товар или в другую валюту.
+		"UPDATE product_variants SET product_id = uuidv7()",
+		"UPDATE product_variants SET currency_code = 'TJS'",
 	} {
 		if _, err := db.App.Pool().Exec(t.Context(), sql); pgError(err).Code != insufficientPrivilege {
 			t.Errorf("%s: error = %v, want %s", sql, err, insufficientPrivilege)

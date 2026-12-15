@@ -174,7 +174,7 @@ export interface paths {
          */
         put: operations["updateCategory"];
         post?: never;
-        /** Удалить категорию без подкатегорий и атрибутов */
+        /** Удалить категорию без подкатегорий, атрибутов и товаров */
         delete: operations["deleteCategory"];
         options?: never;
         head?: never;
@@ -248,6 +248,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/stores/{storeId}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        /** Страница товаров, сначала новые */
+        get: operations["listProducts"];
+        put?: never;
+        /** Создать товар */
+        post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{storeId}/products/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        /** Товар со значениями атрибутов */
+        get: operations["getProduct"];
+        /** Заменить товар целиком */
+        put: operations["updateProduct"];
+        post?: never;
+        /** Удалить товар */
+        delete: operations["deleteProduct"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/login": {
         parameters: {
             query?: never;
@@ -295,7 +337,12 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price";
+            /**
+             * Format: uuid
+             * @description Атрибут с неверным значением, только у invalid_value и value_required
+             */
+            attribute_id?: string;
         };
         Store: {
             /** Format: uuid */
@@ -338,6 +385,167 @@ export interface components {
         ApplyTemplateRequest: {
             /** @enum {string} */
             template: "building" | "electronics" | "clothing";
+        };
+        ProductVariant: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            /** @example 75.00 */
+            price: string;
+            /** @description Цена до скидки */
+            old_price: string | null;
+            /** @enum {string} */
+            currency: "TJS";
+        };
+        ProductSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            category_id: string;
+            /**
+             * @description Покупатель видит только active
+             * @enum {string}
+             */
+            status: "draft" | "active" | "archived";
+            /** @description От 1 до 200 символов */
+            name_ru: string;
+            /** @description Пустая строка, если перевода нет */
+            name_tg: string;
+            /** @enum {string} */
+            unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
+            variants: components["schemas"]["ProductVariant"][];
+        };
+        ProductList: {
+            products: components["schemas"]["ProductSummary"][];
+            /**
+             * Format: uuid
+             * @description Пусто на последней странице
+             */
+            next_cursor: string | null;
+        };
+        /** @description Заполнено только то, что нужно типу атрибута */
+        ProductValue: {
+            /** Format: uuid */
+            attribute_id: string;
+            /** @description Один у select, несколько у multiselect */
+            option_ids: string[];
+            /** @example 0.5 */
+            number: string | null;
+            flag: boolean | null;
+            text_ru: string;
+            text_tg: string;
+        };
+        Product: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            category_id: string;
+            /**
+             * @description Покупатель видит только active
+             * @enum {string}
+             */
+            status: "draft" | "active" | "archived";
+            /** @description От 1 до 200 символов */
+            name_ru: string;
+            /** @description Пустая строка, если перевода нет */
+            name_tg: string;
+            /** @enum {string} */
+            unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
+            /** @description Передаётся обратно при сохранении */
+            version: number;
+            /** @description До 5000 символов, переносы строк разрешены */
+            description_ru: string;
+            description_tg: string;
+            /**
+             * @description Кратно quantity_step
+             * @example 1.44
+             */
+            min_quantity: string;
+            /** @example 1.44 */
+            quantity_step: string;
+            variants: components["schemas"]["ProductVariant"][];
+            values: components["schemas"]["ProductValue"][];
+        };
+        ProductVariantInput: {
+            /** @description Пусто у нового варианта */
+            id?: string | null;
+            /** @description До 40 символов. Если пусто, номер назначит сервер */
+            sku?: string;
+            /**
+             * @description От 0.01 до 10000000
+             * @example 75.00
+             */
+            price: string;
+            /** @description Больше price */
+            old_price?: string | null;
+        };
+        ProductValueInput: {
+            attribute_id: string;
+            /** @description Один у select, несколько у multiselect */
+            option_ids?: string[];
+            /** @example 0.5 */
+            number?: string | null;
+            flag?: boolean | null;
+            text_ru?: string;
+            text_tg?: string;
+        };
+        CreateProductRequest: {
+            category_id: string;
+            /**
+             * @description Покупатель видит только active
+             * @enum {string}
+             */
+            status: "draft" | "active" | "archived";
+            /** @description От 1 до 200 символов */
+            name_ru: string;
+            /** @description Пустая строка, если перевода нет */
+            name_tg?: string;
+            /** @description До 5000 символов, переносы строк разрешены */
+            description_ru?: string;
+            description_tg?: string;
+            /** @enum {string} */
+            unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
+            /**
+             * @description Кратно quantity_step
+             * @example 1.44
+             */
+            min_quantity: string;
+            /** @example 1.44 */
+            quantity_step: string;
+            /** @description Пока ровно один */
+            variants: components["schemas"]["ProductVariantInput"][];
+            /** @description Незаполненные атрибуты можно не передавать */
+            values?: components["schemas"]["ProductValueInput"][];
+        };
+        UpdateProductRequest: {
+            /** @description Номер версии, которую видел сотрудник */
+            version: number;
+            category_id: string;
+            /**
+             * @description Покупатель видит только active
+             * @enum {string}
+             */
+            status: "draft" | "active" | "archived";
+            /** @description От 1 до 200 символов */
+            name_ru: string;
+            /** @description Пустая строка, если перевода нет */
+            name_tg?: string;
+            /** @description До 5000 символов, переносы строк разрешены */
+            description_ru?: string;
+            description_tg?: string;
+            /** @enum {string} */
+            unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
+            /**
+             * @description Кратно quantity_step
+             * @example 1.44
+             */
+            min_quantity: string;
+            /** @example 1.44 */
+            quantity_step: string;
+            /** @description Пока ровно один */
+            variants: components["schemas"]["ProductVariantInput"][];
+            /** @description Незаполненные атрибуты можно не передавать */
+            values?: components["schemas"]["ProductValueInput"][];
         };
         AttributeOption: {
             /** Format: uuid */
@@ -1199,7 +1407,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description У категории есть подкатегории (category_not_empty) или атрибуты (category_has_attributes) */
+            /** @description У категории есть подкатегории (category_not_empty), атрибуты (category_has_attributes) или товары (category_has_products) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1396,7 +1604,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) */
+            /** @description Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) либо удаляемый вариант указан у товара (option_in_use) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1517,6 +1725,319 @@ export interface operations {
             };
             /** @description В магазине уже есть категории (catalog_not_empty) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listProducts: {
+        parameters: {
+            query?: {
+                /** @description Только с этим статусом */
+                status?: "draft" | "active" | "archived";
+                /** @description Категория вместе с подкатегориями */
+                category_id?: string;
+                /** @description Часть названия или SKU без учёта регистра */
+                q?: string;
+                /** @description next_cursor предыдущей страницы */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description До 50 товаров */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductList"];
+                };
+            };
+            /** @description invalid_status, invalid_category или invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет либо пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductRequest"];
+            };
+        };
+        responses: {
+            /** @description Товар создан */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants, invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или достигнут лимит (product_limit_reached) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет либо пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SKU занят (sku_taken) или атрибута больше нет у категории (schema_changed) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Товар */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина или товара нет либо пользователь не состоит в магазине (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductRequest"];
+            };
+        };
+        responses: {
+            /** @description Товар сохранён */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants, invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина или товара нет либо пользователь не состоит в магазине (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Товар уже изменил кто-то другой (product_changed), SKU занят (sku_taken) или атрибута больше нет у категории (schema_changed) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Товар удалён */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина или товара нет либо пользователь не состоит в магазине (not_found) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

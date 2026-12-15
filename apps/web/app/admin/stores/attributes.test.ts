@@ -158,6 +158,7 @@ test.each([
   [400, "invalid_position"],
   [400, "invalid_options"],
   [409, "attribute_exists"],
+  [409, "option_in_use"],
   [403, "attribute_limit_reached"],
 ])("ошибка %s %s сохраняет введённое", async (status, code) => {
   await apiResponds(status, { code });

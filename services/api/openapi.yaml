@@ -495,7 +495,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     delete:
       operationId: deleteCategory
-      summary: Удалить категорию без подкатегорий и атрибутов
+      summary: Удалить категорию без подкатегорий, атрибутов и товаров
       security:
         - internalKey: []
           session: []
@@ -518,7 +518,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: У категории есть подкатегории (category_not_empty) или атрибуты (category_has_attributes)
+          description: У категории есть подкатегории (category_not_empty), атрибуты (category_has_attributes) или товары (category_has_products)
           content:
             application/json:
               schema:
@@ -681,7 +681,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists)
+          description: Атрибут с таким названием уже есть в категории, над ней или в её подкатегориях (attribute_exists) либо удаляемый вариант указан у товара (option_in_use)
           content:
             application/json:
               schema:
@@ -767,6 +767,253 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           description: В магазине уже есть категории (catalog_not_empty)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/products:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listProducts
+      summary: Страница товаров, сначала новые
+      security:
+        - internalKey: []
+          session: []
+      parameters:
+        - name: status
+          in: query
+          description: Только с этим статусом
+          schema:
+            type: string
+            enum: [draft, active, archived]
+        - name: category_id
+          in: query
+          description: Категория вместе с подкатегориями
+          schema:
+            type: string
+        - name: q
+          in: query
+          description: Часть названия или SKU без учёта регистра
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: next_cursor предыдущей страницы
+          schema:
+            type: string
+      responses:
+        "200":
+          description: До 50 товаров
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductList"
+        "400":
+          description: invalid_status, invalid_category или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет либо пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createProduct
+      summary: Создать товар
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+      responses:
+        "201":
+          description: Товар создан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          description: invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants, invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive), нет CSRF-токена (invalid_csrf_token) или достигнут лимит (product_limit_reached)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет либо пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: SKU занят (sku_taken) или атрибута больше нет у категории (schema_changed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/products/{productId}:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getProduct
+      summary: Товар со значениями атрибутов
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Товар
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или товара нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: updateProduct
+      summary: Заменить товар целиком
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+      responses:
+        "200":
+          description: Товар сохранён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          description: invalid_name, invalid_name_tg, invalid_description, invalid_status, invalid_category, invalid_product_unit, invalid_min_quantity, invalid_quantity_step, invalid_variants, invalid_sku, invalid_price, invalid_old_price, invalid_value или value_required (в этих двух есть attribute_id), invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или товара нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Товар уже изменил кто-то другой (product_changed), SKU занят (sku_taken) или атрибута больше нет у категории (schema_changed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteProduct
+      summary: Удалить товар
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Товар удалён
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или товара нет либо пользователь не состоит в магазине (not_found)
           content:
             application/json:
               schema:
@@ -936,6 +1183,28 @@ components:
             - invalid_options
             - attribute_exists
             - attribute_limit_reached
+            - option_in_use
+            - category_has_products
+            - invalid_category
+            - invalid_status
+            - invalid_description
+            - invalid_variants
+            - invalid_sku
+            - sku_taken
+            - invalid_value
+            - value_required
+            - schema_changed
+            - product_changed
+            - product_limit_reached
+            - invalid_product_unit
+            - invalid_min_quantity
+            - invalid_quantity_step
+            - invalid_price
+            - invalid_old_price
+        attribute_id:
+          type: string
+          format: uuid
+          description: Атрибут с неверным значением, только у invalid_value и value_required
     Store:
       type: object
       additionalProperties: false
@@ -1020,6 +1289,271 @@ components:
         template:
           type: string
           enum: [building, electronics, clothing]
+    ProductVariant:
+      type: object
+      additionalProperties: false
+      required: [id, sku, price, old_price, currency]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        price:
+          type: string
+          example: "75.00"
+        old_price:
+          type: string
+          nullable: true
+          description: Цена до скидки
+        currency:
+          type: string
+          enum: [TJS]
+    ProductSummary:
+      type: object
+      additionalProperties: false
+      required: [id, category_id, status, name_ru, name_tg, unit, variants]
+      properties:
+        id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [draft, active, archived]
+          description: Покупатель видит только active
+        name_ru:
+          type: string
+          description: От 1 до 200 символов
+        name_tg:
+          type: string
+          description: Пустая строка, если перевода нет
+        unit:
+          type: string
+          enum: [piece, pack, set, pair, kg, g, m, m2, m3, l]
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductVariant"
+    ProductList:
+      type: object
+      additionalProperties: false
+      required: [products, next_cursor]
+      properties:
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductSummary"
+        next_cursor:
+          type: string
+          format: uuid
+          nullable: true
+          description: Пусто на последней странице
+    ProductValue:
+      type: object
+      additionalProperties: false
+      description: Заполнено только то, что нужно типу атрибута
+      required: [attribute_id, option_ids, number, flag, text_ru, text_tg]
+      properties:
+        attribute_id:
+          type: string
+          format: uuid
+        option_ids:
+          type: array
+          description: Один у select, несколько у multiselect
+          items:
+            type: string
+            format: uuid
+        number:
+          type: string
+          nullable: true
+          example: "0.5"
+        flag:
+          type: boolean
+          nullable: true
+        text_ru:
+          type: string
+        text_tg:
+          type: string
+    Product:
+      type: object
+      additionalProperties: false
+      required: [id, category_id, version, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step, variants, values]
+      properties:
+        id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [draft, active, archived]
+          description: Покупатель видит только active
+        name_ru:
+          type: string
+          description: От 1 до 200 символов
+        name_tg:
+          type: string
+          description: Пустая строка, если перевода нет
+        unit:
+          type: string
+          enum: [piece, pack, set, pair, kg, g, m, m2, m3, l]
+        version:
+          type: integer
+          description: Передаётся обратно при сохранении
+        description_ru:
+          type: string
+          description: До 5000 символов, переносы строк разрешены
+        description_tg:
+          type: string
+        min_quantity:
+          type: string
+          description: Кратно quantity_step
+          example: "1.44"
+        quantity_step:
+          type: string
+          example: "1.44"
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductVariant"
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductValue"
+    ProductVariantInput:
+      type: object
+      additionalProperties: false
+      required: [price]
+      properties:
+        id:
+          type: string
+          nullable: true
+          description: Пусто у нового варианта
+        sku:
+          type: string
+          description: До 40 символов. Если пусто, номер назначит сервер
+        price:
+          type: string
+          description: От 0.01 до 10000000
+          example: "75.00"
+        old_price:
+          type: string
+          nullable: true
+          description: Больше price
+    ProductValueInput:
+      type: object
+      additionalProperties: false
+      required: [attribute_id]
+      properties:
+        attribute_id:
+          type: string
+        option_ids:
+          type: array
+          description: Один у select, несколько у multiselect
+          items:
+            type: string
+        number:
+          type: string
+          nullable: true
+          example: "0.5"
+        flag:
+          type: boolean
+          nullable: true
+        text_ru:
+          type: string
+        text_tg:
+          type: string
+    CreateProductRequest:
+      type: object
+      additionalProperties: false
+      required: [category_id, status, name_ru, unit, min_quantity, quantity_step, variants]
+      properties:
+        category_id:
+          type: string
+        status:
+          type: string
+          enum: [draft, active, archived]
+          description: Покупатель видит только active
+        name_ru:
+          type: string
+          description: От 1 до 200 символов
+        name_tg:
+          type: string
+          description: Пустая строка, если перевода нет
+        description_ru:
+          type: string
+          description: До 5000 символов, переносы строк разрешены
+        description_tg:
+          type: string
+        unit:
+          type: string
+          enum: [piece, pack, set, pair, kg, g, m, m2, m3, l]
+        min_quantity:
+          type: string
+          description: Кратно quantity_step
+          example: "1.44"
+        quantity_step:
+          type: string
+          example: "1.44"
+        variants:
+          type: array
+          description: Пока ровно один
+          items:
+            $ref: "#/components/schemas/ProductVariantInput"
+        values:
+          type: array
+          description: Незаполненные атрибуты можно не передавать
+          items:
+            $ref: "#/components/schemas/ProductValueInput"
+    UpdateProductRequest:
+      type: object
+      additionalProperties: false
+      required: [version, category_id, status, name_ru, unit, min_quantity, quantity_step, variants]
+      properties:
+        version:
+          type: integer
+          description: Номер версии, которую видел сотрудник
+        category_id:
+          type: string
+        status:
+          type: string
+          enum: [draft, active, archived]
+          description: Покупатель видит только active
+        name_ru:
+          type: string
+          description: От 1 до 200 символов
+        name_tg:
+          type: string
+          description: Пустая строка, если перевода нет
+        description_ru:
+          type: string
+          description: До 5000 символов, переносы строк разрешены
+        description_tg:
+          type: string
+        unit:
+          type: string
+          enum: [piece, pack, set, pair, kg, g, m, m2, m3, l]
+        min_quantity:
+          type: string
+          description: Кратно quantity_step
+          example: "1.44"
+        quantity_step:
+          type: string
+          example: "1.44"
+        variants:
+          type: array
+          description: Пока ровно один
+          items:
+            $ref: "#/components/schemas/ProductVariantInput"
+        values:
+          type: array
+          description: Незаполненные атрибуты можно не передавать
+          items:
+            $ref: "#/components/schemas/ProductValueInput"
     AttributeOption:
       type: object
       additionalProperties: false
