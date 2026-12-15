@@ -55,6 +55,16 @@ var pricePattern = regexp.MustCompile(`^[0-9]{1,8}(\.[0-9]+)?$`)
 
 // ParsePrice читает цену с точкой: "75", "75.5" или "75.50".
 func ParsePrice(text string, currency Currency) (Amount, error) {
+	price, err := ParseFee(text, currency)
+	if err == nil && !price.validPrice() {
+		return Amount{}, ErrInvalidPrice
+	}
+	return price, err
+}
+
+// ParseFee читает стоимость услуги, например доставки: как ParsePrice, но ноль
+// разрешён.
+func ParseFee(text string, currency Currency) (Amount, error) {
 	precision, ok := digits[currency]
 	if !ok {
 		return Amount{}, ErrInvalidCurrency
@@ -65,11 +75,10 @@ func ParsePrice(text string, currency Currency) (Amount, error) {
 		return Amount{}, ErrInvalidPrice
 	}
 	minor, err := strconv.ParseInt(whole+fraction+strings.Repeat("0", precision-len(fraction)), 10, 64)
-	price := Amount{Minor: minor, Currency: currency}
-	if err != nil || !price.validPrice() {
+	if err != nil || minor > maxPrice {
 		return Amount{}, ErrInvalidPrice
 	}
-	return price, nil
+	return Amount{Minor: minor, Currency: currency}, nil
 }
 
 func (a Amount) validPrice() bool { return a.Minor >= 1 && a.Minor <= maxPrice }

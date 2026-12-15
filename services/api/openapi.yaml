@@ -390,6 +390,92 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/checkout-settings:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCheckoutSettings
+      summary: Телефон магазина и способы получения заказа
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Настройки. Пока их не сохраняли, они пусты
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет или пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: saveCheckoutSettings
+      summary: Заменить телефон и способы получения заказа
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveCheckoutSettingsRequest"
+      responses:
+        "200":
+          description: Настройки сохранены
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSettings"
+        "400":
+          description: invalid_phone, unsupported_country, invalid_pickup_address (длиннее 300 символов, нет русского или пуст при включённом самовывозе), invalid_delivery_price (не число, больше 10 000 000 или не указана при включённой доставке), invalid_delivery_terms, invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет или пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/stores/{storeId}/categories:
     parameters:
       - name: storeId
@@ -1526,6 +1612,9 @@ components:
             - image_too_large
             - image_limit_reached
             - active_product_limit_reached
+            - invalid_pickup_address
+            - invalid_delivery_price
+            - invalid_delivery_terms
         attribute_id:
           type: string
           format: uuid
@@ -2228,6 +2317,64 @@ components:
         name:
           type: string
           description: От 1 до 100 символов
+    PickupSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, address_ru, address_tg]
+      properties:
+        enabled:
+          type: boolean
+        address_ru:
+          type: string
+          description: До 300 символов, обязателен при включённом самовывозе
+        address_tg:
+          type: string
+          description: Пусто, если перевода нет
+    DeliverySettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, price, terms_ru, terms_tg]
+      properties:
+        enabled:
+          type: boolean
+        price:
+          type: string
+          nullable: true
+          description: Стоимость в сомони, например 15.00. Ноль - бесплатно, null - не указана
+        terms_ru:
+          type: string
+          description: Условия доставки, до 300 символов
+        terms_tg:
+          type: string
+    SaveCheckoutSettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, pickup, delivery]
+      properties:
+        phone:
+          type: string
+          description: Телефон для покупателей, номер Таджикистана. Пусто, если не указан
+        pickup:
+          $ref: "#/components/schemas/PickupSettings"
+        delivery:
+          $ref: "#/components/schemas/DeliverySettings"
+    CheckoutSettings:
+      type: object
+      additionalProperties: false
+      required: [phone, pickup, delivery, currency, ready]
+      properties:
+        phone:
+          type: string
+        pickup:
+          $ref: "#/components/schemas/PickupSettings"
+        delivery:
+          $ref: "#/components/schemas/DeliverySettings"
+        currency:
+          type: string
+          enum: [TJS]
+        ready:
+          type: boolean
+          description: Можно ли принимать заказы. Нужны телефон и хотя бы один способ получения
     NewSession:
       type: object
       additionalProperties: false

@@ -157,6 +157,26 @@ export interface paths {
         patch: operations["updateStore"];
         trace?: never;
     };
+    "/admin/stores/{storeId}/checkout-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        /** Телефон магазина и способы получения заказа */
+        get: operations["getCheckoutSettings"];
+        /** Заменить телефон и способы получения заказа */
+        put: operations["saveCheckoutSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/stores/{storeId}/categories": {
         parameters: {
             query?: never;
@@ -448,7 +468,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms";
             /**
              * Format: uuid
              * @description Атрибут с неверным значением, только у invalid_value и value_required
@@ -853,6 +873,36 @@ export interface components {
         UpdateStoreRequest: {
             /** @description От 1 до 100 символов */
             name: string;
+        };
+        PickupSettings: {
+            enabled: boolean;
+            /** @description До 300 символов, обязателен при включённом самовывозе */
+            address_ru: string;
+            /** @description Пусто, если перевода нет */
+            address_tg: string;
+        };
+        DeliverySettings: {
+            enabled: boolean;
+            /** @description Стоимость в сомони, например 15.00. Ноль - бесплатно, null - не указана */
+            price: string | null;
+            /** @description Условия доставки, до 300 символов */
+            terms_ru: string;
+            terms_tg: string;
+        };
+        SaveCheckoutSettingsRequest: {
+            /** @description Телефон для покупателей, номер Таджикистана. Пусто, если не указан */
+            phone: string;
+            pickup: components["schemas"]["PickupSettings"];
+            delivery: components["schemas"]["DeliverySettings"];
+        };
+        CheckoutSettings: {
+            phone: string;
+            pickup: components["schemas"]["PickupSettings"];
+            delivery: components["schemas"]["DeliverySettings"];
+            /** @enum {string} */
+            currency: "TJS";
+            /** @description Можно ли принимать заказы. Нужны телефон и хотя бы один способ получения */
+            ready: boolean;
         };
         NewSession: {
             /** @description Хранится в cookie HttpOnly, в JavaScript браузера не передаётся */
@@ -1373,6 +1423,119 @@ export interface operations {
                 };
             };
             /** @description invalid_name или invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет или пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCheckoutSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Настройки. Пока их не сохраняли, они пусты */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет или пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveCheckoutSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCheckoutSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Настройки сохранены */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutSettings"];
+                };
+            };
+            /** @description invalid_phone, unsupported_country, invalid_pickup_address (длиннее 300 символов, нет русского или пуст при включённом самовывозе), invalid_delivery_price (не число, больше 10 000 000 или не указана при включённой доставке), invalid_delivery_terms, invalid_request */
             400: {
                 headers: {
                     [name: string]: unknown;

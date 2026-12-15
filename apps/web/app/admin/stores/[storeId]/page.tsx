@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { checkoutFields, getCheckoutSettings } from "../../../../lib/checkout-settings";
 import { getMessages } from "../../../../lib/language";
 import { getMyStore } from "../../../../lib/my-stores";
 import { requireSession } from "../../../../lib/session";
 import { AdminHeader } from "../../header";
+import { CheckoutForm } from "./checkout-form";
 import { SettingsForm } from "./form";
 import { StoreHeader } from "./store-header";
 
@@ -18,6 +20,10 @@ export default async function StoreSettingsPage({ params }: Props) {
   const store = (await getMyStore((await params).storeId)) ?? notFound();
   const t = await getMessages();
   const canEdit = store.permissions.includes("settings.edit");
+  const checkout =
+    canEdit && store.status === "active"
+      ? ((await getCheckoutSettings(store.id)) ?? notFound())
+      : null;
   return (
     <>
       <AdminHeader session={session} />
@@ -30,14 +36,27 @@ export default async function StoreSettingsPage({ params }: Props) {
           <p className="hint">{t.notPublishedHint}</p>
         )}
         <h2>{t.settings}</h2>
-        {canEdit && store.status === "active" ? (
-          <SettingsForm
-            // Другой магазин - другая форма, без данных прежней.
-            key={store.id}
-            csrfToken={session.csrf_token}
-            storeId={store.id}
-            name={store.name}
-          />
+        {checkout ? (
+          <>
+            <SettingsForm
+              // Другой магазин - другая форма, без данных прежней.
+              key={store.id}
+              csrfToken={session.csrf_token}
+              storeId={store.id}
+              name={store.name}
+            />
+            <h2>{t.checkoutSettings}</h2>
+            <CheckoutForm
+              key={`checkout-${store.id}`}
+              csrfToken={session.csrf_token}
+              storeId={store.id}
+              initial={{
+                fields: checkoutFields(checkout),
+                ready: checkout.ready,
+                attempt: 0,
+              }}
+            />
+          </>
         ) : (
           <p>{canEdit ? t.storeErrors.store_inactive : t.readOnly}</p>
         )}

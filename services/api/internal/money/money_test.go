@@ -42,6 +42,23 @@ func TestParsePrice(t *testing.T) {
 	}
 }
 
+// Доставка может быть бесплатной, остальные правила те же, что у цены.
+func TestParseFee(t *testing.T) {
+	for input, want := range map[string]string{"0": "0.00", "0.00": "0.00", "15": "15.00", "10000000": "10000000.00"} {
+		if got, err := ParseFee(input, TJS); err != nil || got.String() != want || got.Currency != TJS {
+			t.Errorf("ParseFee(%q) = %s, %v", input, got, err)
+		}
+	}
+	for _, input := range []string{"", "-1", "1,5", "0.001", "10000000.01"} {
+		if got, err := ParseFee(input, TJS); !errors.Is(err, ErrInvalidPrice) {
+			t.Errorf("ParseFee(%q) = %s, %v", input, got, err)
+		}
+	}
+	if _, err := ParseFee("0", "USD"); !errors.Is(err, ErrInvalidCurrency) {
+		t.Errorf("USD: %v", err)
+	}
+}
+
 func TestString(t *testing.T) {
 	for minor, want := range map[int64]string{
 		0: "0.00", 1: "0.01", 10: "0.10", 100: "1.00", 12345: "123.45", -5: "-0.05", -12345: "-123.45",

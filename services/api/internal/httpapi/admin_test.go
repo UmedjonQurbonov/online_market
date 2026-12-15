@@ -268,6 +268,14 @@ func (brokenStoreAdmin) Rename(context.Context, pgtype.UUID, pgtype.UUID, string
 	return "", errors.New("secret details")
 }
 
+func (brokenStoreAdmin) Checkout(context.Context, pgtype.UUID) (store.CheckoutSettings, error) {
+	return store.CheckoutSettings{}, errors.New("secret details")
+}
+
+func (brokenStoreAdmin) SaveCheckout(context.Context, pgtype.UUID, pgtype.UUID, store.CheckoutSettings) (store.CheckoutSettings, error) {
+	return store.CheckoutSettings{}, errors.New("secret details")
+}
+
 func TestStoreAdminDatabaseError(t *testing.T) {
 	const internal, id = `{"code":"internal"}`, "/admin/stores/00000000-0000-7000-8000-000000000000"
 	for _, admin := range []brokenStoreAdmin{{}, {getWorks: true}} {
@@ -275,5 +283,7 @@ func TestStoreAdminDatabaseError(t *testing.T) {
 		expect(t, s.call(t, "good", "GET", "/admin/stores", ""), 500, internal)
 		expect(t, s.call(t, "good", "POST", "/admin/stores", `{"name":"x","slug":"abc"}`), 500, internal)
 		expect(t, s.call(t, "good", "PATCH", id, rename), 500, internal)
+		expect(t, s.call(t, "good", "GET", id+"/checkout-settings", ""), 500, internal)
+		expect(t, s.call(t, "good", "PUT", id+"/checkout-settings", `{}`), 500, internal)
 	}
 }

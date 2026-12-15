@@ -21,6 +21,8 @@ type StoreAdmin interface {
 	Get(ctx context.Context, userID, storeID pgtype.UUID) (store.Store, error)
 	Create(ctx context.Context, userID pgtype.UUID, slug, name string) (store.Store, error)
 	Rename(ctx context.Context, userID, storeID pgtype.UUID, name string) (string, error)
+	Checkout(ctx context.Context, storeID pgtype.UUID) (store.CheckoutSettings, error)
+	SaveCheckout(ctx context.Context, userID, storeID pgtype.UUID, settings store.CheckoutSettings) (store.CheckoutSettings, error)
 }
 
 // storeHandler обрабатывает запрос к магазину, доступ к которому уже проверен.

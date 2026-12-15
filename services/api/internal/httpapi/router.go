@@ -60,6 +60,8 @@ func NewRouter(d Deps) http.Handler {
 			r.Post("/admin/stores", handleCreateStore(d.StoreAdmin))
 			r.Get("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.ViewStore, handleGetStore))
 			r.Patch("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.EditSettings, handleUpdateStore(d.StoreAdmin)))
+			r.Get("/admin/stores/{storeId}/checkout-settings", inStore(d.StoreAdmin, store.ViewStore, handleGetCheckoutSettings(d.StoreAdmin)))
+			r.Put("/admin/stores/{storeId}/checkout-settings", inStore(d.StoreAdmin, store.EditSettings, handleSaveCheckoutSettings(d.StoreAdmin)))
 
 			const categories = "/admin/stores/{storeId}/categories"
 			r.Get(categories, inStore(d.StoreAdmin, store.ViewStore, handleListCategories(d.Catalog)))
@@ -190,6 +192,10 @@ const (
 	codeImageTooLarge      = "image_too_large"
 	codeImageLimitReached  = "image_limit_reached"
 	codeActiveProductLimit = "active_product_limit_reached"
+
+	codeInvalidPickupAddress = "invalid_pickup_address"
+	codeInvalidDeliveryPrice = "invalid_delivery_price"
+	codeInvalidDeliveryTerms = "invalid_delivery_terms"
 )
 
 type errorResponse struct {

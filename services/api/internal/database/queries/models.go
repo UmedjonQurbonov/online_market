@@ -184,6 +184,19 @@ type Store struct {
 	PlanCode    string
 }
 
+type StoreCheckout struct {
+	TenantID           pgtype.UUID
+	Phone              string
+	PickupEnabled      bool
+	PickupAddressRu    string
+	PickupAddressTg    string
+	DeliveryEnabled    bool
+	DeliveryPriceMinor pgtype.Int8
+	CurrencyCode       string
+	DeliveryTermsRu    string
+	DeliveryTermsTg    string
+}
+
 type StoreMember struct {
 	TenantID  pgtype.UUID
 	UserID    pgtype.UUID
