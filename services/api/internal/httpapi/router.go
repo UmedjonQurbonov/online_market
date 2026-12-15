@@ -31,6 +31,8 @@ type Deps struct {
 	StoreAdmin  StoreAdmin
 	Catalog     Catalog
 	Stock       Stock
+	Photos      Photos
+	Files       FileOpener // nil, если файлы отдаёт само хранилище
 	Platform    Platform
 	InternalKey string
 }
@@ -44,6 +46,7 @@ func NewRouter(d Deps) http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(requireInternalKey(d.InternalKey))
 		r.Get("/public/stores/{slug}", handlePublicStore(d.Stores))
+		r.Get("/files/stores/{storeId}/products/{productId}/{imageId}/{file}", handleFile(d.Files))
 		r.Post("/auth/otp", handleSendOTP(d.OTP))
 		r.Post("/auth/otp/verify", handleVerifyOTP(d.OTP, d.Sessions))
 		r.Post("/platform/login", handlePlatformLogin(d.Platform))
@@ -72,12 +75,15 @@ func NewRouter(d Deps) http.Handler {
 			r.Delete(attribute, inStore(d.StoreAdmin, store.EditCatalog, handleDeleteAttribute(d.Catalog)))
 
 			const products = "/admin/stores/{storeId}/products"
-			r.Get(products, inStore(d.StoreAdmin, store.ViewStore, handleListProducts(d.Catalog)))
-			r.Post(products, inStore(d.StoreAdmin, store.EditCatalog, handleCreateProduct(d.Catalog)))
-			r.Get(products+"/{productId}", inStore(d.StoreAdmin, store.ViewStore, handleGetProduct(d.Catalog)))
-			r.Put(products+"/{productId}", inStore(d.StoreAdmin, store.EditCatalog, handleUpdateProduct(d.Catalog)))
+			r.Get(products, inStore(d.StoreAdmin, store.ViewStore, handleListProducts(d.Catalog, d.Photos)))
+			r.Post(products, inStore(d.StoreAdmin, store.EditCatalog, handleCreateProduct(d.Catalog, d.Photos)))
+			r.Get(products+"/{productId}", inStore(d.StoreAdmin, store.ViewStore, handleGetProduct(d.Catalog, d.Photos)))
+			r.Put(products+"/{productId}", inStore(d.StoreAdmin, store.EditCatalog, handleUpdateProduct(d.Catalog, d.Photos)))
 			r.Delete(products+"/{productId}", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteProduct(d.Catalog)))
 			r.Put("/admin/stores/{storeId}/variants/{variantId}/stock", inStore(d.StoreAdmin, store.EditCatalog, handleSetStock(d.Stock)))
+			r.Post(products+"/{productId}/images", inStore(d.StoreAdmin, store.EditCatalog, handleAddImage(d.Photos)))
+			r.Delete(products+"/{productId}/images/{imageId}", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteImage(d.Photos)))
+			r.Post(products+"/{productId}/images/{imageId}/main", inStore(d.StoreAdmin, store.EditCatalog, handleMakeImageMain(d.Photos)))
 		})
 
 		r.Group(func(r chi.Router) {
@@ -180,6 +186,9 @@ const (
 	codeStockBelowReserved = "stock_below_reserved"
 	codeUnitInUse          = "unit_in_use"
 	codeVariantReserved    = "variant_reserved"
+	codeInvalidImage       = "invalid_image"
+	codeImageTooLarge      = "image_too_large"
+	codeImageLimitReached  = "image_limit_reached"
 )
 
 type errorResponse struct {

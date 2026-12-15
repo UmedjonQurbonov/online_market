@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"maps"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -27,6 +28,7 @@ func settings(changes map[string]string) func(string) string {
 		"API_INTERNAL_KEY": keyA,
 		"OTP_SECRET":       keyB,
 		"SMS_PROVIDER":     "fake",
+		"FILES_DIR":        "var/files",
 	}
 	maps.Copy(values, changes)
 	return func(name string) string { return values[name] }
@@ -37,7 +39,8 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Addr: defaultAddr, DatabaseURL: "postgres://db", InternalKey: keyA, OTPSecret: keyB, OTPMaxPerIPHour: 20, OTPMaxPerDay: 500, PlatformAdmins: map[string]totp.Key{}}
+	want := Config{Addr: defaultAddr, DatabaseURL: "postgres://db", InternalKey: keyA, OTPSecret: keyB, OTPMaxPerIPHour: 20, OTPMaxPerDay: 500, PlatformAdmins: map[string]totp.Key{},
+		FilesDir: "var/files", FilesPublicURL: "/files/"}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("config = %+v, want %+v", cfg, want)
 	}
@@ -62,6 +65,20 @@ func TestPlatformAdmins(t *testing.T) {
 	}
 }
 
+var absoluteDir = filepath.Join(os.TempDir(), "files")
+
+func TestFilesSettings(t *testing.T) {
+	if cfg, err := Load(settings(map[string]string{"FILES_DIR": ""})); err != nil || cfg.FilesDir != defaultFilesDir {
+		t.Errorf("default dir: %q, %v", cfg.FilesDir, err)
+	}
+	for _, url := range []string{"/files/", "https://cdn.example/market/", "http://127.0.0.1:9000/"} {
+		cfg, err := Load(settings(map[string]string{"FILES_PUBLIC_URL": url}))
+		if err != nil || cfg.FilesPublicURL != url {
+			t.Errorf("%s: %+v, %v", url, cfg.FilesPublicURL, err)
+		}
+	}
+}
+
 func TestLoadRejects(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -79,8 +96,8 @@ func TestLoadRejects(t *testing.T) {
 		{"daily limit is not a number", map[string]string{"OTP_MAX_PER_DAY": "many"}, "OTP_MAX_PER_DAY"},
 		{"no sms provider", map[string]string{"SMS_PROVIDER": ""}, "SMS_PROVIDER"},
 		{"unknown sms provider", map[string]string{"SMS_PROVIDER": "real"}, "SMS_PROVIDER"},
-		{"fake sms in production", map[string]string{"APP_ENV": "production"}, "SMS_PROVIDER=fake"},
-		{"fake sms, env not set", map[string]string{"APP_ENV": ""}, "SMS_PROVIDER=fake"},
+		{"fake sms in production", map[string]string{"APP_ENV": "production", "FILES_DIR": absoluteDir}, "SMS_PROVIDER=fake"},
+		{"fake sms, env not set", map[string]string{"APP_ENV": "", "FILES_DIR": absoluteDir}, "SMS_PROVIDER=fake"},
 		{"dev internal key in production", map[string]string{"APP_ENV": "production", "API_INTERNAL_KEY": "dev-" + keyA}, "API_INTERNAL_KEY"},
 		{"dev otp secret in production", map[string]string{"APP_ENV": "production", "OTP_SECRET": "dev-" + keyB}, "OTP_SECRET"},
 		{"admin without key", map[string]string{"PLATFORM_ADMINS": "+992900000001"}, "entry 1"},
@@ -91,6 +108,11 @@ func TestLoadRejects(t *testing.T) {
 		{"trailing comma", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA + ","}, "entry 2"},
 		{"same admin twice", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA + ",900000001:" + totpB}, "entry 2 repeats"},
 		{"same key twice", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA + ",900000002:" + totpA}, "entry 2 repeats"},
+		{"no files dir in production", map[string]string{"APP_ENV": "production", "FILES_DIR": ""}, "FILES_DIR must be an absolute path"},
+		{"relative files dir in production", map[string]string{"APP_ENV": "production"}, "FILES_DIR must be an absolute path"},
+		{"script files url", map[string]string{"FILES_PUBLIC_URL": "javascript:alert(1)//"}, "FILES_PUBLIC_URL"},
+		{"files url without scheme", map[string]string{"FILES_PUBLIC_URL": "//evil.example/"}, "FILES_PUBLIC_URL"},
+		{"plain http files url in production", map[string]string{"APP_ENV": "production", "FILES_DIR": absoluteDir, "FILES_PUBLIC_URL": "http://cdn.example/"}, "FILES_PUBLIC_URL"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Load(settings(tc.changes))

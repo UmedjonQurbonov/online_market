@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "dev": "concurrently --kill-others --names api,web \"npm run dev:api\" \"npm run dev:web\"",
-    "dev:api": "dotenv -- go -C services/api run ./cmd/api",
+    "dev:api": "dotenv -- go -C services/api run -tags nodynamic ./cmd/api",
     "dev:web": "dotenv -- npm run dev --workspace apps/web",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
@@ -21,11 +21,11 @@
     "generate": "go -C services/api tool -modfile=tools.mod sqlc generate && npm run generate --workspace packages/api-client",
     "generate:check": "go -C services/api tool -modfile=tools.mod sqlc diff && npm run generate:check --workspace packages/api-client",
     "build": "npm run build:api && npm run build:web",
-    "build:api": "go -C services/api build -o bin/ ./cmd/api",
+    "build:api": "go -C services/api build -tags nodynamic -o bin/ ./cmd/api",
     "build:web": "npm run build --workspace apps/web",
-    "lint": "go -C services/api vet ./... && npm run lint --workspace apps/web",
+    "lint": "go -C services/api vet -tags nodynamic ./... && npm run lint --workspace apps/web",
     "typecheck": "npm run typecheck --workspace apps/web",
-    "test": "dotenv -- go -C services/api test -count=1 ./... && npm run test --workspace apps/web",
+    "test": "dotenv -- go -C services/api test -tags nodynamic -count=1 ./... && npm run test --workspace apps/web",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "devDependencies": {

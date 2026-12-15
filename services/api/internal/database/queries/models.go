@@ -114,6 +114,16 @@ type ProductAttributeValue struct {
 	VariantID   pgtype.UUID
 }
 
+type ProductImage struct {
+	TenantID  pgtype.UUID
+	ID        pgtype.UUID
+	ProductID pgtype.UUID
+	Position  int32
+	Width     int32
+	Height    int32
+	CreatedAt pgtype.Timestamptz
+}
+
 type ProductVariant struct {
 	ID            pgtype.UUID
 	TenantID      pgtype.UUID

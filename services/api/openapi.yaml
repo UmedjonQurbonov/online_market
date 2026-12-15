@@ -54,6 +54,60 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /files/stores/{storeId}/products/{productId}/{imageId}/{file}:
+    get:
+      operationId: getFile
+      summary: Файл фотографии из локального хранилища
+      description: >-
+        Только при локальном хранилище (ADR-008). Фотографии товаров публичны,
+        сессия не нужна. Адрес не меняется вместе с файлом, ответ можно хранить в
+        кэше бессрочно.
+      security:
+        - internalKey: []
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: imageId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [thumb.webp, card.webp, full.webp]
+      responses:
+        "200":
+          description: Файл WebP
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Файла нет (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /auth/otp:
     post:
       operationId: sendOtp
@@ -1042,6 +1096,180 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/products/{productId}/images:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addProductImage
+      summary: Загрузить фотографию товара
+      description: >-
+        Тело запроса - сам файл JPEG, PNG или WebP до 10 МБ. Формат определяется
+        по содержимому, Content-Type не учитывается. Сервер удаляет метаданные и
+        сохраняет WebP трёх размеров. Фотография добавляется последней.
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Фотография добавлена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductImage"
+        "400":
+          description: Не JPEG, PNG или WebP либо файл испорчен (invalid_image), invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или товара нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: У товара уже 10 фотографий (image_limit_reached)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: Файл больше 10 МБ, картинка больше 40 мегапикселей или сторона больше 10000 точек (image_too_large)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/products/{productId}/images/{imageId}:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: imageId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteProductImage
+      summary: Удалить фотографию товара
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Фотография удалена
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина, товара или фотографии нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/products/{productId}/images/{imageId}/main:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: imageId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: makeProductImageMain
+      summary: Сделать фотографию главной
+      description: Фотография встаёт первой, порядок остальных не меняется
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "200":
+          description: Новый порядок фотографий
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductImageList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина, товара или фотографии нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/stores/{storeId}/variants/{variantId}/stock:
     parameters:
       - name: storeId
@@ -1294,6 +1522,9 @@ components:
             - stock_below_reserved
             - unit_in_use
             - variant_reserved
+            - invalid_image
+            - image_too_large
+            - image_limit_reached
         attribute_id:
           type: string
           format: uuid
@@ -1457,7 +1688,7 @@ components:
     ProductSummary:
       type: object
       additionalProperties: false
-      required: [translated, id, category_id, status, name_ru, name_tg, unit, variants]
+      required: [translated, id, category_id, status, name_ru, name_tg, unit, variants, main_image]
       properties:
         translated:
           type: boolean
@@ -1485,6 +1716,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProductVariant"
+        main_image:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrls"
+          nullable: true
+          description: Главная фотография, null - фотографий нет
     ProductList:
       type: object
       additionalProperties: false
@@ -1528,7 +1764,7 @@ components:
     Product:
       type: object
       additionalProperties: false
-      required: [translated, id, category_id, version, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step, variants, values]
+      required: [translated, id, category_id, version, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step, variants, values, images, main_image]
       properties:
         translated:
           type: boolean
@@ -1575,6 +1811,53 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProductValue"
+        main_image:
+          allOf:
+            - $ref: "#/components/schemas/ImageUrls"
+          nullable: true
+          description: То же, что первая фотография в images
+        images:
+          type: array
+          description: По порядку, первая - главная. Не больше 10. Меняются отдельными запросами
+          items:
+            $ref: "#/components/schemas/ProductImage"
+    ImageUrls:
+      type: object
+      additionalProperties: false
+      required: [thumb, card, full]
+      description: Адреса WebP для браузера. Длинная сторона - до 160, 600 и 1600 точек
+      properties:
+        thumb:
+          type: string
+          example: /files/stores/0190.../products/0190.../4c1d.../thumb.webp
+        card:
+          type: string
+        full:
+          type: string
+    ProductImage:
+      type: object
+      additionalProperties: false
+      required: [id, width, height, urls]
+      properties:
+        id:
+          type: string
+          format: uuid
+        width:
+          type: integer
+          description: Ширина full
+        height:
+          type: integer
+        urls:
+          $ref: "#/components/schemas/ImageUrls"
+    ProductImageList:
+      type: object
+      additionalProperties: false
+      required: [images]
+      properties:
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductImage"
     ProductVariantInput:
       type: object
       additionalProperties: false

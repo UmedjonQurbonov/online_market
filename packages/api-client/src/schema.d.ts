@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/files/stores/{storeId}/products/{productId}/{imageId}/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Файл фотографии из локального хранилища
+         * @description Только при локальном хранилище (ADR-008). Фотографии товаров публичны, сессия не нужна. Адрес не меняется вместе с файлом, ответ можно хранить в кэше бессрочно.
+         */
+        get: operations["getFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/otp": {
         parameters: {
             query?: never;
@@ -290,6 +310,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/stores/{storeId}/products/{productId}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Загрузить фотографию товара
+         * @description Тело запроса - сам файл JPEG, PNG или WebP до 10 МБ. Формат определяется по содержимому, Content-Type не учитывается. Сервер удаляет метаданные и сохраняет WebP трёх размеров. Фотография добавляется последней.
+         */
+        post: operations["addProductImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{storeId}/products/{productId}/images/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Удалить фотографию товара */
+        delete: operations["deleteProductImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{storeId}/products/{productId}/images/{imageId}/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Сделать фотографию главной
+         * @description Фотография встаёт первой, порядок остальных не меняется
+         */
+        post: operations["makeProductImageMain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/stores/{storeId}/variants/{variantId}/stock": {
         parameters: {
             query?: never;
@@ -360,7 +448,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "invalid_image" | "image_too_large" | "image_limit_reached";
             /**
              * Format: uuid
              * @description Атрибут с неверным значением, только у invalid_value и value_required
@@ -477,6 +565,8 @@ export interface components {
             /** @enum {string} */
             unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
             variants: components["schemas"]["ProductVariant"][];
+            /** @description Главная фотография, null - фотографий нет */
+            main_image: components["schemas"]["ImageUrls"] | null;
         };
         ProductList: {
             products: components["schemas"]["ProductSummary"][];
@@ -530,6 +620,28 @@ export interface components {
             quantity_step: string;
             variants: components["schemas"]["ProductVariant"][];
             values: components["schemas"]["ProductValue"][];
+            /** @description То же, что первая фотография в images */
+            main_image: components["schemas"]["ImageUrls"] | null;
+            /** @description По порядку, первая - главная. Не больше 10. Меняются отдельными запросами */
+            images: components["schemas"]["ProductImage"][];
+        };
+        /** @description Адреса WebP для браузера. Длинная сторона - до 160, 600 и 1600 точек */
+        ImageUrls: {
+            /** @example /files/stores/0190.../products/0190.../4c1d.../thumb.webp */
+            thumb: string;
+            card: string;
+            full: string;
+        };
+        ProductImage: {
+            /** Format: uuid */
+            id: string;
+            /** @description Ширина full */
+            width: number;
+            height: number;
+            urls: components["schemas"]["ImageUrls"];
+        };
+        ProductImageList: {
+            images: components["schemas"]["ProductImage"][];
         };
         ProductVariantInput: {
             /** @description Пусто у нового варианта */
@@ -867,6 +979,50 @@ export interface operations {
             };
             401: components["responses"]["InvalidInternalKey"];
             /** @description Магазина нет, он не опубликован или заблокирован */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+                imageId: string;
+                file: "thumb.webp" | "card.webp" | "full.webp";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Файл WebP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Файла нет (not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2137,6 +2293,190 @@ export interface operations {
             };
             /** @description У варианта товара есть активный резерв (variant_reserved) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Фотография добавлена */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImage"];
+                };
+            };
+            /** @description Не JPEG, PNG или WebP либо файл испорчен (invalid_image), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина или товара нет либо пользователь не состоит в магазине (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description У товара уже 10 фотографий (image_limit_reached) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Файл больше 10 МБ, картинка больше 40 мегапикселей или сторона больше 10000 точек (image_too_large) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Фотография удалена */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина, товара или фотографии нет либо пользователь не состоит в магазине (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    makeProductImageMain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                productId: string;
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Новый порядок фотографий */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImageList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина, товара или фотографии нет либо пользователь не состоит в магазине (not_found) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

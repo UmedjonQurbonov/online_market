@@ -82,6 +82,11 @@ func TestAppRoleCannotRewriteIdentity(t *testing.T) {
 		"UPDATE stock_reservations SET variant_id = uuidv7()",
 		"UPDATE stock_reservations SET expires_at = 'infinity'",
 		"DELETE FROM stock_reservations",
+		// Фото переносят только строкой в базе и файлом вместе: у строки меняется
+		// лишь порядок.
+		"UPDATE product_images SET product_id = uuidv7()",
+		"UPDATE product_images SET id = uuidv7()",
+		"UPDATE product_images SET width = 1",
 	} {
 		if _, err := db.App.Pool().Exec(t.Context(), sql); pgError(err).Code != insufficientPrivilege {
 			t.Errorf("%s: error = %v, want %s", sql, err, insufficientPrivilege)

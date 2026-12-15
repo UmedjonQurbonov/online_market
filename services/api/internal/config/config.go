@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 
 const (
 	defaultAddr     = "127.0.0.1:8090"
+	defaultFilesDir = "var/files" // только в разработке
 	minSecretLength = 32
 	// devPrefix отмечает секреты из .env.example. Они лежат в публичном
 	// репозитории, поэтому в production не принимаются.
@@ -30,6 +32,10 @@ type Config struct {
 	OTPMaxPerDay    int32
 	// PlatformAdmins - ключи приложений-аутентификаторов по номерам супер-админов.
 	PlatformAdmins map[string]totp.Key
+	// FilesDir - каталог локального хранилища файлов (ADR-008).
+	FilesDir string
+	// FilesPublicURL - начало адреса файлов для браузера.
+	FilesPublicURL string
 }
 
 // Load читает и проверяет настройки. Без APP_ENV действуют правила production:
@@ -68,6 +74,10 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	if cfg.PlatformAdmins, err = platformAdmins(getenv("PLATFORM_ADMINS")); err != nil {
+		return Config{}, err
+	}
+
+	if cfg.FilesDir, cfg.FilesPublicURL, err = filesSettings(getenv, production); err != nil {
 		return Config{}, err
 	}
 
@@ -131,4 +141,30 @@ func secret(getenv func(string) string, name string, production bool) (string, e
 		return "", fmt.Errorf("%s from .env.example is not allowed in production (set APP_ENV=development for local work)", name)
 	}
 	return value, nil
+}
+
+// filesSettings читает настройки локального хранилища. Относительный каталог
+// считается от рабочего каталога API. В production нужен абсолютный: место
+// хранения не должно зависеть от того, откуда запущен процесс.
+// TODO(stage-10): настройки S3 вместо каталога.
+func filesSettings(getenv func(string) string, production bool) (dir, publicURL string, err error) {
+	dir = getenv("FILES_DIR")
+	if dir == "" && !production {
+		dir = defaultFilesDir
+	}
+	if production && !filepath.IsAbs(dir) {
+		return "", "", errors.New("FILES_DIR must be an absolute path in production")
+	}
+	publicURL = getenv("FILES_PUBLIC_URL")
+	if publicURL == "" {
+		publicURL = "/files/"
+	}
+	if !strings.HasPrefix(publicURL, "/") && !strings.HasPrefix(publicURL, "https://") &&
+		(production || !strings.HasPrefix(publicURL, "http://")) {
+		return "", "", fmt.Errorf("FILES_PUBLIC_URL must start with / or https://, got %q", publicURL)
+	}
+	if strings.HasPrefix(publicURL, "//") {
+		return "", "", fmt.Errorf("FILES_PUBLIC_URL must start with / or https://, got %q", publicURL)
+	}
+	return dir, publicURL, nil
 }

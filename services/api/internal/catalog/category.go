@@ -62,10 +62,31 @@ type Database interface {
 }
 
 // Service работает с каталогом.
-type Service struct{ db Database }
+type Service struct {
+	db         Database
+	imageFiles ImageFiles
+}
+
+// ImageFiles удаляет файлы фотографий удалённого товара (пакет photos).
+type ImageFiles interface {
+	RemoveFiles(ctx context.Context, storeID, productID pgtype.UUID, imageIDs []pgtype.UUID)
+}
+
+// ServiceOption - необязательная зависимость сервиса.
+type ServiceOption func(*Service)
+
+// WithImageFiles подключает удаление файлов фотографий. Без него удаляются
+// только строки в базе.
+func WithImageFiles(f ImageFiles) ServiceOption { return func(s *Service) { s.imageFiles = f } }
 
 // NewService создаёт сервис.
-func NewService(db Database) *Service { return &Service{db: db} }
+func NewService(db Database, options ...ServiceOption) *Service {
+	s := &Service{db: db}
+	for _, o := range options {
+		o(s)
+	}
+	return s
+}
 
 // Categories возвращает все категории магазина по алфавиту русских названий.
 func (s *Service) Categories(ctx context.Context, storeID pgtype.UUID) ([]Category, error) {

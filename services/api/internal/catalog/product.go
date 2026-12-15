@@ -99,6 +99,15 @@ type Product struct {
 	ProductInput
 	// Translated - есть таджикское название и, если есть описание, таджикское описание.
 	Translated bool
+	// Images - фотографии по порядку, первая - главная. В списке товаров - только
+	// главная. Меняются отдельно от товара (пакет photos).
+	Images []Image
+}
+
+// Image - фотография товара, размеры самой большой версии.
+type Image struct {
+	ID            pgtype.UUID
+	Width, Height int32
 }
 
 // ProductFilter - отбор в списке. Пустое поле не действует.
@@ -145,7 +154,10 @@ func (s *Service) Products(ctx context.Context, storeID pgtype.UUID, filter Prod
 					Quantity: quantity.Rule{Unit: quantity.Unit(row.Unit)},
 				}}
 		}
-		return loadVariants(ctx, q, products)
+		if err := loadVariants(ctx, q, products); err != nil {
+			return err
+		}
+		return loadMainImages(ctx, q, products)
 	})
 	return products, more, err
 }
@@ -246,6 +258,7 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 		if old.Version != version {
 			return ErrProductChanged
 		}
+		updated.Images = old.Images
 		if err := checkStock(ctx, q, old, &updated); err != nil {
 			return err
 		}
@@ -290,10 +303,12 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 	return updated, nil
 }
 
-// DeleteProduct удаляет товар с вариантами и значениями атрибутов.
+// DeleteProduct удаляет товар с вариантами, значениями атрибутов и
+// фотографиями. Файлы фотографий удаляются после фиксации транзакции.
 // TODO(stage-6): товар, который есть в заказе, удалить нельзя.
 func (s *Service) DeleteProduct(ctx context.Context, userID, storeID, id pgtype.UUID) error {
-	return s.change(ctx, storeID, func(q *queries.Queries, _ tree) error {
+	var imageIDs []pgtype.UUID
+	err := s.change(ctx, storeID, func(q *queries.Queries, _ tree) error {
 		if err := q.LockProduct(ctx, id); err != nil {
 			return fmt.Errorf("lock product: %w", err)
 		}
@@ -304,6 +319,9 @@ func (s *Service) DeleteProduct(ctx context.Context, userID, storeID, id pgtype.
 		if err := checkStock(ctx, q, old, nil); err != nil {
 			return err
 		}
+		for _, image := range old.Images {
+			imageIDs = append(imageIDs, image.ID)
+		}
 		if err := q.DeleteProduct(ctx, id); err != nil {
 			return fmt.Errorf("delete product: %w", err)
 		}
@@ -313,6 +331,13 @@ func (s *Service) DeleteProduct(ctx context.Context, userID, storeID, id pgtype.
 		}
 		return audit.Record(ctx, q, audit.Entry{UserID: userID, Action: audit.ProductDelete, ObjectID: id, Changes: changes})
 	})
+	if err != nil {
+		return err
+	}
+	if len(imageIDs) > 0 && s.imageFiles != nil {
+		s.imageFiles.RemoveFiles(context.WithoutCancel(ctx), storeID, id, imageIDs)
+	}
+	return nil
 }
 
 // fields - содержимое товара для сравнения и аудит-лога.
@@ -508,7 +533,32 @@ func loadProduct(ctx context.Context, q *queries.Queries, id pgtype.UUID) (Produ
 	if one[0].Values, err = loadValues(ctx, q, id); err != nil {
 		return Product{}, err
 	}
+	rows, err := q.ListImages(ctx, id)
+	if err != nil {
+		return Product{}, fmt.Errorf("list images: %w", err)
+	}
+	for _, row := range rows {
+		one[0].Images = append(one[0].Images, Image{ID: row.ID, Width: row.Width, Height: row.Height})
+	}
 	return one[0], nil
+}
+
+// loadMainImages заполняет главную фотографию товаров списка.
+func loadMainImages(ctx context.Context, q *queries.Queries, products []Product) error {
+	ids := make([]pgtype.UUID, len(products))
+	for i, p := range products {
+		ids[i] = p.ID
+	}
+	rows, err := q.MainImages(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("main images: %w", err)
+	}
+	for _, row := range rows {
+		if i := slices.IndexFunc(products, func(p Product) bool { return p.ID == row.ProductID }); i >= 0 {
+			products[i].Images = []Image{{ID: row.ID}}
+		}
+	}
+	return nil
 }
 
 // loadVariants заполняет варианты товаров.

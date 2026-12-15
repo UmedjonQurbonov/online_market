@@ -9,14 +9,18 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/config"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
+	imageproc "github.com/UmedjonQurbonov/online_market/services/api/internal/images"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/photos"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/platform"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
@@ -48,6 +52,21 @@ func run() error {
 	}
 	defer db.Close()
 
+	if err := imageproc.CheckCodec(); err != nil {
+		return err
+	}
+	// TODO(stage-10): драйвер S3 в production.
+	storage, err := files.NewLocal(cfg.FilesDir, cfg.FilesPublicURL)
+	if err != nil {
+		return err
+	}
+	defer storage.Close()
+	if dir, err := filepath.Abs(cfg.FilesDir); err == nil {
+		slog.Info("files stored locally", "dir", dir)
+	}
+	// Одновременно обрабатываются 2 фото: каждое занимает до ~170 МБ памяти (ADR-008).
+	images := photos.NewService(db, storage, imageproc.NewProcessor(2))
+
 	// config.Load допускает этот провайдер только в разработке.
 	codes := otp.NewService(db, sms.Fake{Out: os.Stdout}, cfg.OTPSecret, otp.Limits{
 		PerNetworkHour: cfg.OTPMaxPerIPHour,
@@ -62,8 +81,10 @@ func run() error {
 			OTP:         codes,
 			Sessions:    session.NewService(db, session.User),
 			StoreAdmin:  store.NewService(db),
-			Catalog:     catalog.NewService(db),
+			Catalog:     catalog.NewService(db, catalog.WithImageFiles(images)),
 			Stock:       stock.NewService(db),
+			Photos:      images,
+			Files:       storage,
 			Platform:    platform.NewService(cfg.PlatformAdmins, codes, session.NewService(db, session.Platform), db),
 			InternalKey: cfg.InternalKey,
 		}),

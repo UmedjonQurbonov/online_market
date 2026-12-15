@@ -11,3 +11,5 @@ next-env.d.ts
 
 # Go
 /services/api/bin/
+# Локальное хранилище файлов (FILES_DIR)
+/services/api/var/

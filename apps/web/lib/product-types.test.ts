@@ -23,6 +23,8 @@ const product: Product = {
   min_quantity: "1.44",
   quantity_step: "1.44",
   translated: false,
+  main_image: null,
+  images: [],
   variants: [
     { id: "v1", sku: "PL-1", price: "89.90", old_price: "100.00", currency: "TJS", values: [], on_hand: "0", reserved: "0" },
   ],

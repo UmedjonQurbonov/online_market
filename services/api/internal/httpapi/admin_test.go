@@ -12,6 +12,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/images"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/photos"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/stock"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
@@ -31,14 +34,23 @@ type shop struct {
 	sessions *session.Service
 	a, b     string // ID магазинов, оба не опубликованы
 	phones   int
+	files    string // каталог локального хранилища
 }
 
 func newShop(t *testing.T) *shop {
 	t.Helper()
 	db := testdb.New(t)
-	s := &shop{db: db, sessions: session.NewService(db.App, session.User)}
+	s := &shop{db: db, sessions: session.NewService(db.App, session.User), files: t.TempDir()}
+	storage, err := files.NewLocal(s.files, "/files/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { storage.Close() })
+	photoService := photos.NewService(db.App, storage, images.NewProcessor(2))
 	s.router = NewRouter(Deps{
-		DB: db.App, Sessions: s.sessions, StoreAdmin: store.NewService(db.App), Catalog: catalog.NewService(db.App), Stock: stock.NewService(db.App), InternalKey: testInternalKey,
+		DB: db.App, Sessions: s.sessions, StoreAdmin: store.NewService(db.App),
+		Catalog: catalog.NewService(db.App, catalog.WithImageFiles(photoService)), Stock: stock.NewService(db.App),
+		Photos: photoService, Files: storage, InternalKey: testInternalKey,
 	})
 	for slug, id := range map[string]*string{"store-a": &s.a, "store-b": &s.b} {
 		err := db.Owner.QueryRow(t.Context(), "INSERT INTO stores (slug, name) VALUES ($1, $1) RETURNING id::text", slug).Scan(id)

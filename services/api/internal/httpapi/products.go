@@ -55,13 +55,20 @@ type productSummary struct {
 	Unit       quantity.Unit         `json:"unit"`
 	Variants   []variantResponse     `json:"variants"`
 	Translated bool                  `json:"translated"`
+	MainImage  *imageURLs            `json:"main_image"` // null, если фото нет
 }
 
-func newProductSummary(p catalog.Product) productSummary {
-	return productSummary{
+// newProductSummary - товар в списке. Фото строятся для магазина storeID.
+func newProductSummary(p catalog.Product, photos Photos, storeID pgtype.UUID) productSummary {
+	summary := productSummary{
 		ID: p.ID, CategoryID: p.CategoryID, Status: p.Status, NameRU: p.NameRU, NameTG: p.NameTG,
 		Unit: p.Quantity.Unit, Variants: newVariantResponses(p.Variants), Translated: p.Translated,
 	}
+	if len(p.Images) > 0 {
+		urls := urlsOf(photos, storeID, p.ID, p.Images[0].ID)
+		summary.MainImage = &urls
+	}
+	return summary
 }
 
 type productListResponse struct {
@@ -77,22 +84,24 @@ type productResponse struct {
 	MinQuantity   decimal.Decimal `json:"min_quantity"`
 	QuantityStep  decimal.Decimal `json:"quantity_step"`
 	Values        []catalog.Value `json:"values"`
+	Images        []imageResponse `json:"images"`
 }
 
-func newProductResponse(p catalog.Product) productResponse {
+func newProductResponse(p catalog.Product, photos Photos, storeID pgtype.UUID) productResponse {
 	values := make([]catalog.Value, len(p.Values))
 	for i, v := range p.Values {
 		v.OptionIDs = append([]pgtype.UUID{}, v.OptionIDs...) // [] вместо null
 		values[i] = v
 	}
 	return productResponse{
-		productSummary: newProductSummary(p), Version: p.Version, DescriptionRU: p.DescriptionRU, DescriptionTG: p.DescriptionTG,
+		productSummary: newProductSummary(p, photos, storeID), Version: p.Version, DescriptionRU: p.DescriptionRU, DescriptionTG: p.DescriptionTG,
 		MinQuantity: p.Quantity.Min, QuantityStep: p.Quantity.Step, Values: values,
+		Images: newImageResponses(photos, storeID, p.ID, p.Images),
 	}
 }
 
 // handleListProducts отдаёт страницу товаров. Фильтры передаются в адресе.
-func handleListProducts(catalogs Catalog) storeHandler {
+func handleListProducts(catalogs Catalog, photos Photos) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		query := r.URL.Query()
 		filter := catalog.ProductFilter{
@@ -119,7 +128,7 @@ func handleListProducts(catalogs Catalog) storeHandler {
 		}
 		response := productListResponse{Products: make([]productSummary, len(products))}
 		for i, p := range products {
-			response.Products[i] = newProductSummary(p)
+			response.Products[i] = newProductSummary(p, photos, current.ID)
 		}
 		if more {
 			response.NextCursor = &products[len(products)-1].ID
@@ -128,7 +137,7 @@ func handleListProducts(catalogs Catalog) storeHandler {
 	}
 }
 
-func handleGetProduct(catalogs Catalog) storeHandler {
+func handleGetProduct(catalogs Catalog, photos Photos) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		id, ok := pathID(w, r, "productId")
 		if !ok {
@@ -139,7 +148,7 @@ func handleGetProduct(catalogs Catalog) storeHandler {
 			writeCatalogError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, newProductResponse(found))
+		writeJSON(w, http.StatusOK, newProductResponse(found, photos, current.ID))
 	}
 }
 
@@ -258,7 +267,7 @@ func (v valueRequest) value() (catalog.Value, error) {
 	return value, nil
 }
 
-func handleCreateProduct(catalogs Catalog) storeHandler {
+func handleCreateProduct(catalogs Catalog, photos Photos) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		var body productRequest
 		if !readJSON(w, r, maxProductBody, &body) {
@@ -274,11 +283,11 @@ func handleCreateProduct(catalogs Catalog) storeHandler {
 			writeCatalogError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusCreated, newProductResponse(created))
+		writeJSON(w, http.StatusCreated, newProductResponse(created, photos, current.ID))
 	}
 }
 
-func handleUpdateProduct(catalogs Catalog) storeHandler {
+func handleUpdateProduct(catalogs Catalog, photos Photos) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		id, ok := pathID(w, r, "productId")
 		if !ok {
@@ -298,7 +307,7 @@ func handleUpdateProduct(catalogs Catalog) storeHandler {
 			writeCatalogError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, newProductResponse(updated))
+		writeJSON(w, http.StatusOK, newProductResponse(updated, photos, current.ID))
 	}
 }
 
