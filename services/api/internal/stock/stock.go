@@ -171,28 +171,93 @@ func Reserve(ctx context.Context, q *queries.Queries, key string, lines []Line, 
 // Release освобождает активные резервы запроса key, например при отмене заказа.
 // Повторный вызов ничего не меняет.
 func (s *Service) Release(ctx context.Context, storeID pgtype.UUID, key string) error {
-	return s.finish(ctx, storeID, key, "released")
+	return s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error { return Release(ctx, queries.New(tx), key) })
+}
+
+// Release - то же в транзакции вызывающего кода.
+func Release(ctx context.Context, q *queries.Queries, key string) error {
+	return finish(ctx, q, key, "released")
 }
 
 // Complete списывает активные резервы запроса key с остатка: товар отдан
 // покупателю. Повторный вызов ничего не меняет.
 func (s *Service) Complete(ctx context.Context, storeID pgtype.UUID, key string) error {
-	return s.finish(ctx, storeID, key, "completed")
+	return s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error { return Complete(ctx, queries.New(tx), key) })
 }
 
-func (s *Service) finish(ctx context.Context, storeID pgtype.UUID, key, status string) error {
-	return s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
-		q := queries.New(tx)
-		rows, err := q.FinishReservations(ctx, queries.FinishReservationsParams{RequestKey: key, Status: status})
-		if err != nil {
-			return fmt.Errorf("finish reservations: %w", err)
-		}
-		finished := make([]Line, len(rows))
-		for i, row := range rows {
-			finished[i] = Line{VariantID: row.VariantID, Quantity: *decimal.FromNumeric(row.Quantity)}
-		}
-		return giveBack(ctx, q, finished, status == "completed")
+// Complete - то же в транзакции вызывающего кода.
+func Complete(ctx context.Context, q *queries.Queries, key string) error {
+	return finish(ctx, q, key, "completed")
+}
+
+func finish(ctx context.Context, q *queries.Queries, key, status string) error {
+	rows, err := q.FinishReservations(ctx, queries.FinishReservationsParams{RequestKey: key, Status: status})
+	if err != nil {
+		return fmt.Errorf("finish reservations: %w", err)
+	}
+	finished := make([]Line, len(rows))
+	for i, row := range rows {
+		finished[i] = Line{VariantID: row.VariantID, Quantity: *decimal.FromNumeric(row.Quantity)}
+	}
+	return giveBack(ctx, q, finished, status == "completed")
+}
+
+// KeepLine - строка резерва и единица, в которой её заказали.
+type KeepLine struct {
+	Line
+	Unit quantity.Unit
+}
+
+// Keep делает резерв запроса key бессрочным. Строки, резерв которых уже
+// освобождён, резервируются заново. missing - строки, на которые не хватило, и
+// сколько их доступно: тогда транзакцию нужно откатить. Вызывается после
+// ReleaseExpired.
+//
+// Минимум и шаг товара не проверяются: они могли измениться после заказа. Если
+// изменилась единица или вариант удалён, прежнее количество зарезервировать
+// нельзя, и доступно ноль.
+func Keep(ctx context.Context, q *queries.Queries, key string, lines []KeepLine) (missing map[pgtype.UUID]decimal.Decimal, err error) {
+	kept, err := q.KeepReservations(ctx, key)
+	if err != nil {
+		return nil, fmt.Errorf("keep reservations: %w", err)
+	}
+	lines = slices.SortedFunc(slices.Values(lines), func(a, b KeepLine) int {
+		return bytes.Compare(a.VariantID.Bytes[:], b.VariantID.Bytes[:])
 	})
+	missing = map[pgtype.UUID]decimal.Decimal{}
+	for _, line := range lines {
+		if slices.Contains(kept, line.VariantID) {
+			continue
+		}
+		variant, err := getVariant(ctx, q, line.VariantID)
+		if errors.Is(err, ErrNotFound) || (err == nil && variant.rule.Unit != line.Unit) {
+			missing[line.VariantID] = 0
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		reserved, err := q.ReserveStock(ctx, queries.ReserveStockParams{VariantID: line.VariantID, Quantity: decimal.ToNumeric(&line.Quantity)})
+		if err != nil {
+			return nil, fmt.Errorf("reserve stock: %w", err)
+		}
+		if reserved == 0 {
+			row, err := q.GetStock(ctx, line.VariantID)
+			if err != nil {
+				return nil, fmt.Errorf("get stock: %w", err)
+			}
+			missing[line.VariantID] = *decimal.FromNumeric(row.OnHand) - *decimal.FromNumeric(row.Reserved)
+			continue
+		}
+		restored, err := q.RestoreReservation(ctx, queries.RestoreReservationParams{RequestKey: key, VariantID: line.VariantID})
+		if err != nil {
+			return nil, fmt.Errorf("restore reservation: %w", err)
+		}
+		if restored != 1 {
+			return nil, fmt.Errorf("stock: no released reservation of %s", line.VariantID)
+		}
+	}
+	return missing, nil
 }
 
 // ReleaseExpired освобождает резервы магазина, срок которых истёк к now, и

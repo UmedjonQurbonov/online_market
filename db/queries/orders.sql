@@ -80,8 +80,74 @@ INSERT INTO order_lines (
 );
 
 -- name: RecordOrderStatus :exec
-INSERT INTO order_status_history (tenant_id, order_id, old_status, new_status, user_id)
-VALUES (current_tenant_id(), @order_id, @old_status, @new_status, @user_id);
+INSERT INTO order_status_history (tenant_id, order_id, old_status, new_status, user_id, reason)
+VALUES (current_tenant_id(), @order_id, @old_status, @new_status, @user_id, @reason);
 
 -- name: CreateOrderLink :exec
 INSERT INTO order_links (token_hash, tenant_id, order_id) VALUES (@token_hash, current_tenant_id(), @order_id);
+
+-- name: ListOrders :many
+-- Сначала новые. Пустой фильтр не действует. Ключ резерва - как reservationKey в Go.
+SELECT o.id, o.number, o.status, o.created_at, o.customer_name, o.customer_phone, o.method, o.total_minor, o.currency_code,
+       (SELECT count(*) FROM order_lines l WHERE l.tenant_id = o.tenant_id AND l.order_id = o.id) AS line_count,
+       (o.status = 'new' AND NOT EXISTS (
+           SELECT FROM stock_reservations r
+           WHERE r.tenant_id = o.tenant_id AND r.request_key = 'order:' || o.id::text
+             AND r.status = 'active' AND r.expires_at > now()
+       ))::boolean AS reserve_expired
+FROM orders o
+WHERE o.tenant_id = current_tenant_id()
+  AND (@status::text = '' OR o.status = @status)
+  AND (@search::text = '' OR o.number::text = @search OR strpos(o.customer_phone, @search) > 0)
+  AND (sqlc.narg('cursor')::bigint IS NULL OR o.number < sqlc.narg('cursor'))
+ORDER BY o.number DESC
+LIMIT @max_rows;
+
+-- name: GetOrder :one
+SELECT o.id, o.number, o.status, o.created_at, o.customer_name, o.customer_phone, o.comment, o.lang,
+       o.method, o.address, o.landmark, o.subtotal_minor, o.discount_minor, o.shipping_minor, o.total_minor, o.currency_code,
+       (SELECT min(r.expires_at) FROM stock_reservations r
+        WHERE r.tenant_id = o.tenant_id AND r.request_key = 'order:' || o.id::text
+          AND r.status = 'active' AND r.expires_at > now())::timestamptz AS reserved_until
+FROM orders o
+WHERE o.tenant_id = current_tenant_id() AND o.id = @id;
+
+-- name: ListOrderLines :many
+SELECT position, product_id, variant_id, name_ru, name_tg, sku, choices, unit, quantity,
+       price_minor, old_price_minor, total_minor, currency_code
+FROM order_lines
+WHERE tenant_id = current_tenant_id() AND order_id = @order_id
+ORDER BY position;
+
+-- name: ListOrderHistory :many
+-- Нет user_phone - это сделал покупатель.
+SELECT h.old_status, h.new_status, h.reason, h.created_at, i.external_id AS user_phone
+FROM order_status_history h
+LEFT JOIN auth_identities i ON i.user_id = h.user_id AND i.type = 'phone'
+WHERE h.tenant_id = current_tenant_id() AND h.order_id = @order_id
+ORDER BY h.created_at, h.id;
+
+-- name: ListRelatedOrders :many
+-- Другие заказы с того же номера, созданные не дальше суток от этого.
+SELECT o.id, o.number, o.status, o.created_at, o.total_minor, o.currency_code
+FROM orders this
+JOIN orders o ON o.tenant_id = this.tenant_id AND o.customer_phone = this.customer_phone AND o.id <> this.id
+    AND o.created_at BETWEEN this.created_at - interval '1 day' AND this.created_at + interval '1 day'
+WHERE this.tenant_id = current_tenant_id() AND this.id = @id
+ORDER BY o.number DESC
+LIMIT 20;
+
+-- name: GetOrderStatus :one
+-- Вызывается после LockOrders: до конца транзакции статус никто не изменит.
+SELECT status FROM orders WHERE tenant_id = current_tenant_id() AND id = @id;
+
+-- name: SetOrderStatus :exec
+UPDATE orders SET status = @status WHERE tenant_id = current_tenant_id() AND id = @id;
+
+-- name: ExpireOrderLink :exec
+-- Заказ завершён: ссылка покупателя действует ещё 30 дней.
+UPDATE order_links SET expires_at = now() + interval '30 days'
+WHERE tenant_id = current_tenant_id() AND order_id = @order_id;
+
+-- name: ProductHasOrders :one
+SELECT EXISTS (SELECT FROM order_lines WHERE tenant_id = current_tenant_id() AND product_id = @product_id);

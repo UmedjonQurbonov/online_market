@@ -26,6 +26,12 @@ type Orders interface {
 	// Create возвращает ошибки проверки из пакетов order и phone,
 	// *order.ChangedError и *order.LimitError.
 	Create(ctx context.Context, storeID pgtype.UUID, request order.Request, input order.Input) (order.Created, error)
+
+	// Остальное - для сотрудников. Get и SetStatus возвращают order.ErrNotFound,
+	// если заказа в магазине нет.
+	List(ctx context.Context, storeID pgtype.UUID, filter order.Filter) (orders []order.Summary, more bool, err error)
+	Get(ctx context.Context, storeID, id pgtype.UUID) (order.Order, error)
+	SetStatus(ctx context.Context, userID, storeID, id pgtype.UUID, from, to order.Status, reason string) (order.Order, error)
 }
 
 type cartLineRequest struct {

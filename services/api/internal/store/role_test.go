@@ -9,6 +9,7 @@ func TestPermissions(t *testing.T) {
 		ViewStore:    {Owner: true, Admin: true, Manager: true, CatalogManager: true, Analyst: true},
 		EditSettings: {Owner: true, Admin: true},
 		EditCatalog:  {Owner: true, Admin: true, CatalogManager: true},
+		ManageOrders: {Owner: true, Admin: true, Manager: true},
 	}
 	for permission := range permissions {
 		if want[permission] == nil {

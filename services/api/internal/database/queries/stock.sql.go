@@ -200,6 +200,33 @@ func (q *Queries) GetVariantForStock(ctx context.Context, variantID pgtype.UUID)
 	return i, err
 }
 
+const keepReservations = `-- name: KeepReservations :many
+UPDATE stock_reservations SET expires_at = NULL
+WHERE tenant_id = current_tenant_id() AND request_key = $1 AND status = 'active'
+RETURNING variant_id
+`
+
+// Активные резервы запроса становятся бессрочными.
+func (q *Queries) KeepReservations(ctx context.Context, requestKey string) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, keepReservations, requestKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var variant_id pgtype.UUID
+		if err := rows.Scan(&variant_id); err != nil {
+			return nil, err
+		}
+		items = append(items, variant_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockProduct = `-- name: LockProduct :exec
 SELECT FROM products WHERE tenant_id = current_tenant_id() AND id = $1 FOR UPDATE
 `
@@ -255,6 +282,25 @@ type ReserveStockParams struct {
 // Атомарный резерв: только если доступного хватает.
 func (q *Queries) ReserveStock(ctx context.Context, arg ReserveStockParams) (int64, error) {
 	result, err := q.db.Exec(ctx, reserveStock, arg.Quantity, arg.VariantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreReservation = `-- name: RestoreReservation :execrows
+UPDATE stock_reservations SET status = 'active', expires_at = NULL
+WHERE tenant_id = current_tenant_id() AND request_key = $1 AND variant_id = $2 AND status = 'released'
+`
+
+type RestoreReservationParams struct {
+	RequestKey string
+	VariantID  pgtype.UUID
+}
+
+// Истёкший резерв снова активен, уже без срока. Количество прежнее.
+func (q *Queries) RestoreReservation(ctx context.Context, arg RestoreReservationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreReservation, arg.RequestKey, arg.VariantID)
 	if err != nil {
 		return 0, err
 	}

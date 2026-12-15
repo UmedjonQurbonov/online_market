@@ -308,7 +308,7 @@ func insert(ctx context.Context, q *queries.Queries, key pgtype.UUID, guestHash,
 			return pgtype.UUID{}, 0, fmt.Errorf("create order line: %w", err)
 		}
 	}
-	if err := q.RecordOrderStatus(ctx, queries.RecordOrderStatusParams{OrderID: order.ID, NewStatus: "new"}); err != nil {
+	if err := q.RecordOrderStatus(ctx, queries.RecordOrderStatusParams{OrderID: order.ID, NewStatus: string(New)}); err != nil {
 		return pgtype.UUID{}, 0, fmt.Errorf("record order status: %w", err)
 	}
 	return order.ID, order.Number, nil
@@ -347,8 +347,8 @@ func clean(input Input) (Input, error) {
 		return input, err
 	}
 	// В комментарии возможны переносы строк.
-	input.Comment = strings.TrimSpace(strings.NewReplacer("\r\n", "\n", "\r", "\n", "\t", " ").Replace(input.Comment))
-	if !optionalLine(strings.ReplaceAll(input.Comment, "\n", " "), maxComment) {
+	var ok bool
+	if input.Comment, ok = cleanText(input.Comment, maxComment); !ok {
 		return input, ErrInvalidComment
 	}
 	if input.Method == Pickup {

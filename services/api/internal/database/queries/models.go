@@ -129,6 +129,7 @@ type OrderStatusHistory struct {
 	NewStatus string
 	UserID    pgtype.UUID
 	CreatedAt pgtype.Timestamptz
+	Reason    string
 }
 
 type OtpCode struct {

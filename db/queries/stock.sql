@@ -76,3 +76,14 @@ WHERE tenant_id = current_tenant_id() AND product_id = @product_id AND status = 
 -- Перед удалением или сменой единицы: ждёт, пока закончатся резервы и изменения
 -- остатка этого товара (они держат FOR SHARE).
 SELECT FROM products WHERE tenant_id = current_tenant_id() AND id = @id FOR UPDATE;
+
+-- name: KeepReservations :many
+-- Активные резервы запроса становятся бессрочными.
+UPDATE stock_reservations SET expires_at = NULL
+WHERE tenant_id = current_tenant_id() AND request_key = @request_key AND status = 'active'
+RETURNING variant_id;
+
+-- name: RestoreReservation :execrows
+-- Истёкший резерв снова активен, уже без срока. Количество прежнее.
+UPDATE stock_reservations SET status = 'active', expires_at = NULL
+WHERE tenant_id = current_tenant_id() AND request_key = @request_key AND variant_id = @variant_id AND status = 'released';

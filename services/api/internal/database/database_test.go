@@ -75,19 +75,18 @@ func TestAppRoleCannotRewriteIdentity(t *testing.T) {
 		// Вариант нельзя перевести в другой товар или в другую валюту.
 		"UPDATE product_variants SET product_id = uuidv7()",
 		"UPDATE product_variants SET currency_code = 'TJS'",
-		// Остаток не переносится на другой вариант, резерв меняет только статус.
+		// Остаток не переносится на другой вариант, резерв меняет только статус и срок.
 		"UPDATE stock SET variant_id = uuidv7()",
 		"DELETE FROM stock",
 		"UPDATE stock_reservations SET quantity = 1",
 		"UPDATE stock_reservations SET variant_id = uuidv7()",
-		"UPDATE stock_reservations SET expires_at = 'infinity'",
 		"DELETE FROM stock_reservations",
 		// Фото переносят только строкой в базе и файлом вместе: у строки меняется
 		// лишь порядок.
 		"UPDATE product_images SET product_id = uuidv7()",
 		"UPDATE product_images SET id = uuidv7()",
 		"UPDATE product_images SET width = 1",
-		// Заказ после создания не меняется и не удаляется, история только растёт,
+		// В заказе меняется только статус, удалить его нельзя, история только растёт,
 		// ссылки покупателей API прочитать не может.
 		"UPDATE orders SET total_minor = 1",
 		"UPDATE orders SET customer_phone = '+992900000000'",
@@ -98,6 +97,7 @@ func TestAppRoleCannotRewriteIdentity(t *testing.T) {
 		"DELETE FROM order_status_history",
 		"SELECT token_hash FROM order_links",
 		"DELETE FROM order_links",
+		"UPDATE order_links SET order_id = uuidv7()",
 		"UPDATE order_ips SET created_at = now()",
 	} {
 		if _, err := db.App.Pool().Exec(t.Context(), sql); pgError(err).Code != insufficientPrivilege {

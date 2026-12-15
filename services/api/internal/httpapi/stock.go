@@ -13,7 +13,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
-// Stock - остатки вариантов. Резерв появится в маршрутах заказов на этапе 6.
+// Stock - остатки вариантов. Резерв меняют заказы (пакет order).
 type Stock interface {
 	SetOnHand(ctx context.Context, userID, storeID, variantID pgtype.UUID, seen, onHand decimal.Decimal) (stock.Level, error)
 }

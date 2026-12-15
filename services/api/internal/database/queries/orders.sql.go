@@ -146,6 +146,17 @@ func (q *Queries) DeleteOldOrderIPs(ctx context.Context) error {
 	return err
 }
 
+const expireOrderLink = `-- name: ExpireOrderLink :exec
+UPDATE order_links SET expires_at = now() + interval '30 days'
+WHERE tenant_id = current_tenant_id() AND order_id = $1
+`
+
+// Заказ завершён: ссылка покупателя действует ещё 30 дней.
+func (q *Queries) ExpireOrderLink(ctx context.Context, orderID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, expireOrderLink, orderID)
+	return err
+}
+
 const findOrderByKey = `-- name: FindOrderByKey :one
 SELECT number, request_hash, total_minor, currency_code
 FROM orders
@@ -174,6 +185,297 @@ func (q *Queries) FindOrderByKey(ctx context.Context, arg FindOrderByKeyParams) 
 		&i.CurrencyCode,
 	)
 	return i, err
+}
+
+const getOrder = `-- name: GetOrder :one
+SELECT o.id, o.number, o.status, o.created_at, o.customer_name, o.customer_phone, o.comment, o.lang,
+       o.method, o.address, o.landmark, o.subtotal_minor, o.discount_minor, o.shipping_minor, o.total_minor, o.currency_code,
+       (SELECT min(r.expires_at) FROM stock_reservations r
+        WHERE r.tenant_id = o.tenant_id AND r.request_key = 'order:' || o.id::text
+          AND r.status = 'active' AND r.expires_at > now())::timestamptz AS reserved_until
+FROM orders o
+WHERE o.tenant_id = current_tenant_id() AND o.id = $1
+`
+
+type GetOrderRow struct {
+	ID            pgtype.UUID
+	Number        int64
+	Status        string
+	CreatedAt     pgtype.Timestamptz
+	CustomerName  string
+	CustomerPhone string
+	Comment       string
+	Lang          string
+	Method        string
+	Address       string
+	Landmark      string
+	SubtotalMinor int64
+	DiscountMinor int64
+	ShippingMinor pgtype.Int8
+	TotalMinor    int64
+	CurrencyCode  string
+	ReservedUntil pgtype.Timestamptz
+}
+
+func (q *Queries) GetOrder(ctx context.Context, id pgtype.UUID) (GetOrderRow, error) {
+	row := q.db.QueryRow(ctx, getOrder, id)
+	var i GetOrderRow
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.Status,
+		&i.CreatedAt,
+		&i.CustomerName,
+		&i.CustomerPhone,
+		&i.Comment,
+		&i.Lang,
+		&i.Method,
+		&i.Address,
+		&i.Landmark,
+		&i.SubtotalMinor,
+		&i.DiscountMinor,
+		&i.ShippingMinor,
+		&i.TotalMinor,
+		&i.CurrencyCode,
+		&i.ReservedUntil,
+	)
+	return i, err
+}
+
+const getOrderStatus = `-- name: GetOrderStatus :one
+SELECT status FROM orders WHERE tenant_id = current_tenant_id() AND id = $1
+`
+
+// Вызывается после LockOrders: до конца транзакции статус никто не изменит.
+func (q *Queries) GetOrderStatus(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getOrderStatus, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
+const listOrderHistory = `-- name: ListOrderHistory :many
+SELECT h.old_status, h.new_status, h.reason, h.created_at, i.external_id AS user_phone
+FROM order_status_history h
+LEFT JOIN auth_identities i ON i.user_id = h.user_id AND i.type = 'phone'
+WHERE h.tenant_id = current_tenant_id() AND h.order_id = $1
+ORDER BY h.created_at, h.id
+`
+
+type ListOrderHistoryRow struct {
+	OldStatus pgtype.Text
+	NewStatus string
+	Reason    string
+	CreatedAt pgtype.Timestamptz
+	UserPhone pgtype.Text
+}
+
+// Нет user_phone - это сделал покупатель.
+func (q *Queries) ListOrderHistory(ctx context.Context, orderID pgtype.UUID) ([]ListOrderHistoryRow, error) {
+	rows, err := q.db.Query(ctx, listOrderHistory, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOrderHistoryRow
+	for rows.Next() {
+		var i ListOrderHistoryRow
+		if err := rows.Scan(
+			&i.OldStatus,
+			&i.NewStatus,
+			&i.Reason,
+			&i.CreatedAt,
+			&i.UserPhone,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrderLines = `-- name: ListOrderLines :many
+SELECT position, product_id, variant_id, name_ru, name_tg, sku, choices, unit, quantity,
+       price_minor, old_price_minor, total_minor, currency_code
+FROM order_lines
+WHERE tenant_id = current_tenant_id() AND order_id = $1
+ORDER BY position
+`
+
+type ListOrderLinesRow struct {
+	Position      int32
+	ProductID     pgtype.UUID
+	VariantID     pgtype.UUID
+	NameRu        string
+	NameTg        string
+	Sku           string
+	Choices       []byte
+	Unit          string
+	Quantity      pgtype.Numeric
+	PriceMinor    int64
+	OldPriceMinor pgtype.Int8
+	TotalMinor    int64
+	CurrencyCode  string
+}
+
+func (q *Queries) ListOrderLines(ctx context.Context, orderID pgtype.UUID) ([]ListOrderLinesRow, error) {
+	rows, err := q.db.Query(ctx, listOrderLines, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOrderLinesRow
+	for rows.Next() {
+		var i ListOrderLinesRow
+		if err := rows.Scan(
+			&i.Position,
+			&i.ProductID,
+			&i.VariantID,
+			&i.NameRu,
+			&i.NameTg,
+			&i.Sku,
+			&i.Choices,
+			&i.Unit,
+			&i.Quantity,
+			&i.PriceMinor,
+			&i.OldPriceMinor,
+			&i.TotalMinor,
+			&i.CurrencyCode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrders = `-- name: ListOrders :many
+SELECT o.id, o.number, o.status, o.created_at, o.customer_name, o.customer_phone, o.method, o.total_minor, o.currency_code,
+       (SELECT count(*) FROM order_lines l WHERE l.tenant_id = o.tenant_id AND l.order_id = o.id) AS line_count,
+       (o.status = 'new' AND NOT EXISTS (
+           SELECT FROM stock_reservations r
+           WHERE r.tenant_id = o.tenant_id AND r.request_key = 'order:' || o.id::text
+             AND r.status = 'active' AND r.expires_at > now()
+       ))::boolean AS reserve_expired
+FROM orders o
+WHERE o.tenant_id = current_tenant_id()
+  AND ($1::text = '' OR o.status = $1)
+  AND ($2::text = '' OR o.number::text = $2 OR strpos(o.customer_phone, $2) > 0)
+  AND ($3::bigint IS NULL OR o.number < $3)
+ORDER BY o.number DESC
+LIMIT $4
+`
+
+type ListOrdersParams struct {
+	Status  string
+	Search  string
+	Cursor  pgtype.Int8
+	MaxRows int32
+}
+
+type ListOrdersRow struct {
+	ID             pgtype.UUID
+	Number         int64
+	Status         string
+	CreatedAt      pgtype.Timestamptz
+	CustomerName   string
+	CustomerPhone  string
+	Method         string
+	TotalMinor     int64
+	CurrencyCode   string
+	LineCount      int64
+	ReserveExpired bool
+}
+
+// Сначала новые. Пустой фильтр не действует. Ключ резерва - как reservationKey в Go.
+func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]ListOrdersRow, error) {
+	rows, err := q.db.Query(ctx, listOrders,
+		arg.Status,
+		arg.Search,
+		arg.Cursor,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOrdersRow
+	for rows.Next() {
+		var i ListOrdersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.Status,
+			&i.CreatedAt,
+			&i.CustomerName,
+			&i.CustomerPhone,
+			&i.Method,
+			&i.TotalMinor,
+			&i.CurrencyCode,
+			&i.LineCount,
+			&i.ReserveExpired,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRelatedOrders = `-- name: ListRelatedOrders :many
+SELECT o.id, o.number, o.status, o.created_at, o.total_minor, o.currency_code
+FROM orders this
+JOIN orders o ON o.tenant_id = this.tenant_id AND o.customer_phone = this.customer_phone AND o.id <> this.id
+    AND o.created_at BETWEEN this.created_at - interval '1 day' AND this.created_at + interval '1 day'
+WHERE this.tenant_id = current_tenant_id() AND this.id = $1
+ORDER BY o.number DESC
+LIMIT 20
+`
+
+type ListRelatedOrdersRow struct {
+	ID           pgtype.UUID
+	Number       int64
+	Status       string
+	CreatedAt    pgtype.Timestamptz
+	TotalMinor   int64
+	CurrencyCode string
+}
+
+// Другие заказы с того же номера, созданные не дальше суток от этого.
+func (q *Queries) ListRelatedOrders(ctx context.Context, id pgtype.UUID) ([]ListRelatedOrdersRow, error) {
+	rows, err := q.db.Query(ctx, listRelatedOrders, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRelatedOrdersRow
+	for rows.Next() {
+		var i ListRelatedOrdersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.Status,
+			&i.CreatedAt,
+			&i.TotalMinor,
+			&i.CurrencyCode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockOrderedProducts = `-- name: LockOrderedProducts :exec
@@ -262,6 +564,17 @@ func (q *Queries) OrderPhoneWait(ctx context.Context, arg OrderPhoneWaitParams) 
 	return seconds, err
 }
 
+const productHasOrders = `-- name: ProductHasOrders :one
+SELECT EXISTS (SELECT FROM order_lines WHERE tenant_id = current_tenant_id() AND product_id = $1)
+`
+
+func (q *Queries) ProductHasOrders(ctx context.Context, productID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, productHasOrders, productID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const recordOrderIP = `-- name: RecordOrderIP :exec
 INSERT INTO order_ips (tenant_id, ip_network) VALUES (current_tenant_id(), $1)
 `
@@ -272,8 +585,8 @@ func (q *Queries) RecordOrderIP(ctx context.Context, ipNetwork netip.Prefix) err
 }
 
 const recordOrderStatus = `-- name: RecordOrderStatus :exec
-INSERT INTO order_status_history (tenant_id, order_id, old_status, new_status, user_id)
-VALUES (current_tenant_id(), $1, $2, $3, $4)
+INSERT INTO order_status_history (tenant_id, order_id, old_status, new_status, user_id, reason)
+VALUES (current_tenant_id(), $1, $2, $3, $4, $5)
 `
 
 type RecordOrderStatusParams struct {
@@ -281,6 +594,7 @@ type RecordOrderStatusParams struct {
 	OldStatus pgtype.Text
 	NewStatus string
 	UserID    pgtype.UUID
+	Reason    string
 }
 
 func (q *Queries) RecordOrderStatus(ctx context.Context, arg RecordOrderStatusParams) error {
@@ -289,7 +603,22 @@ func (q *Queries) RecordOrderStatus(ctx context.Context, arg RecordOrderStatusPa
 		arg.OldStatus,
 		arg.NewStatus,
 		arg.UserID,
+		arg.Reason,
 	)
+	return err
+}
+
+const setOrderStatus = `-- name: SetOrderStatus :exec
+UPDATE orders SET status = $1 WHERE tenant_id = current_tenant_id() AND id = $2
+`
+
+type SetOrderStatusParams struct {
+	Status string
+	ID     pgtype.UUID
+}
+
+func (q *Queries) SetOrderStatus(ctx context.Context, arg SetOrderStatusParams) error {
+	_, err := q.db.Exec(ctx, setOrderStatus, arg.Status, arg.ID)
 	return err
 }
 

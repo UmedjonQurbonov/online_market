@@ -37,6 +37,7 @@ const (
 	ImageAdd        Action = "image.add"
 	ImageDelete     Action = "image.delete"
 	CheckoutUpdate  Action = "checkout.update"
+	OrderStatus     Action = "order.status"
 )
 
 // Change - прежнее и новое значение поля. У созданного

@@ -1322,7 +1322,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: У варианта товара есть активный резерв (variant_reserved)
+          description: Товар есть в заказах (product_in_orders) или у его варианта активный резерв (variant_reserved)
           content:
             application/json:
               schema:
@@ -1572,6 +1572,183 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/orders:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listOrders
+      summary: Страница заказов, сначала новые
+      security:
+        - internalKey: []
+          session: []
+      parameters:
+        - name: status
+          in: query
+          description: Только с этим статусом
+          schema:
+            type: string
+            enum: [new, confirmed, ready, completed, cancelled]
+        - name: q
+          in: query
+          description: Номер заказа целиком или часть телефона в любой записи
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: next_cursor предыдущей страницы
+          schema:
+            type: string
+      responses:
+        "200":
+          description: До 50 заказов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderList"
+        "400":
+          description: invalid_status или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет либо пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/orders/{orderId}:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getOrder
+      summary: Карточка заказа
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Заказ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или заказа нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/orders/{orderId}/status:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: setOrderStatus
+      summary: Изменить статус заказа
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      description: >-
+        new - в confirmed или cancelled, confirmed - в ready, completed или
+        cancelled, ready - в completed или cancelled. Подтверждение делает резерв
+        бессрочным, выполнение списывает товар с остатка, отмена освобождает
+        резерв.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetOrderStatusRequest"
+      responses:
+        "200":
+          description: Статус изменён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: Такого перехода нет (invalid_status), причина слишком длинная или указана не при отмене (invalid_reason) либо invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина или заказа нет либо пользователь не состоит в магазине (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Статус не изменён, см. OrderStatusConflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderStatusConflict"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /platform/login:
     post:
       operationId: platformLogin
@@ -1759,6 +1936,7 @@ components:
             - stock_below_reserved
             - unit_in_use
             - variant_reserved
+            - product_in_orders
             - invalid_image
             - image_too_large
             - image_limit_reached
@@ -1770,6 +1948,7 @@ components:
             - invalid_comment
             - invalid_address
             - consent_required
+            - invalid_reason
         attribute_id:
           type: string
           format: uuid
@@ -1801,7 +1980,7 @@ components:
           type: array
           items:
             type: string
-            enum: [store.view, settings.edit, catalog.edit]
+            enum: [store.view, settings.edit, catalog.edit, orders.manage]
     StoreList:
       type: object
       additionalProperties: false
@@ -2826,6 +3005,245 @@ components:
           allOf:
             - $ref: "#/components/schemas/Cart"
           description: Новый расчёт, нет у idempotency_conflict
+    OrderStatus:
+      type: string
+      enum: [new, confirmed, ready, completed, cancelled]
+    OrderList:
+      type: object
+      additionalProperties: false
+      required: [orders, next_cursor]
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderSummary"
+        next_cursor:
+          type: string
+          nullable: true
+    OrderSummary:
+      type: object
+      additionalProperties: false
+      required: [id, number, status, created_at, customer_name, customer_phone, method, total, currency, line_count, reserve_expired]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        created_at:
+          type: string
+          format: date-time
+        customer_name:
+          type: string
+        customer_phone:
+          type: string
+        method:
+          type: string
+          enum: [pickup, delivery]
+        total:
+          type: string
+        currency:
+          type: string
+          enum: [TJS]
+        line_count:
+          type: integer
+        reserve_expired:
+          type: boolean
+          description: Новый заказ больше не держит товар. При подтверждении он резервируется заново
+    Order:
+      type: object
+      additionalProperties: false
+      required: [id, number, status, created_at, customer_name, customer_phone, method, total, currency, line_count, reserve_expired, comment, lang, address, landmark, subtotal, discount, shipping, reserved_until, lines, history, related]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        created_at:
+          type: string
+          format: date-time
+        customer_name:
+          type: string
+        customer_phone:
+          type: string
+        method:
+          type: string
+          enum: [pickup, delivery]
+        total:
+          type: string
+        currency:
+          type: string
+          enum: [TJS]
+        line_count:
+          type: integer
+        reserve_expired:
+          type: boolean
+          description: Новый заказ больше не держит товар. При подтверждении он резервируется заново
+        comment:
+          type: string
+        lang:
+          type: string
+          enum: [ru, tg]
+          description: Язык, на котором оформлен заказ
+        address:
+          type: string
+          description: Пусто у самовывоза
+        landmark:
+          type: string
+        subtotal:
+          type: string
+        discount:
+          type: string
+        shipping:
+          type: string
+          nullable: true
+          description: Стоимость доставки, null у самовывоза
+        reserved_until:
+          type: string
+          format: date-time
+          nullable: true
+          description: До какого времени новый заказ держит товар, null - срока нет или резерв истёк
+        lines:
+          type: array
+          description: Копия на момент покупки
+          items:
+            $ref: "#/components/schemas/OrderLine"
+        history:
+          type: array
+          description: Сначала старые
+          items:
+            $ref: "#/components/schemas/OrderEvent"
+        related:
+          type: array
+          description: Другие заказы с того же номера, созданные не дальше суток от этого, до 20
+          items:
+            $ref: "#/components/schemas/RelatedOrder"
+    OrderLine:
+      type: object
+      additionalProperties: false
+      required: [position, product_id, name_ru, name_tg, sku, choices, unit, quantity, price, old_price, total]
+      properties:
+        position:
+          type: integer
+        product_id:
+          type: string
+          format: uuid
+        name_ru:
+          type: string
+        name_tg:
+          type: string
+        sku:
+          type: string
+        choices:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name_ru, name_tg, value_ru, value_tg]
+            properties:
+              name_ru:
+                type: string
+              name_tg:
+                type: string
+              value_ru:
+                type: string
+              value_tg:
+                type: string
+        unit:
+          type: string
+          enum: [piece, pack, set, pair, kg, g, m, m2, m3, l]
+        quantity:
+          type: string
+        price:
+          type: string
+        old_price:
+          type: string
+          nullable: true
+        total:
+          type: string
+    OrderEvent:
+      type: object
+      additionalProperties: false
+      required: [old_status, new_status, reason, user_phone, created_at]
+      properties:
+        old_status:
+          allOf:
+            - $ref: "#/components/schemas/OrderStatus"
+          nullable: true
+          description: null - заказ создан
+        new_status:
+          $ref: "#/components/schemas/OrderStatus"
+        reason:
+          type: string
+          description: Причина отмены, может быть пустой
+        user_phone:
+          type: string
+          nullable: true
+          description: Телефон сотрудника, null - это сделал покупатель
+        created_at:
+          type: string
+          format: date-time
+    RelatedOrder:
+      type: object
+      additionalProperties: false
+      required: [id, number, status, created_at, total, currency]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        created_at:
+          type: string
+          format: date-time
+        total:
+          type: string
+        currency:
+          type: string
+          enum: [TJS]
+    SetOrderStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [from, to, reason]
+      properties:
+        from:
+          $ref: "#/components/schemas/OrderStatus"
+        to:
+          $ref: "#/components/schemas/OrderStatus"
+        reason:
+          type: string
+          description: Причина отмены, до 500 символов. Иначе пусто
+    OrderStatusConflict:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [order_changed, not_enough_stock]
+          description: Статус уже изменили, либо резерв истёк и товара не хватает
+        shortages:
+          type: array
+          description: Строки, на которые не хватает товара, только у not_enough_stock
+          items:
+            type: object
+            additionalProperties: false
+            required: [position, available]
+            properties:
+              position:
+                type: integer
+              available:
+                type: string
     PublicStore:
       type: object
       additionalProperties: false

@@ -57,6 +57,8 @@ var (
 	ErrUnitInUse = errors.New("catalog: unit is in use")
 	// ErrVariantReserved - вариант с активным резервом удалить нельзя.
 	ErrVariantReserved = errors.New("catalog: variant is reserved")
+	// ErrInOrders - товар есть в заказе, его можно только убрать в архив.
+	ErrInOrders = errors.New("catalog: product is in orders")
 )
 
 // ProductStatus - виден ли товар покупателям.
@@ -317,8 +319,8 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 }
 
 // DeleteProduct удаляет товар с вариантами, значениями атрибутов и
-// фотографиями. Файлы фотографий удаляются после фиксации транзакции.
-// TODO(stage-6): товар, который есть в заказе, удалить нельзя.
+// фотографиями. Файлы фотографий удаляются после фиксации транзакции. Товар,
+// который есть в заказе, удалить нельзя.
 func (s *Service) DeleteProduct(ctx context.Context, userID, storeID, id pgtype.UUID) error {
 	var imageIDs []pgtype.UUID
 	err := s.change(ctx, storeID, func(q *queries.Queries, _ tree) error {
@@ -328,6 +330,15 @@ func (s *Service) DeleteProduct(ctx context.Context, userID, storeID, id pgtype.
 		old, err := loadProduct(ctx, q, id)
 		if err != nil {
 			return err
+		}
+		// Создание заказа держит товар FOR SHARE, поэтому новый заказ между
+		// проверкой и удалением не появится.
+		ordered, err := q.ProductHasOrders(ctx, id)
+		if err != nil {
+			return fmt.Errorf("product orders: %w", err)
+		}
+		if ordered {
+			return ErrInOrders
 		}
 		if err := checkStock(ctx, q, old, nil); err != nil {
 			return err

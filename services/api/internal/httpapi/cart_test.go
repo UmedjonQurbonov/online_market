@@ -297,7 +297,7 @@ func TestQuoteCartRequest(t *testing.T) {
 	}
 }
 
-type brokenOrders struct{}
+type brokenOrders struct{ Orders }
 
 func (brokenOrders) Quote(context.Context, pgtype.UUID, []order.CartLine, order.Method) (order.Quote, error) {
 	return order.Quote{}, errors.New("secret details")

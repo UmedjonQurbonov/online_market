@@ -89,6 +89,11 @@ func NewRouter(d Deps) http.Handler {
 			r.Post(products+"/{productId}/images", inStore(d.StoreAdmin, store.EditCatalog, handleAddImage(d.Photos)))
 			r.Delete(products+"/{productId}/images/{imageId}", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteImage(d.Photos)))
 			r.Post(products+"/{productId}/images/{imageId}/main", inStore(d.StoreAdmin, store.EditCatalog, handleMakeImageMain(d.Photos)))
+
+			const orders = "/admin/stores/{storeId}/orders"
+			r.Get(orders, inStore(d.StoreAdmin, store.ManageOrders, handleListOrders(d.Orders)))
+			r.Get(orders+"/{orderId}", inStore(d.StoreAdmin, store.ManageOrders, handleGetOrder(d.Orders)))
+			r.Post(orders+"/{orderId}/status", inStore(d.StoreAdmin, store.ManageOrders, handleSetOrderStatus(d.Orders)))
 		})
 
 		r.Group(func(r chi.Router) {
@@ -191,6 +196,7 @@ const (
 	codeStockBelowReserved = "stock_below_reserved"
 	codeUnitInUse          = "unit_in_use"
 	codeVariantReserved    = "variant_reserved"
+	codeProductInOrders    = "product_in_orders"
 	codeInvalidImage       = "invalid_image"
 	codeImageTooLarge      = "image_too_large"
 	codeImageLimitReached  = "image_limit_reached"
@@ -204,6 +210,9 @@ const (
 	codeInvalidAddress       = "invalid_address"
 	codeConsentRequired      = "consent_required"
 	codeIdempotencyConflict  = "idempotency_conflict"
+	codeInvalidReason        = "invalid_reason"
+	codeOrderChanged         = "order_changed"
+	codeNotEnoughStock       = "not_enough_stock"
 )
 
 type errorResponse struct {
