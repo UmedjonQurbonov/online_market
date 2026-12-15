@@ -18,19 +18,24 @@ import (
 // maxCartBody с запасом вмещает order.MaxLines строк.
 const maxCartBody = 16 << 10
 
-// Orders рассчитывает корзину.
+// Orders рассчитывает корзину и создаёт заказы.
 type Orders interface {
 	// Quote возвращает order.ErrInvalidCart, если строк слишком много или
 	// вариант повторяется.
 	Quote(ctx context.Context, storeID pgtype.UUID, lines []order.CartLine, method order.Method) (order.Quote, error)
+	// Create возвращает ошибки проверки из пакетов order и phone,
+	// *order.ChangedError и *order.LimitError.
+	Create(ctx context.Context, storeID pgtype.UUID, request order.Request, input order.Input) (order.Created, error)
+}
+
+type cartLineRequest struct {
+	VariantID string `json:"variant_id"`
+	Quantity  string `json:"quantity"`
 }
 
 type cartRequest struct {
-	Lines []struct {
-		VariantID string `json:"variant_id"`
-		Quantity  string `json:"quantity"`
-	} `json:"lines"`
-	Method *order.Method `json:"method"`
+	Lines  []cartLineRequest `json:"lines"`
+	Method *order.Method     `json:"method"`
 }
 
 type choiceResponse struct {
@@ -103,13 +108,9 @@ func handleQuoteCart(orders Orders, photos Photos) publicHandler {
 				return
 			}
 		}
-		lines := make([]order.CartLine, len(body.Lines))
-		for i, line := range body.Lines {
-			lines[i].Quantity = line.Quantity
-			if lines[i].VariantID.Scan(line.VariantID) != nil {
-				writeError(w, http.StatusBadRequest, codeInvalidCart)
-				return
-			}
+		lines, ok := readCartLines(w, body.Lines)
+		if !ok {
+			return
 		}
 		quote, err := orders.Quote(r.Context(), current.ID, lines, method)
 		if errors.Is(err, order.ErrInvalidCart) {
@@ -123,6 +124,19 @@ func handleQuoteCart(orders Orders, photos Photos) publicHandler {
 		}
 		writeJSON(w, http.StatusOK, newCartResponse(quote, photos, current.ID))
 	}
+}
+
+// readCartLines читает ID вариантов или отвечает ошибкой.
+func readCartLines(w http.ResponseWriter, input []cartLineRequest) ([]order.CartLine, bool) {
+	lines := make([]order.CartLine, len(input))
+	for i, line := range input {
+		lines[i].Quantity = line.Quantity
+		if lines[i].VariantID.Scan(line.VariantID) != nil {
+			writeError(w, http.StatusBadRequest, codeInvalidCart)
+			return nil, false
+		}
+	}
+	return lines, true
 }
 
 func newCartResponse(q order.Quote, photos Photos, storeID pgtype.UUID) cartResponse {

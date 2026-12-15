@@ -58,6 +58,7 @@ type QuoteLine struct {
 	Variant *catalog.SaleVariant // nil у Unavailable
 	// Available - сколько можно заказать с учётом шага, только у NotEnough.
 	Available *decimal.Decimal
+	Amount    decimal.Decimal // прочитанное количество, если проблемы нет
 	Total     *money.Amount
 	OldTotal  *money.Amount // итог по цене до скидки, если она есть
 }
@@ -98,10 +99,16 @@ type Database interface {
 }
 
 // Service работает с заказами.
-type Service struct{ db Database }
+type Service struct {
+	db             Database
+	perNetworkHour int32
+}
 
-// NewService создаёт сервис.
-func NewService(db Database) *Service { return &Service{db: db} }
+// NewService создаёт сервис. perNetworkHour - сколько заказов за час можно
+// создать с одного IP в одном магазине.
+func NewService(db Database, perNetworkHour int32) *Service {
+	return &Service{db: db, perNetworkHour: perNetworkHour}
+}
 
 // Quote рассчитывает корзину. Цены берутся только из базы, остаток не
 // резервируется. Опубликован ли магазин, проверяет вызывающий код.
@@ -210,7 +217,7 @@ func priceLine(line CartLine, variant catalog.SaleVariant) (QuoteLine, error) {
 	if err != nil {
 		return QuoteLine{}, fmt.Errorf("line total: %w", err)
 	}
-	result.Total = &total
+	result.Amount, result.Total = amount, &total
 	if variant.OldPrice != nil {
 		old, err := money.LineTotal(*variant.OldPrice, amount)
 		if err != nil {

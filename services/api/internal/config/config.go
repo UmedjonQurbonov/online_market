@@ -30,6 +30,8 @@ type Config struct {
 	// Лимиты отправки SMS с кодами.
 	OTPMaxPerIPHour int32
 	OTPMaxPerDay    int32
+	// OrdersMaxPerIPHour - заказов с одного IP за час в одном магазине.
+	OrdersMaxPerIPHour int32
 	// PlatformAdmins - ключи приложений-аутентификаторов по номерам супер-админов.
 	PlatformAdmins map[string]totp.Key
 	// FilesDir - каталог локального хранилища файлов (ADR-008).
@@ -70,6 +72,10 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if cfg.OTPMaxPerDay, err = limit(getenv, "OTP_MAX_PER_DAY", 500); err != nil {
+		return Config{}, err
+	}
+
+	if cfg.OrdersMaxPerIPHour, err = limit(getenv, "ORDERS_MAX_PER_IP_HOUR", 20); err != nil {
 		return Config{}, err
 	}
 

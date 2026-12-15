@@ -48,6 +48,7 @@ func NewRouter(d Deps) http.Handler {
 		r.Use(requireInternalKey(d.InternalKey))
 		r.Get("/public/stores/{slug}", inPublicStore(d.Stores, handlePublicStore))
 		r.Post("/public/stores/{slug}/cart", inPublicStore(d.Stores, handleQuoteCart(d.Orders, d.Photos)))
+		r.Post("/public/stores/{slug}/orders", inPublicStore(d.Stores, handleCreateOrder(d.Orders, d.Photos)))
 		r.Get("/files/stores/{storeId}/products/{productId}/{imageId}/{file}", handleFile(d.Files))
 		r.Post("/auth/otp", handleSendOTP(d.OTP))
 		r.Post("/auth/otp/verify", handleVerifyOTP(d.OTP, d.Sessions))
@@ -199,6 +200,10 @@ const (
 	codeInvalidDeliveryPrice = "invalid_delivery_price"
 	codeInvalidDeliveryTerms = "invalid_delivery_terms"
 	codeInvalidCart          = "invalid_cart"
+	codeInvalidComment       = "invalid_comment"
+	codeInvalidAddress       = "invalid_address"
+	codeConsentRequired      = "consent_required"
+	codeIdempotencyConflict  = "idempotency_conflict"
 )
 
 type errorResponse struct {

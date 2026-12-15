@@ -303,6 +303,10 @@ func (brokenOrders) Quote(context.Context, pgtype.UUID, []order.CartLine, order.
 	return order.Quote{}, errors.New("secret details")
 }
 
+func (brokenOrders) Create(context.Context, pgtype.UUID, order.Request, order.Input) (order.Created, error) {
+	return order.Created{}, errors.New("secret details")
+}
+
 func TestQuoteCartDatabaseError(t *testing.T) {
 	s, _, _ := openShop(t)
 	router := NewRouter(Deps{DB: s.db.App, Stores: s.db.App, Orders: brokenOrders{}, InternalKey: testInternalKey})

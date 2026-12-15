@@ -125,8 +125,8 @@ func (s *Service) Reserve(ctx context.Context, storeID pgtype.UUID, key string, 
 	})
 }
 
-// Reserve - то же в транзакции вызывающего кода: на этапе 6 заказ и резерв
-// записываются вместе.
+// Reserve - то же в транзакции вызывающего кода: заказ и резерв записываются
+// вместе.
 func Reserve(ctx context.Context, q *queries.Queries, key string, lines []Line, expires time.Time) error {
 	if strings.TrimSpace(key) == "" || len(key) > maxKey || len(lines) == 0 {
 		return ErrInvalidReservation
@@ -197,24 +197,28 @@ func (s *Service) finish(ctx context.Context, storeID pgtype.UUID, key, status s
 
 // ReleaseExpired освобождает резервы магазина, срок которых истёк к now, и
 // возвращает их число.
-// TODO(stage-9): вызывать из worker для всех магазинов. Срок резерва задаст
-// ADR о заказах на этапе 6.
+// TODO(stage-9): вызывать из worker для всех магазинов.
 func (s *Service) ReleaseExpired(ctx context.Context, storeID pgtype.UUID, now time.Time) (int, error) {
 	var count int
 	err := s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
-		q := queries.New(tx)
-		rows, err := q.ExpireReservations(ctx, pgtype.Timestamptz{Time: now, Valid: true})
-		if err != nil {
-			return fmt.Errorf("expire reservations: %w", err)
-		}
-		expired := make([]Line, len(rows))
-		for i, row := range rows {
-			expired[i] = Line{VariantID: row.VariantID, Quantity: *decimal.FromNumeric(row.Quantity)}
-		}
-		count = len(expired)
-		return giveBack(ctx, q, expired, false)
+		var err error
+		count, err = ReleaseExpired(ctx, queries.New(tx), now)
+		return err
 	})
 	return count, err
+}
+
+// ReleaseExpired - то же в транзакции вызывающего кода: перед созданием заказа.
+func ReleaseExpired(ctx context.Context, q *queries.Queries, now time.Time) (int, error) {
+	rows, err := q.ExpireReservations(ctx, pgtype.Timestamptz{Time: now, Valid: true})
+	if err != nil {
+		return 0, fmt.Errorf("expire reservations: %w", err)
+	}
+	expired := make([]Line, len(rows))
+	for i, row := range rows {
+		expired[i] = Line{VariantID: row.VariantID, Quantity: *decimal.FromNumeric(row.Quantity)}
+	}
+	return len(expired), giveBack(ctx, q, expired, false)
 }
 
 // giveBack уменьшает резерв, а при списании и остаток. Варианты обрабатываются

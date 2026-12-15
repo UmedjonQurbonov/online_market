@@ -87,6 +87,18 @@ func TestAppRoleCannotRewriteIdentity(t *testing.T) {
 		"UPDATE product_images SET product_id = uuidv7()",
 		"UPDATE product_images SET id = uuidv7()",
 		"UPDATE product_images SET width = 1",
+		// Заказ после создания не меняется и не удаляется, история только растёт,
+		// ссылки покупателей API прочитать не может.
+		"UPDATE orders SET total_minor = 1",
+		"UPDATE orders SET customer_phone = '+992900000000'",
+		"DELETE FROM orders",
+		"UPDATE order_lines SET price_minor = 1",
+		"DELETE FROM order_lines",
+		"UPDATE order_status_history SET new_status = 'completed'",
+		"DELETE FROM order_status_history",
+		"SELECT token_hash FROM order_links",
+		"DELETE FROM order_links",
+		"UPDATE order_ips SET created_at = now()",
 	} {
 		if _, err := db.App.Pool().Exec(t.Context(), sql); pgError(err).Code != insufficientPrivilege {
 			t.Errorf("%s: error = %v, want %s", sql, err, insufficientPrivilege)

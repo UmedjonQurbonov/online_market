@@ -65,6 +65,72 @@ type Category struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Order struct {
+	ID             pgtype.UUID
+	TenantID       pgtype.UUID
+	Number         int64
+	Status         string
+	GuestHash      []byte
+	IdempotencyKey pgtype.UUID
+	RequestHash    []byte
+	CustomerName   string
+	CustomerPhone  string
+	Comment        string
+	Lang           string
+	ConsentVersion string
+	Method         string
+	Address        string
+	Landmark       string
+	SubtotalMinor  int64
+	DiscountMinor  int64
+	ShippingMinor  pgtype.Int8
+	TotalMinor     int64
+	CurrencyCode   string
+	CreatedAt      pgtype.Timestamptz
+}
+
+type OrderIp struct {
+	ID        int64
+	TenantID  pgtype.UUID
+	IpNetwork netip.Prefix
+	CreatedAt pgtype.Timestamptz
+}
+
+type OrderLine struct {
+	TenantID      pgtype.UUID
+	OrderID       pgtype.UUID
+	Position      int32
+	ProductID     pgtype.UUID
+	VariantID     pgtype.UUID
+	NameRu        string
+	NameTg        string
+	Sku           string
+	Choices       []byte
+	Unit          string
+	Quantity      pgtype.Numeric
+	PriceMinor    int64
+	OldPriceMinor pgtype.Int8
+	TotalMinor    int64
+	CurrencyCode  string
+}
+
+type OrderLink struct {
+	TokenHash []byte
+	TenantID  pgtype.UUID
+	OrderID   pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+}
+
+type OrderStatusHistory struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	OrderID   pgtype.UUID
+	OldStatus pgtype.Text
+	NewStatus string
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
 type OtpCode struct {
 	Phone      string
 	CodeHmac   []byte

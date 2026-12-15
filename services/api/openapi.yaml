@@ -103,6 +103,108 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /public/stores/{slug}/orders:
+    post:
+      operationId: createOrder
+      summary: Создать заказ покупателя
+      description: >-
+        Суммы считает сервер. total - сумма, которую покупатель видел на экране:
+        если она уже другая, заказ не создаётся. Товар резервируется на 72 часа.
+        Нужен заголовок X-Client-IP.
+      security:
+        - internalKey: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Guest-Session
+          in: header
+          required: true
+          description: Гостевая сессия из cookie, 32 случайных байта в base64url. Это секрет
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Один ключ - один заказ в пределах магазина и гостевой сессии
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+      responses:
+        "200":
+          description: Повтор того же запроса, заказ создан раньше
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedOrder"
+        "201":
+          description: Заказ создан
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedOrder"
+        "400":
+          description: >-
+            invalid_cart, invalid_name, invalid_phone, unsupported_country,
+            invalid_comment, invalid_address, consent_required или invalid_request
+            (в том числе неверные заголовки)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Магазина нет, он не опубликован или заблокирован
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Заказ не создан, см. OrderConflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderConflict"
+        "429":
+          description: Исчерпан лимит заказов с номера или IP (too_many_requests)
+          headers:
+            Retry-After:
+              description: Через сколько секунд можно повторить
+              required: true
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /files/stores/{storeId}/products/{productId}/{imageId}/{file}:
     get:
       operationId: getFile
@@ -1665,6 +1767,9 @@ components:
             - invalid_delivery_price
             - invalid_delivery_terms
             - invalid_cart
+            - invalid_comment
+            - invalid_address
+            - consent_required
         attribute_id:
           type: string
           format: uuid
@@ -2645,6 +2750,82 @@ components:
         old_price:
           type: string
           nullable: true
+    CreateOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [lines, method, total, name, phone, comment, address, landmark, lang, consent_version]
+      properties:
+        lines:
+          type: array
+          description: От 1 до 50 строк, варианты не повторяются
+          items:
+            type: object
+            additionalProperties: false
+            required: [variant_id, quantity]
+            properties:
+              variant_id:
+                type: string
+                format: uuid
+              quantity:
+                type: string
+        method:
+          type: string
+          enum: [pickup, delivery]
+        total:
+          type: string
+          description: Сумма из расчёта корзины, например 111.49
+        name:
+          type: string
+          description: До 100 символов
+        phone:
+          type: string
+        comment:
+          type: string
+          description: До 500 символов, может быть пустым
+        address:
+          type: string
+          description: До 300 символов, обязателен у доставки. У самовывоза не сохраняется
+        landmark:
+          type: string
+          description: Ориентир, до 300 символов, может быть пустым
+        lang:
+          type: string
+          enum: [ru, tg]
+        consent_version:
+          type: string
+          pattern: "^[a-z0-9.-]{1,50}$"
+          description: Версия текста согласия, который подтвердил покупатель
+    CreatedOrder:
+      type: object
+      additionalProperties: false
+      required: [number, total, currency, token]
+      properties:
+        number:
+          type: integer
+          format: int64
+        total:
+          type: string
+        currency:
+          type: string
+          enum: [TJS]
+        token:
+          type: string
+          description: Токен страницы статуса. Это секрет покупателя, в базе хранится только его хеш
+    OrderConflict:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [cart_changed, method_unavailable, total_changed, idempotency_conflict]
+          description: >-
+            Какую-то строку заказать нельзя, магазин не предлагает этот способ,
+            сумма изменилась, ключ уже использован другим запросом
+        cart:
+          allOf:
+            - $ref: "#/components/schemas/Cart"
+          description: Новый расчёт, нет у idempotency_conflict
     PublicStore:
       type: object
       additionalProperties: false

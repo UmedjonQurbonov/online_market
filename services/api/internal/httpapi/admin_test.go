@@ -49,7 +49,7 @@ func newShop(t *testing.T) *shop {
 	t.Cleanup(func() { storage.Close() })
 	photoService := photos.NewService(db.App, storage, images.NewProcessor(2))
 	s.router = NewRouter(Deps{
-		DB: db.App, Stores: db.App, Orders: order.NewService(db.App), Sessions: s.sessions, StoreAdmin: store.NewService(db.App),
+		DB: db.App, Stores: db.App, Orders: order.NewService(db.App, 1000), Sessions: s.sessions, StoreAdmin: store.NewService(db.App),
 		Catalog: catalog.NewService(db.App, catalog.WithImageFiles(photoService)), Stock: stock.NewService(db.App),
 		Photos: photoService, Files: storage, InternalKey: testInternalKey,
 	})
