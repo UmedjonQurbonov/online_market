@@ -98,6 +98,28 @@ func (db *DB) GetPublicStoreBySlug(ctx context.Context, slug string) (queries.Ge
 	return queries.New(db.pool).GetPublicStoreBySlug(ctx, slug)
 }
 
+// FindPreviewStore ищет неопубликованный магазин по SHA-256 токена предпросмотра.
+// Возвращает pgx.ErrNoRows, если токен не действует или он от другого магазина.
+func (db *DB) FindPreviewStore(ctx context.Context, slug string, tokenHash [sha256.Size]byte) (found queries.GetPublicStoreBySlugRow, err error) {
+	err = pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config('app.preview_token_hash', $1, true)", hex.EncodeToString(tokenHash[:])); err != nil {
+			return fmt.Errorf("set preview token: %w", err)
+		}
+		q := queries.New(tx)
+		tenantID, err := q.GetPreviewTenant(ctx)
+		if err != nil {
+			return err
+		}
+		if err := setContext(ctx, tx, "app.tenant_id", tenantID); err != nil {
+			return err
+		}
+		row, err := q.GetPreviewStore(ctx, slug)
+		found = queries.GetPublicStoreBySlugRow(row)
+		return err
+	})
+	return found, err
+}
+
 // FindOrderLink ищет заказ по SHA-256 токена страницы статуса до установки
 // контекста магазина. Возвращает pgx.ErrNoRows, если такой ссылки нет. Заказ
 // вызывающий код читает в WithTenantTx.

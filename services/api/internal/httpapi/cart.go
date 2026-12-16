@@ -8,7 +8,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/decimal"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/order"
@@ -113,7 +112,7 @@ type cartResponse struct {
 
 // handleQuoteCart считает корзину покупателя. Цен и сумм в запросе нет.
 func handleQuoteCart(orders Orders, photos Photos) publicHandler {
-	return func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow) {
+	return func(w http.ResponseWriter, r *http.Request, current publicStore) {
 		var body cartRequest
 		if !readJSON(w, r, maxCartBody, &body) {
 			return

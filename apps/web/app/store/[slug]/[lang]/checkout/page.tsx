@@ -21,6 +21,17 @@ export async function generateMetadata(props: StoreParams): Promise<Metadata> {
 /** Оформление заказа (ADR-010). Корзину, которую заказать нельзя, исправляют на её странице. */
 export default async function CheckoutPage(props: StoreParams) {
   const { store, lang, t: common, cart } = await loadStore(props);
+  if (store.preview) {
+    return (
+      <StoreShell store={store} lang={lang} cart={cart} path="/checkout">
+        <h1>{checkoutTexts[lang].title}</h1>
+        <p>{checkoutTexts[lang].preview}</p>
+        <Link href={`/${lang}/cart`} prefetch={false}>
+          {common.openCart}
+        </Link>
+      </StoreShell>
+    );
+  }
   if (cart.length === 0) redirect(`/${lang}/cart`);
   // Итог каждого способа считает Go API, здесь суммы не складываются.
   const [pickup, delivery] = await Promise.all([

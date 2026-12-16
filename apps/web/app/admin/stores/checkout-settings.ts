@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { requestOptions, serverApi } from "../../../lib/api";
 import { parseDecimal } from "../../../lib/attribute-types";
 import {
@@ -58,6 +59,7 @@ export async function saveCheckoutSettings(
   if (result.error) {
     return { fields, ready: previous.ready, error: result.error, attempt };
   }
+  refresh(); // на странице видно, чего не хватает для публикации
   return {
     fields: checkoutFields(result.data),
     ready: result.data.ready,

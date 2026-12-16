@@ -4,6 +4,7 @@ import { requestOptions, serverApi } from "./api";
 import type { Lang } from "./i18n/lang";
 import type { SearchRequest } from "./listing-query";
 import { localName } from "./names";
+import { previewHeaders } from "./preview";
 import { numberedSlug } from "./slug";
 
 export type PublicCategory =
@@ -16,7 +17,11 @@ export const getPublicCategories = cache(
   async (slug: string): Promise<PublicCategory[] | null> => {
     const { data, response } = await serverApi().GET(
       "/public/stores/{slug}/categories",
-      { params: { path: { slug } }, ...requestOptions() },
+      {
+        params: { path: { slug } },
+        headers: await previewHeaders(),
+        ...requestOptions(),
+      },
     );
     if (response.status === 404) return null;
     if (!data) throw new Error(`List public categories: HTTP ${response.status}`);
@@ -34,7 +39,12 @@ export async function searchProducts(
 ): Promise<ProductList | "invalid" | null> {
   const { data, error, response } = await serverApi().POST(
     "/public/stores/{slug}/products/search",
-    { params: { path: { slug } }, body, ...requestOptions() },
+    {
+      params: { path: { slug } },
+      headers: await previewHeaders(),
+      body,
+      ...requestOptions(),
+    },
   );
   if (response.status === 404) return null;
   // invalid_request - слишком длинный запрос.
@@ -48,7 +58,11 @@ export const getPublicProduct = cache(
   async (slug: string, number: number): Promise<PublicProduct | null> => {
     const { data, response } = await serverApi().GET(
       "/public/stores/{slug}/products/{number}",
-      { params: { path: { slug, number } }, ...requestOptions() },
+      {
+        params: { path: { slug, number } },
+        headers: await previewHeaders(),
+        ...requestOptions(),
+      },
     );
     if (response.status === 404) return null;
     if (!data) throw new Error(`Get public product: HTTP ${response.status}`);

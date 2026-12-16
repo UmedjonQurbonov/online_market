@@ -1,10 +1,22 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { quoteCart } from "./cart";
+import { getPublicCategories, getPublicProduct, searchProducts } from "./store-catalog";
 import { getPublicStore } from "./stores";
 import { startApi, stopApi, TEST_INTERNAL_KEY } from "./test-api";
+
+const browser = vi.hoisted(() => ({ preview: undefined as string | undefined }));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "__Host-preview" && browser.preview ? { value: browser.preview } : undefined,
+  }),
+}));
 
 afterEach(async () => {
   await stopApi();
   vi.unstubAllEnvs();
+  browser.preview = undefined;
 });
 
 async function apiResponds(status: number, body: string) {
@@ -43,4 +55,20 @@ test("API не запущен", async () => {
   await startApi((_req, res) => res.end());
   await stopApi();
   await expect(getPublicStore("stroy-market")).rejects.toThrow();
+});
+
+test.each([undefined, "secret"])("токен предпросмотра %s уходит во все запросы витрины", async (token) => {
+  browser.preview = token;
+  const sent: unknown[] = [];
+  await startApi((req, res) => {
+    sent.push(req.headers["x-preview-token"]);
+    res.writeHead(404, { "Content-Type": "application/json" });
+    res.end('{"code":"not_found"}');
+  });
+  await getPublicStore("stroy");
+  await getPublicCategories("stroy");
+  await getPublicProduct("stroy", 1);
+  await searchProducts("stroy", {} as Parameters<typeof searchProducts>[1]);
+  await quoteCart("stroy", []);
+  expect(sent).toEqual(Array(5).fill(token));
 });

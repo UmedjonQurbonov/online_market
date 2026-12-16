@@ -33,6 +33,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: "#/components/parameters/PreviewToken"
       responses:
         "200":
           description: Магазин опубликован
@@ -66,6 +67,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: "#/components/parameters/PreviewToken"
       responses:
         "200":
           description: Все категории магазина плоским списком, по алфавиту русских названий
@@ -102,6 +104,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: "#/components/parameters/PreviewToken"
       requestBody:
         required: true
         content:
@@ -147,6 +150,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: "#/components/parameters/PreviewToken"
         - name: number
           in: path
           required: true
@@ -190,6 +194,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: "#/components/parameters/PreviewToken"
       requestBody:
         required: true
         content:
@@ -761,6 +766,153 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/publication:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getPublication
+      summary: Опубликован ли магазин и чего для этого не хватает
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Состояние публикации
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Publication"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: publishStore
+      summary: Открыть магазин покупателям
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Магазин опубликован
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "Магазину чего-то не хватает, см. missing в getPublication (store_not_ready)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: unpublishStore
+      summary: Закрыть магазин от покупателей
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Магазин не опубликован
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/previews:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: createPreview
+      summary: Ссылка на час, чтобы посмотреть неопубликованный магазин
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "201":
+          description: Токен для заголовка X-Preview-Token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
           content:
             application/json:
               schema:
@@ -2230,6 +2382,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 components:
+  parameters:
+    PreviewToken:
+      name: X-Preview-Token
+      in: header
+      required: false
+      description: Токен из ссылки предпросмотра. С ним виден и неопубликованный магазин
+      schema:
+        type: string
   securitySchemes:
     internalKey:
       description: Общий секрет Next.js и Go API (ADR-003)
@@ -2290,6 +2450,7 @@ components:
             - invalid_slug
             - slug_taken
             - store_limit_reached
+            - store_not_ready
             - invalid_name_tg
             - invalid_parent
             - category_too_deep
@@ -2383,6 +2544,27 @@ components:
           items:
             type: string
             enum: [store.view, settings.edit, catalog.edit, orders.manage]
+    Publication:
+      type: object
+      additionalProperties: false
+      required: [published, missing]
+      properties:
+        published:
+          type: boolean
+        missing:
+          type: array
+          description: "Чего не хватает для публикации: телефона, самовывоза или доставки, товара в продаже"
+          items:
+            type: string
+            enum: [phone, method, product]
+    Preview:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: Это секрет, действует 1 час
     StoreList:
       type: object
       additionalProperties: false
@@ -4114,7 +4296,7 @@ components:
     PublicStore:
       type: object
       additionalProperties: false
-      required: [slug, name, phone, pickup, delivery, currency, branding]
+      required: [slug, name, phone, pickup, delivery, currency, branding, preview]
       properties:
         slug:
           type: string
@@ -4152,6 +4334,9 @@ components:
           enum: [TJS]
         branding:
           $ref: "#/components/schemas/Branding"
+        preview:
+          type: boolean
+          description: Магазин не опубликован и открыт по токену предпросмотра
     Health:
       type: object
       additionalProperties: false

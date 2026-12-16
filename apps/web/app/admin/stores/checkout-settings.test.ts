@@ -4,6 +4,7 @@ import { checkoutFields, getCheckoutSettings } from "../../../lib/checkout-setti
 import { startApi, stopApi } from "../../../lib/test-api";
 import { saveCheckoutSettings, type CheckoutState } from "./checkout-settings";
 
+vi.mock("next/cache", () => ({ refresh: () => {} }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
   cookies: async () => ({ get: () => ({ value: "secret-token" }) }),

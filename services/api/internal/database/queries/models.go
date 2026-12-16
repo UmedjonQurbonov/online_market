@@ -290,6 +290,12 @@ type StoreMember struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type StorePreview struct {
+	TokenHash []byte
+	TenantID  pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+}
+
 type User struct {
 	ID        pgtype.UUID
 	CreatedAt pgtype.Timestamptz

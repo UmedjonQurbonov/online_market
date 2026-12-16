@@ -61,7 +61,7 @@ const quote: CartQuote = {
 type Sent = { url?: string; headers: IncomingHttpHeaders; body: Record<string, unknown> };
 
 /** Ответы на заказы по очереди, null - обрыв связи. */
-async function api(orders: ([number, object, Record<string, string>?] | null)[] = [], changes: Partial<CartQuote> = {}) {
+async function api(orders: ([number, object, Record<string, string>?] | null)[] = [], changes: Partial<CartQuote> = {}, preview = false) {
   const sent: Sent[] = [];
   await startApi(async (req, res) => {
     const reply = (status: number, body: unknown, headers = {}) => {
@@ -69,7 +69,7 @@ async function api(orders: ([number, object, Record<string, string>?] | null)[] 
       res.end(JSON.stringify(body));
     };
     if (req.method === "GET") {
-      return reply(200, { slug: "stroy", name: "Строй", phone: "+992372210000", pickup: null, delivery: null, currency: "TJS", branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null } });
+      return reply(200, { slug: "stroy", name: "Строй", phone: "+992372210000", pickup: null, delivery: null, currency: "TJS", branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null }, preview });
     }
     let text = "";
     for await (const chunk of req) text += chunk;
@@ -255,4 +255,11 @@ test("обработка данных на двух языках", async () => {
   expect(ru).toContain("магазин «Строй»");
   expect(ru).toContain("tel:+992372210000");
   expect(renderToStaticMarkup(await PrivacyPage(params("tg")))).toContain("мағозаи «Строй»");
+});
+
+test("в предпросмотре вместо формы заказа объяснение", async () => {
+  await api([], {}, true);
+  const page = renderToStaticMarkup(await CheckoutPage(params()));
+  expect(page).toContain("Это предпросмотр");
+  expect(page).not.toContain('class="checkout"');
 });

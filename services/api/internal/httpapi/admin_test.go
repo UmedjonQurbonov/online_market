@@ -283,6 +283,18 @@ func (brokenStoreAdmin) SaveColors(context.Context, pgtype.UUID, pgtype.UUID, st
 	return store.Branding{}, errors.New("secret details")
 }
 
+func (brokenStoreAdmin) Missing(context.Context, pgtype.UUID) ([]store.Requirement, error) {
+	return nil, errors.New("secret details")
+}
+
+func (brokenStoreAdmin) SetPublished(context.Context, pgtype.UUID, pgtype.UUID, bool) error {
+	return errors.New("secret details")
+}
+
+func (brokenStoreAdmin) CreatePreview(context.Context, pgtype.UUID) (string, error) {
+	return "", errors.New("secret details")
+}
+
 func (brokenStoreAdmin) SaveCheckout(context.Context, pgtype.UUID, pgtype.UUID, store.CheckoutSettings) (store.CheckoutSettings, error) {
 	return store.CheckoutSettings{}, errors.New("secret details")
 }
@@ -298,5 +310,8 @@ func TestStoreAdminDatabaseError(t *testing.T) {
 		expect(t, s.call(t, "good", "PUT", id+"/checkout-settings", `{}`), 500, internal)
 		expect(t, s.call(t, "good", "GET", id+"/branding", ""), 500, internal)
 		expect(t, s.call(t, "good", "PUT", id+"/branding", `{}`), 500, internal)
+		expect(t, s.call(t, "good", "GET", id+"/publication", ""), 500, internal)
+		expect(t, s.call(t, "good", "PUT", id+"/publication", ""), 500, internal)
+		expect(t, s.call(t, "good", "POST", id+"/previews", ""), 500, internal)
 	}
 }

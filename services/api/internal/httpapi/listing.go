@@ -6,7 +6,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
-	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/decimal"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/quantity"
@@ -29,7 +28,7 @@ type publicCategoryList struct {
 
 // handlePublicCategories отдаёт витрине дерево категорий плоским списком.
 func handlePublicCategories(catalogs Catalog) publicHandler {
-	return func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow) {
+	return func(w http.ResponseWriter, r *http.Request, current publicStore) {
 		categories, err := catalogs.PublicCategories(r.Context(), current.ID)
 		if err != nil {
 			writeCatalogError(w, err)
@@ -156,7 +155,7 @@ type listingResponse struct {
 // handleListing отдаёт страницу товаров. POST - из-за вложенных фильтров,
 // в базу ничего не записывается.
 func handleListing(catalogs Catalog, photos Photos) publicHandler {
-	return func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow) {
+	return func(w http.ResponseWriter, r *http.Request, current publicStore) {
 		var body listingRequest
 		if !readJSON(w, r, maxListingBody, &body) {
 			return

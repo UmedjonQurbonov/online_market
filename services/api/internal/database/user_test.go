@@ -96,8 +96,8 @@ func TestTenantCannotRenameAnotherStore(t *testing.T) {
 	expectTexts(t, db.Owner, "SELECT name FROM stores ORDER BY slug", "renamed", "store-b")
 }
 
-// Даже в контексте своего магазина API не может изменить роль, адрес,
-// состояние и публикацию или что-то создать в чужом магазине.
+// Даже в контексте своего магазина API не может изменить роль, адрес и
+// состояние или что-то создать в чужом магазине.
 func TestAppRoleCannotGrantAccess(t *testing.T) {
 	db, storeA, _, _ := newMembers(t)
 	for _, sql := range []string{
@@ -109,7 +109,6 @@ func TestAppRoleCannotGrantAccess(t *testing.T) {
 		"DELETE FROM store_members",
 		"UPDATE stores SET status = 'active'",
 		"UPDATE stores SET slug = 'other'",
-		"UPDATE stores SET published_at = now()",
 		"UPDATE stores SET plan_code = 'pro'",
 		"INSERT INTO stores (id, slug, name, plan_code) VALUES (current_tenant_id(), 'other', 'x', 'pro')",
 		"UPDATE plans SET max_active_products = NULL",

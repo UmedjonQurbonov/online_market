@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/order"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/phone"
@@ -64,7 +63,7 @@ var orderErrors = []struct {
 // handleCreateOrder создаёт заказ. Телефон, гостевая сессия и токен ссылки не
 // попадают в лог.
 func handleCreateOrder(orders Orders, photos Photos) publicHandler {
-	return func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow) {
+	return func(w http.ResponseWriter, r *http.Request, current publicStore) {
 		var request order.Request
 		var err error
 		request.Guest, err = order.ParseGuest(r.Header.Get(guestSessionHeader))

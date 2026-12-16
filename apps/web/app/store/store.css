@@ -63,6 +63,15 @@ footer a {
   padding: 10px 0;
 }
 
+/* Цвета не из темы: полосу должно быть видно при любых цветах магазина. */
+.preview-bar {
+  margin: 0;
+  padding: 10px 16px;
+  background: #ffe08a;
+  color: #14171a;
+  text-align: center;
+}
+
 nav {
   display: flex;
   flex-wrap: wrap;

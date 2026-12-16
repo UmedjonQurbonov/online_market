@@ -1,6 +1,7 @@
 import type { components } from "@online-market/api-client";
 import { cookies } from "next/headers";
 import { requestOptions, serverApi } from "./api";
+import { previewHeaders } from "./preview";
 import { cleanQuantity } from "./quantity";
 
 /**
@@ -93,6 +94,7 @@ export async function quoteCart(
     "/public/stores/{slug}/cart",
     {
       params: { path: { slug } },
+      headers: await previewHeaders(),
       body: {
         lines: lines.map(({ variant, quantity }) => ({
           variant_id: variant,

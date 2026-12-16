@@ -28,7 +28,7 @@ const store = {
   pickup: null,
   delivery: null,
   currency: "TJS",
-  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null },
+  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null }, preview: false,
 };
 
 const category = (

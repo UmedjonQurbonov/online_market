@@ -22,6 +22,8 @@ const (
 	PlatformLogout Action = "platform.logout"
 	StoreCreate    Action = "store.create"
 	StoreUpdate    Action = "store.update"
+	StorePublish   Action = "store.publish"
+	StoreUnpublish Action = "store.unpublish"
 	CategoryCreate Action = "category.create"
 	CategoryUpdate Action = "category.update"
 	CategoryDelete Action = "category.delete"

@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
-	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/decimal"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/quantity"
@@ -61,7 +60,7 @@ type publicProductResponse struct {
 
 // handlePublicProduct отдаёт витрине страницу товара.
 func handlePublicProduct(catalogs Catalog, photos Photos) publicHandler {
-	return func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow) {
+	return func(w http.ResponseWriter, r *http.Request, current publicStore) {
 		number, err := strconv.ParseUint(chi.URLParam(r, "number"), 10, 31)
 		if err != nil {
 			writeError(w, http.StatusNotFound, codeNotFound)

@@ -23,7 +23,7 @@ const full: PublicStore = {
   pickup: { address_ru: "Рудаки, 1", address_tg: "Рӯдакӣ, 1" },
   delivery: { price: "1500.50", terms_ru: "По городу", terms_tg: "" },
   currency: "TJS",
-  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null },
+  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null }, preview: false,
 };
 
 type Page = (props: StoreParams) => Promise<React.ReactElement>;
@@ -116,4 +116,12 @@ test.each([404, 500])("без данных магазина (%i) цвета об
   });
   const layout = await StoreLayout({ children: "x", params: Promise.resolve({ slug: "stroy", lang: "ru" }) });
   expect(renderToStaticMarkup(layout)).toContain("<body>x</body>");
+});
+
+test("полоса предпросмотра видна только у неопубликованного магазина", async () => {
+  expect(await html(StoreHomePage, "ru")).not.toContain("Предпросмотр");
+  await stopApi();
+  expect(await html(ContactsPage, "ru", { preview: true })).toContain("Предпросмотр.");
+  await stopApi();
+  expect(await html(StoreHomePage, "tg", { preview: true })).toContain("Пешнамоиш.");
 });

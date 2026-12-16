@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"net/http"
 	"strings"
@@ -12,7 +13,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/testdb"
 )
 
-const noContacts = `"phone":"","pickup":null,"delivery":null,"currency":"TJS",` + defaultBranding + `}`
+const noContacts = `"phone":"","pickup":null,"delivery":null,"currency":"TJS",` + defaultBranding + `,"preview":false}`
 
 func TestPublicStore(t *testing.T) {
 	db := testdb.New(t)
@@ -78,7 +79,7 @@ func TestPublicStoreContacts(t *testing.T) {
 		head     = `{"slug":"store-a","name":"store-a","phone":"+992372210000",`
 		pickup   = `"pickup":{"address_ru":"Рудаки, 1","address_tg":"Рӯдакӣ, 1"},`
 		delivery = `"delivery":{"price":"15.50","terms_ru":"По городу","terms_tg":"Дар шаҳр"},`
-		tail     = `"currency":"TJS",` + defaultBranding + `}`
+		tail     = `"currency":"TJS",` + defaultBranding + `,"preview":false}`
 	)
 	for _, step := range []struct{ change, want string }{
 		{"pickup_enabled = true", head + pickup + delivery + tail},
@@ -101,7 +102,15 @@ func (foundStore) GetPublicStoreBySlug(context.Context, string) (queries.GetPubl
 	return queries.GetPublicStoreBySlugRow{Slug: "open-store"}, nil
 }
 
+func (foundStore) FindPreviewStore(context.Context, string, [sha256.Size]byte) (queries.GetPublicStoreBySlugRow, error) {
+	return queries.GetPublicStoreBySlugRow{}, errors.New("published store must not need a preview")
+}
+
 type brokenStores struct{}
+
+func (brokenStores) FindPreviewStore(context.Context, string, [sha256.Size]byte) (queries.GetPublicStoreBySlugRow, error) {
+	return queries.GetPublicStoreBySlugRow{}, errors.New("secret connection details")
+}
 
 func (brokenStores) GetPublicStoreBySlug(context.Context, string) (queries.GetPublicStoreBySlugRow, error) {
 	return queries.GetPublicStoreBySlugRow{}, errors.New("secret connection details")

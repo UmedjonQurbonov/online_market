@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -20,6 +21,9 @@ type StoreFinder interface {
 	// GetPublicStoreBySlug возвращает pgx.ErrNoRows, если магазина нет
 	// или он не опубликован либо заблокирован.
 	GetPublicStoreBySlug(ctx context.Context, slug string) (queries.GetPublicStoreBySlugRow, error)
+	// FindPreviewStore ищет неопубликованный магазин по хешу токена предпросмотра.
+	// Возвращает pgx.ErrNoRows, если токен к этому магазину не подходит.
+	FindPreviewStore(ctx context.Context, slug string, tokenHash [sha256.Size]byte) (queries.GetPublicStoreBySlugRow, error)
 }
 
 // Storefronts отдаёт контакты и оформление магазина.
@@ -36,22 +40,51 @@ type publicStoreResponse struct {
 	Delivery *deliveryOffer   `json:"delivery"`
 	Currency money.Currency   `json:"currency"`
 	Branding brandingResponse `json:"branding"`
+	// Preview - магазин не опубликован и открыт по ссылке предпросмотра.
+	Preview bool `json:"preview"`
+}
+
+// previewTokenHeader - токен из ссылки предпросмотра. Это секрет, в лог он не
+// попадает.
+const previewTokenHeader = "X-Preview-Token"
+
+// publicStore - магазин, который открыл покупатель или владелец в предпросмотре.
+type publicStore struct {
+	queries.GetPublicStoreBySlugRow
+	preview bool
 }
 
 // publicHandler обрабатывает запрос покупателя к открытому магазину.
-type publicHandler func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow)
+type publicHandler func(w http.ResponseWriter, r *http.Request, current publicStore)
 
-// inPublicStore находит магазин по slug. Все маршруты /public/stores/{slug}
-// создаются через эту функцию. Ответ 404 одинаков для несуществующего,
-// неопубликованного и заблокированного магазина (ADR-002).
+// inStorefront находит магазин по slug: опубликованный или по токену
+// предпросмотра. Через неё создаются маршруты, которые только показывают магазин.
+func inStorefront(stores StoreFinder, next publicHandler) http.HandlerFunc {
+	return withStore(stores, true, next)
+}
+
+// inPublicStore находит только опубликованный магазин. Для маршрутов, которые
+// что-то меняют: в предпросмотре заказать нельзя (ADR-010).
 func inPublicStore(stores StoreFinder, next publicHandler) http.HandlerFunc {
+	return withStore(stores, false, next)
+}
+
+// withStore отвечает одинаковым 404 для несуществующего, неопубликованного и
+// заблокированного магазина (ADR-002).
+func withStore(stores StoreFinder, allowPreview bool, next publicHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		slug := chi.URLParam(r, "slug")
 		if !store.ValidSlug(slug) {
 			writeError(w, http.StatusNotFound, codeNotFound)
 			return
 		}
-		found, err := stores.GetPublicStoreBySlug(r.Context(), slug)
+		var found publicStore
+		var err error
+		found.GetPublicStoreBySlugRow, err = stores.GetPublicStoreBySlug(r.Context(), slug)
+		if token := r.Header.Get(previewTokenHeader); allowPreview && token != "" && errors.Is(err, pgx.ErrNoRows) {
+			found.preview = true
+			found.GetPublicStoreBySlugRow, err = stores.FindPreviewStore(r.Context(), slug, sha256.Sum256([]byte(token)))
+		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, codeNotFound)
 			return
@@ -68,7 +101,7 @@ func inPublicStore(stores StoreFinder, next publicHandler) http.HandlerFunc {
 // handlePublicStore отдаёт витрине название, контакты и оформление магазина. Адрес и
 // условия выключенного способа не отдаются: владелец их больше не показывает.
 func handlePublicStore(stores Storefronts, p Photos) publicHandler {
-	return func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow) {
+	return func(w http.ResponseWriter, r *http.Request, current publicStore) {
 		front, err := stores.Storefront(r.Context(), current.ID)
 		if err != nil {
 			slog.Error("get storefront", "error", err)
@@ -78,7 +111,7 @@ func handlePublicStore(stores Storefronts, p Photos) publicHandler {
 		settings := front.Checkout
 		response := publicStoreResponse{
 			Slug: current.Slug, Name: current.Name, Phone: settings.Phone, Currency: money.TJS,
-			Branding: newBrandingResponse(p, current.ID, front.Branding),
+			Branding: newBrandingResponse(p, current.ID, front.Branding), Preview: current.preview,
 		}
 		if settings.PickupEnabled {
 			response.Pickup = newPickupOffer(settings)

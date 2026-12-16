@@ -244,3 +244,20 @@ test("админку нельзя показать во фрейме", () => {
   expect(visit("app.market.test").headers.get(header)).toBe("DENY");
   expect(visit("stroy.market.test").headers.get(header)).toBeNull();
 });
+
+test("ссылка предпросмотра переносит токен в cookie и убирает его из адреса", () => {
+  const token = "Ab0_-".repeat(8) + "xyz";
+  const response = visit("Stroy.market.test:3000", `/preview/${token}`, "lang=tg");
+  expect(response.status).toBe(307);
+  expect(response.headers.get("location")).toBe("http://stroy.market.test:3000/tg");
+  expect(response.headers.get("set-cookie")).toMatch(
+    new RegExp(`^__Host-preview=${token}; Path=/; .*Max-Age=3600; Secure; HttpOnly; SameSite=lax$`),
+  );
+  expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  for (const path of ["/preview", "/preview/x", `/preview/${token}/more`, `/preview/${token}0`]) {
+    const wrong = visit("stroy.market.test", path);
+    expect(wrong.status).toBe(404);
+    expect(wrong.headers.get("set-cookie")).toBeNull();
+  }
+});

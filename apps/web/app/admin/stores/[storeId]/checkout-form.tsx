@@ -39,7 +39,7 @@ export function CheckoutForm({ csrfToken, storeId, initial }: Props) {
   };
   const check = (name: string, label: string, checked: boolean) => (
     <label className="check">
-      <input type="checkbox" name={name} defaultChecked={checked} />
+      <input id={name} type="checkbox" name={name} defaultChecked={checked} />
       <span>{label}</span>
     </label>
   );

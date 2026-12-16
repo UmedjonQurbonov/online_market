@@ -196,6 +196,16 @@ h2 {
   color: var(--muted);
 }
 
+.needs {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.needs a {
+  display: inline-block;
+  padding: 8px 0;
+}
+
 .saved {
   margin: 10px 0 0;
   color: var(--accent);

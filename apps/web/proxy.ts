@@ -5,6 +5,7 @@ import { resolveSite } from "./lib/host";
 import { parseLang } from "./lib/i18n/lang";
 import { LANG_COOKIE, langCookieOptions } from "./lib/lang-cookie";
 import { parsePhotoPath } from "./lib/photos";
+import { PREVIEW_COOKIE, PREVIEW_PATH, previewCookieOptions } from "./lib/preview-cookie";
 import { storeRoute } from "./lib/store-routes";
 
 const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
@@ -66,6 +67,14 @@ export function proxy(request: NextRequest) {
   }
 
   const savedLang = request.cookies.get(LANG_COOKIE)?.value;
+  const preview = PREVIEW_PATH.exec(url.pathname)?.[1];
+  if (preview) {
+    // Токен уходит из адреса в cookie. Подходит ли он, проверит Go API.
+    const response = NextResponse.redirect(`${ownOrigin}/${parseLang(savedLang)}`);
+    response.cookies.set(PREVIEW_COOKIE, preview, previewCookieOptions);
+    keepPrivate(response);
+    return response;
+  }
   const route = storeRoute(url.pathname, parseLang(savedLang));
   if (route.kind === "redirect") {
     return NextResponse.redirect(ownOrigin + route.path + url.search);
@@ -90,13 +99,16 @@ export function proxy(request: NextRequest) {
       );
     }
   } else {
-    // Адрес страницы статуса сам открывает заказ (ADR-009): он не должен попасть
-    // в поисковик, в общий кеш и в Referer на других сайтах.
-    response.headers.set("X-Robots-Tag", "noindex, nofollow");
-    response.headers.set("Cache-Control", "no-store");
-    response.headers.set("Referrer-Policy", "no-referrer");
+    keepPrivate(response); // адрес страницы статуса сам открывает заказ (ADR-009)
   }
   return response;
+}
+
+/** Адрес с токеном не должен попасть в поисковик, в общий кеш и в Referer. */
+function keepPrivate(response: NextResponse) {
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
 }
 
 export const config = {

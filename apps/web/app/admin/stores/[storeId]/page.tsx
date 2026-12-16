@@ -4,11 +4,14 @@ import { getBranding } from "../../../../lib/branding";
 import { checkoutFields, getCheckoutSettings } from "../../../../lib/checkout-settings";
 import { getMessages } from "../../../../lib/language";
 import { getMyStore } from "../../../../lib/my-stores";
+import { getPublication } from "../../../../lib/publication";
 import { requireSession } from "../../../../lib/session";
+import { storeUrl } from "../../../../lib/store-url";
 import { AdminHeader } from "../../header";
 import { BrandingForm } from "./branding-form";
 import { CheckoutForm } from "./checkout-form";
 import { SettingsForm } from "./form";
+import { PublicationForm } from "./publication-form";
 import { StoreHeader } from "./store-header";
 
 type Props = { params: Promise<{ storeId: string }> };
@@ -22,11 +25,15 @@ export default async function StoreSettingsPage({ params }: Props) {
   const store = (await getMyStore((await params).storeId)) ?? notFound();
   const t = await getMessages();
   const canEdit = store.permissions.includes("settings.edit");
-  const [checkout, branding] =
+  const [checkout, branding, publication] =
     canEdit && store.status === "active"
-      ? await Promise.all([getCheckoutSettings(store.id), getBranding(store.id)])
+      ? await Promise.all([
+          getCheckoutSettings(store.id),
+          getBranding(store.id),
+          getPublication(store.id),
+        ])
       : [];
-  if (checkout === null || branding === null) notFound();
+  if (checkout === null || branding === null || publication === null) notFound();
   return (
     <>
       <AdminHeader session={session} />
@@ -35,8 +42,21 @@ export default async function StoreSettingsPage({ params }: Props) {
         <p>
           {store.slug}.{process.env.PLATFORM_DOMAIN} · {t.roles[store.role]}
         </p>
-        {store.status === "active" && !store.published && (
-          <p className="hint">{t.notPublishedHint}</p>
+        {publication ? (
+          <>
+            <h2>{t.publication}</h2>
+            <PublicationForm
+              key={`publication-${store.id}`}
+              csrfToken={session.csrf_token}
+              storeId={store.id}
+              slug={store.slug}
+              url={await storeUrl(store.slug)}
+              publication={publication}
+            />
+          </>
+        ) : (
+          store.status === "active" &&
+          !store.published && <p className="hint">{t.notPublishedHint}</p>
         )}
         <h2>{t.settings}</h2>
         {checkout && branding ? (

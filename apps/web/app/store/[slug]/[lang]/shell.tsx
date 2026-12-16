@@ -29,6 +29,11 @@ export function StoreShell({ store, lang, cart, path, search, children }: Props)
   );
   return (
     <>
+      {store.preview && (
+        <p className="preview-bar">
+          <strong>{t.preview}</strong> {t.previewText}
+        </p>
+      )}
       <header>
         <Link className="store-name" href={`/${lang}`} prefetch={false}>
           <Brand store={store} />
