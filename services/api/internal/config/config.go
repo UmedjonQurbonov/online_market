@@ -40,6 +40,12 @@ type Config struct {
 	OrdersMaxPerIPHour int32
 	// PlatformAdmins - ключи приложений-аутентификаторов по номерам супер-админов.
 	PlatformAdmins map[string]totp.Key
+	// Production включает логи в JSON.
+	Production bool
+	// SentryDSN - куда отправлять ошибки, Version - версия в отчётах. Пусто -
+	// ошибки остаются только в логе.
+	SentryDSN string
+	Version   string
 	// S3 - хранилище файлов в production. nil - файлы лежат в FilesDir.
 	S3 *files.S3Settings
 	// FilesDir - каталог локального хранилища файлов (ADR-008).
@@ -60,7 +66,8 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("APP_ENV must be development or production, got %q", env)
 	}
 
-	cfg := Config{Addr: getenv("API_ADDR"), DatabaseURL: getenv("DATABASE_URL")}
+	cfg := Config{Addr: getenv("API_ADDR"), DatabaseURL: getenv("DATABASE_URL"),
+		Production: production, SentryDSN: getenv("SENTRY_DSN"), Version: getenv("VERSION")}
 	if cfg.Addr == "" {
 		cfg.Addr = defaultAddr
 	}

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
@@ -42,7 +41,7 @@ type Deps struct {
 // InternalKey.
 func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.Recoverer)
+	r.Use(recoverer)
 	r.Get("/health", handleHealth(d.DB))
 	r.Group(func(r chi.Router) {
 		r.Use(requireInternalKey(d.InternalKey))

@@ -14,6 +14,7 @@ import { parseLang } from "../../../../../lib/i18n/lang";
 import { CONSENT_VERSION } from "../../../../../lib/i18n/privacy";
 import { storeTexts } from "../../../../../lib/i18n/store";
 import { showPrice } from "../../../../../lib/product-types";
+import { reportError } from "../../../../../lib/report-error";
 import { field } from "../../../../../lib/store-request";
 
 const FIELDS = ["name", "phone", "address", "landmark", "comment"] as const;
@@ -112,8 +113,7 @@ export async function placeOrder(
   const answer = await send()
     .catch(send)
     .catch((error: unknown) => {
-      // Текст ошибки сети не содержит данных покупателя.
-      console.error("Create order failed:", error);
+      reportError("Create order", error);
       return null;
     });
   if (!answer) return fail("unavailable");
@@ -147,6 +147,6 @@ export async function placeOrder(
   if (Object.hasOwn(ERROR_FIELDS, code)) {
     return fail(code as keyof typeof t.errors);
   }
-  console.error(`Create order: HTTP ${response.status} ${code}`);
+  reportError("Create order", `HTTP ${response.status} ${code}`);
   return fail("unavailable");
 }

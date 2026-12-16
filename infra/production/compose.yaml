@@ -42,6 +42,8 @@ services:
       API_URL: http://api:8090
       API_INTERNAL_KEY: ${API_INTERNAL_KEY:?}
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      VERSION: ${VERSION}
     networks: [edge, app]
     depends_on:
       api: { condition: service_healthy }
@@ -73,6 +75,8 @@ services:
       OSON_TOKEN: ${OSON_TOKEN:-}
       OSON_SENDER: ${OSON_SENDER:-}
       SMS_MIN_BALANCE: ${SMS_MIN_BALANCE:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      VERSION: ${VERSION}
       FILES_STORAGE: s3
       FILES_PUBLIC_URL: https://files.${PLATFORM_DOMAIN}
       S3_ENDPOINT: ${S3_ENDPOINT:-}

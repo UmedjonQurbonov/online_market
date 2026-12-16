@@ -1,5 +1,6 @@
 import { requestOptions, serverApi } from "../../../lib/api";
 import { parsePhotoPath } from "../../../lib/photos";
+import { reportError } from "../../../lib/report-error";
 
 const notFound = () =>
   new Response("Not found", {
@@ -41,7 +42,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    console.error("Get photo:", error);
+    reportError("Get photo", error);
     return new Response("Unavailable", {
       status: 502,
       headers: { "Cache-Control": "no-store" },

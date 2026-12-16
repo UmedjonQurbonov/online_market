@@ -3,6 +3,7 @@ import { requestOptions, serverApi } from "./api";
 import { clientIpHeader } from "./client-ip";
 import type { Messages } from "./i18n/ru";
 import { getLang } from "./language";
+import { reportError } from "./report-error";
 import { saveSession, type SessionKind } from "./session";
 
 /** Коды без текста: если сменить язык, сообщение переведётся вместе со страницей. */
@@ -34,7 +35,7 @@ export async function logIn(
         ? await verifyCode(kind, phone, form)
         : await sendCode(phone, step);
   } catch (error) {
-    console.error("Login failed:", error);
+    reportError("Login", error);
     return { step, phone, error: "unavailable" };
   }
   // redirect работает через исключение, поэтому вызывается вне try.

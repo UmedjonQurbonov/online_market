@@ -16,6 +16,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/config"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/errtrack"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/httpapi"
 	imageproc "github.com/UmedjonQurbonov/online_market/services/api/internal/images"
@@ -29,7 +30,10 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
-const shutdownTimeout = 10 * time.Second
+const (
+	shutdownTimeout = 10 * time.Second
+	reportsTimeout  = 3 * time.Second
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -45,6 +49,24 @@ func run() error {
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {
 		return err
+	}
+
+	var log slog.Handler = slog.NewTextHandler(os.Stderr, nil)
+	if cfg.Production {
+		log = slog.NewJSONHandler(os.Stderr, nil)
+	}
+	slog.SetDefault(slog.New(log))
+	if cfg.SentryDSN != "" {
+		reports, err := errtrack.New(cfg.SentryDSN, cfg.Version)
+		if err != nil {
+			return err
+		}
+		slog.SetDefault(slog.New(errtrack.NewHandler(log, reports)))
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.Background(), reportsTimeout)
+			defer cancel()
+			reports.Close(ctx)
+		}()
 	}
 
 	db, err := database.Open(ctx, cfg.DatabaseURL)

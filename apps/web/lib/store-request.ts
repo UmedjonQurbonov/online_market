@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { ru, type Messages } from "./i18n/ru";
+import { reportError } from "./report-error";
 
 export type StoreError = keyof Messages["storeErrors"];
 
@@ -21,7 +22,7 @@ export async function send<T>(
   try {
     answer = await request();
   } catch (error) {
-    console.error("Store request failed:", error);
+    reportError("Store request", error);
     return { error: "unavailable" };
   }
   const { data, error, response } = answer;
@@ -35,7 +36,7 @@ export async function send<T>(
   if (Object.hasOwn(ru.storeErrors, code)) {
     return { error: code as StoreError };
   }
-  console.error(`Store request: HTTP ${response.status} ${code}`);
+  reportError("Store request", `HTTP ${response.status} ${code}`);
   return { error: "unavailable" };
 }
 
