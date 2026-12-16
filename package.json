@@ -23,6 +23,7 @@
     "build": "npm run build:api && npm run build:web",
     "build:api": "go -C services/api build -tags nodynamic -o bin/ ./cmd/api",
     "build:web": "npm run build --workspace apps/web",
+    "production:local": "docker compose --env-file infra/production/.env -f infra/production/compose.yaml -f infra/production/compose.local.yaml",
     "lint": "go -C services/api vet -tags nodynamic ./... && npm run lint --workspace apps/web",
     "typecheck": "npm run typecheck --workspace apps/web",
     "test": "dotenv -- go -C services/api test -tags nodynamic -count=1 ./... && npm run test --workspace apps/web",

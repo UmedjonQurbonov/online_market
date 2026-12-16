@@ -9,6 +9,32 @@ x-service: &service
     options: { max-size: 20m, max-file: "5" }
 
 services:
+  # Единственный вход снаружи: HTTPS, сжатие, лимит запросов.
+  caddy:
+    <<: *service
+    image: ${IMAGE_PREFIX}/caddy:${VERSION}
+    environment:
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?}
+      TLS_MODE: cloudflare
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - caddy-data:/data # сертификаты
+    networks: [edge]
+    depends_on:
+      web: { condition: service_healthy }
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+      start_interval: 1s
+
   web:
     <<: *service
     image: ${IMAGE_PREFIX}/web:${VERSION}
@@ -96,10 +122,14 @@ services:
 
 networks:
   edge:
+    # Без IPv6 в сети Docker все посетители с IPv6 выглядят одним адресом,
+    # и лимиты по IP становятся общими.
+    enable_ipv6: true
   app:
   db:
     internal: true # у базы нет выхода в интернет
 
 volumes:
   postgres-data:
+  caddy-data:
   files:

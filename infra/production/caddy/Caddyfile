@@ -1,0 +1,84 @@
+# HTTPS и единственный вход снаружи (ADR-002, ADR-011).
+{
+	admin off
+	# Журнала запросов нет: в адресах есть токены заказов и предпросмотра.
+	log {
+		level WARN
+		# В описании запроса есть адрес, IP и cookie: остаётся только ошибка.
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+	servers {
+		timeouts {
+			read_header 10s
+			# Фотография до 10 МБ по медленной мобильной сети.
+			read_body 3m
+			idle 2m
+		}
+	}
+}
+
+# Проверка здоровья контейнера, снаружи порт закрыт.
+http://127.0.0.1:8081 {
+	respond 200
+}
+
+{$PLATFORM_DOMAIN}, *.{$PLATFORM_DOMAIN} {
+	import tls/{$TLS_MODE:cloudflare}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		# ? - не заменять значение, которое задало приложение.
+		?Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-X-Powered-By
+	}
+
+	# Мобильный оператор выпускает много людей через один IP, поэтому лимиты
+	# мягкие: они останавливают скрипт, а не покупателя. Лимиты входа и заказов
+	# считает Go API.
+	rate_limit {
+		zone search {
+			match {
+				method GET
+				query q=*
+			}
+			key {remote_host}
+			window 1m
+			events 120
+			ipv6_prefix 64
+		}
+		zone pages {
+			match {
+				not path /_next/static/* /files/*
+			}
+			key {remote_host}
+			window 1m
+			events 600
+			ipv6_prefix 64
+		}
+	}
+
+	request_body {
+		max_size 12MB
+	}
+
+	# X-Forwarded-For заменяется одним адресом, а не дополняется (ADR-003).
+	reverse_proxy web:3000 {
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	handle_errors {
+		header Cache-Control no-store
+		header Content-Type "text/plain; charset=utf-8"
+		@limit expression {err.status_code} == 429
+		respond @limit "Слишком много запросов. Подождите минуту. / Дархостҳо аз ҳад зиёданд. Як дақиқа интизор шавед." 429
+		respond "Сайт временно недоступен. Попробуйте через минуту. / Сомона муваққатан дастнорас аст. Баъди як дақиқа кӯшиш кунед." {err.status_code}
+	}
+}

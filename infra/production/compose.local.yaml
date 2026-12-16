@@ -1,10 +1,17 @@
-# Проверка production-образов на компьютере разработчика: npm run production:local.
+# Проверка production-образов на компьютере разработчика:
+#   npm run production:local -- up --build --wait
+# Настройки - infra/production/.env: PLATFORM_DOMAIN=market.localhost, VERSION=local,
+# SMS_PROVIDER=fake, случайные секреты. Сайт - https://app.market.localhost:8443.
 # На сервере этот файл не используется.
 services:
+  caddy:
+    build: { context: ../.., dockerfile: infra/production/caddy.Dockerfile }
+    environment:
+      TLS_MODE: local
+    ports: !override ["127.0.0.1:8443:443"]
   api:
     build: { context: ../.., dockerfile: infra/production/api.Dockerfile }
     environment:
       APP_ENV: development # разрешает SMS_PROVIDER=fake
   web:
     build: { context: ../.., dockerfile: infra/production/web.Dockerfile }
-    ports: ["127.0.0.1:3100:3000"]

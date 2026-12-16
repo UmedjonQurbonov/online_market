@@ -1,0 +1,5 @@
+# Один сертификат *.домен через запись в DNS. Продлевается сам.
+tls {$ACME_EMAIL} {
+	dns cloudflare {$CLOUDFLARE_API_TOKEN}
+	resolvers 1.1.1.1 8.8.8.8
+}
