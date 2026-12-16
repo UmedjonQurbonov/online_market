@@ -9,6 +9,11 @@ import {
   type ProductList,
   type PublicCategory,
 } from "../../../../lib/store-catalog";
+import { breadcrumbData } from "../../../../lib/structured-data";
+import { JsonLd } from "../../json-ld";
+
+/** Столько карточек видно сразу: отложенная загрузка их бы только задержала. */
+const FIRST_VISIBLE = 4;
 
 /** Карточки товаров. */
 export function ProductGrid({
@@ -21,7 +26,7 @@ export function ProductGrid({
   const t = storeTexts[lang];
   return (
     <ul className="products">
-      {products.map((product) => {
+      {products.map((product, i) => {
         const price = t.price(showPrice(product.price));
         return (
           <li key={product.number}>
@@ -29,7 +34,11 @@ export function ProductGrid({
               {product.image && (
                 // Размеры уже готовы, next/image не нужен (ADR-008).
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={product.image.card} alt="" loading="lazy" />
+                <img
+                  src={product.image.card}
+                  alt=""
+                  loading={i < FIRST_VISIBLE ? undefined : "lazy"}
+                />
               )}
             </span>
             <Link href={`/${lang}${productPath(product, lang)}`} prefetch={false}>
@@ -57,21 +66,32 @@ export function ProductGrid({
 
 /** Путь от каталога до страницы. categories - начиная с верхней. */
 export function Breadcrumbs({
+  origin,
   categories,
+  current,
   lang,
 }: {
+  /** Адрес магазина: поисковикам нужны полные ссылки. */
+  origin: string;
   categories: PublicCategory[];
+  /** Сама страница: видна только поисковикам, на странице это заголовок. */
+  current: { name: string; path: string };
   lang: Lang;
 }) {
+  const links = [null, ...categories].map((category) => ({
+    name: category ? localName(category, lang) : storeTexts[lang].catalog,
+    path: `/${lang}${catalogPath(category, lang)}`,
+  }));
   return (
     <nav className="breadcrumbs">
-      {[null, ...categories].map((category) => (
-        <Link
-          key={category?.number ?? 0}
-          href={`/${lang}${catalogPath(category, lang)}`}
-          prefetch={false}
-        >
-          {category ? localName(category, lang) : storeTexts[lang].catalog}
+      <JsonLd
+        data={breadcrumbData(
+          [...links, current].map(({ name, path }) => ({ name, url: origin + path })),
+        )}
+      />
+      {links.map(({ name, path }) => (
+        <Link key={path} href={path} prefetch={false}>
+          {name}
         </Link>
       ))}
     </nav>

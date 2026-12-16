@@ -124,6 +124,21 @@ func TestPublicCategories(t *testing.T) {
 	expect(t, post(t, s.router, listingPath, listingBody(nil)), 404, notFound)
 }
 
+// В sitemap только товары в продаже своего магазина. Предпросмотр не действует.
+func TestSitemap(t *testing.T) {
+	s, token, category := openShop(t)
+	const path = "/public/stores/store-a/sitemap"
+	expect(t, request(t, s.router, "GET", path), 200, `{"products":[]}`)
+	addProduct(t, s, token, s.a, category, nil) // черновик
+	addProduct(t, s, token, s.a, category, fields{"status": "active", "name_ru": "Плитка", "name_tg": "Кошин"})
+	const want = `{"products":[{"number":2,"name_ru":"Плитка","name_tg":"Кошин"}]}`
+	expect(t, request(t, s.router, "GET", path), 200, want)
+	expect(t, request(t, s.router, "GET", "/public/stores/store-b/sitemap"), 200, `{"products":[]}`)
+	preview := openPreview(t, s, token, s.a)
+	s.exec(t, "UPDATE stores SET published_at = NULL")
+	expect(t, visit(t, s, "GET", path, "", preview), 404, notFound)
+}
+
 func TestListing(t *testing.T) {
 	s, token, category := openShop(t)
 	expect(t, post(t, s.router, listingPath, listingBody(fields{"category": 1})), 200, emptyCatalog)

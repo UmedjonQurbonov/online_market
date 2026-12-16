@@ -66,6 +66,11 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
+  if (url.pathname === "/robots.txt" || url.pathname === "/sitemap.xml") {
+    url.pathname = `/store/${site.slug}${url.pathname.slice(0, -4)}`;
+    return NextResponse.rewrite(url);
+  }
+
   const savedLang = request.cookies.get(LANG_COOKIE)?.value;
   const preview = PREVIEW_PATH.exec(url.pathname)?.[1];
   if (preview) {

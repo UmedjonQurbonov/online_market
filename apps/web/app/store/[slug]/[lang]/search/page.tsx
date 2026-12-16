@@ -7,6 +7,7 @@ import {
   parseSearch,
   type SearchParams,
 } from "../../../../../lib/listing-query";
+import { NO_INDEX } from "../../../../../lib/seo";
 import { searchProducts } from "../../../../../lib/store-catalog";
 import { redirectToLastPage, Results } from "../catalog/results";
 import { loadStore, type StoreParams } from "../load";
@@ -17,7 +18,7 @@ type Props = StoreParams & { searchParams: Promise<SearchParams> };
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { store, t } = await loadStore(props);
   const search = parseSearch(await props.searchParams);
-  return { title: `${search || t.search} - ${store.name}` };
+  return { title: `${search || t.search} - ${store.name}`, robots: NO_INDEX };
 }
 
 export default async function SearchPage(props: Props) {

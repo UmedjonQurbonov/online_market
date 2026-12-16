@@ -90,6 +90,14 @@ const ru = {
   price: (amount: string) => `${amount} сом.`,
   free: "бесплатно",
   noContacts: "Магазин пока не указал контакты.",
+  onlineStore: "интернет-магазин",
+  homeDescription: (store: string) => `Каталог и цены магазина ${store}.`,
+  catalogDescription: (store: string) => `Все товары магазина ${store}: цены и наличие.`,
+  categoryDescription: (category: string, store: string) =>
+    `${category}: цены и наличие в магазине ${store}.`,
+  // Цена на русском уже кончается точкой: "120,00 сом."
+  productDescription: (price: string, store: string) => `Цена: ${price} Магазин ${store}.`,
+  contactsDescription: (store: string) => `Телефон, адрес и условия доставки магазина ${store}.`,
   home: "На главную",
   pageNotFoundTitle: "Страница не найдена",
   pageNotFoundText: "Проверьте адрес или откройте главную страницу магазина.",
@@ -191,6 +199,13 @@ const tg: typeof ru = {
   price: (amount) => `${amount} сомонӣ`,
   free: "ройгон",
   noContacts: "Мағоза ҳоло маълумоти тамосро нишон надодааст.",
+  onlineStore: "мағозаи интернетӣ",
+  homeDescription: (store) => `Каталог ва нархҳои мағозаи ${store}.`,
+  catalogDescription: (store) => `Ҳамаи молҳои мағозаи ${store}: нархҳо ва мавҷудият.`,
+  categoryDescription: (category, store) =>
+    `${category}: нархҳо ва мавҷудият дар мағозаи ${store}.`,
+  productDescription: (price, store) => `Нарх: ${price}. Мағозаи ${store}.`,
+  contactsDescription: (store) => `Телефон, суроға ва шартҳои расонидани мағозаи ${store}.`,
   home: "Ба саҳифаи асосӣ",
   pageNotFoundTitle: "Саҳифа ёфт нашуд",
   pageNotFoundText: "Суроғаро санҷед ё саҳифаи асосии мағозаро кушоед.",

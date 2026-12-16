@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { SearchParams } from "../../../../../../lib/listing-query";
 import type { PublicProduct } from "../../../../../../lib/store-catalog";
 import { startApi, stopApi } from "../../../../../../lib/test-api";
@@ -10,8 +10,11 @@ const CART_ID = "0190aaaa-0000-7000-8000-000000000001";
 const browser = vi.hoisted(() => ({ cart: "" }));
 
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "stroy.market.test:3000", "x-forwarded-proto": "http" }),
   cookies: async () => ({ get: () => ({ value: browser.cart }) }),
 }));
+
+beforeEach(() => vi.stubEnv("PLATFORM_DOMAIN", "market.test"));
 
 afterEach(async () => {
   browser.cart = "";
@@ -70,7 +73,7 @@ const image = (id: string, width: number, height: number) => ({
   id,
   width,
   height,
-  urls: { thumb: `/${id}/t.webp`, card: `/${id}/c.webp`, full: `/${id}/f.webp` },
+  urls: { thumb: `/${id}/t.webp`, card: `/${id}/c.webp`, full: `/${id}/f.webp`, share: `/${id}/s.jpg` },
 });
 
 type Options = { lang?: string; search?: SearchParams; segment?: string; status?: number; line?: object };
@@ -118,7 +121,59 @@ test("простой товар", async () => {
   for (const absent of ["gallery", 'class="choice"', "Характеристики", "Наименьший заказ", "Продаётся по"]) {
     expect(page).not.toContain(absent);
   }
-  expect(await generateMetadata(props)).toEqual({ title: "Футболка <лето> - Строй" });
+  const ru = "http://stroy.market.test:3000/ru/product/7-futbolka-leto";
+  expect(await generateMetadata(props)).toMatchObject({
+    title: "Футболка <лето> - Строй",
+    description: "Строка 1 Строка 2",
+    alternates: {
+      canonical: ru,
+      languages: {
+        ru,
+        tg: "http://stroy.market.test:3000/tg/product/7-futbolkai-tobistona",
+        "x-default": ru,
+      },
+    },
+    twitter: { card: "summary" },
+  });
+});
+
+test("товар без таджикского названия: /tg ведёт поисковик на русскую страницу", async () => {
+  const { props } = await open(
+    { name_tg: "", description_ru: "", images: [image("a", 1600, 800)] },
+    { lang: "tg", segment: "7-futbolka-leto" },
+  );
+  const found = await generateMetadata(props);
+  expect(found.alternates).toEqual({
+    canonical: "http://stroy.market.test:3000/ru/product/7-futbolka-leto",
+    languages: undefined,
+  });
+  expect(found.description).toBe("Нарх: 85,50 сомонӣ. Мағозаи Строй.");
+  expect(found.openGraph?.images).toEqual([
+    { url: "http://stroy.market.test:3000/a/s.jpg", type: "image/jpeg", alt: "Футболка <лето>" },
+  ]);
+});
+
+test("данные Schema.org: цена каждого варианта и путь", async () => {
+  const page = await html(sizesAndColors);
+  const [goods, path] = [...page.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map(
+    ([, json]) => JSON.parse(json),
+  );
+  expect(goods).toMatchObject({ "@type": "Product", name: "Футболка <лето>", image: [] });
+  expect(goods.offers).toHaveLength(4);
+  expect(goods.offers[1]).toEqual({
+    "@type": "Offer",
+    sku: "M-W",
+    url: "http://stroy.market.test:3000/ru/product/7-futbolka-leto?variant=M-W",
+    price: "85.50",
+    priceCurrency: "TJS",
+    availability: "https://schema.org/InStock",
+  });
+  expect(path.itemListElement.map((item: { name: string }) => item.name)).toEqual([
+    "Каталог", "Одежда", "Футболки", "Футболка <лето>",
+  ]);
+  expect(path.itemListElement[3].item).toBe(
+    "http://stroy.market.test:3000/ru/product/7-futbolka-leto",
+  );
 });
 
 test("характеристики, единицы и наименьший заказ", async () => {

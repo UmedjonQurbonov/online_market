@@ -4,25 +4,41 @@ import {
   listingBody,
   listingSearch,
   parseListing,
+  sortsOf,
 } from "../../../../../lib/listing-query";
 import { localName } from "../../../../../lib/names";
+import { NO_INDEX, pageMetadata } from "../../../../../lib/seo";
 import {
   catalogPath,
   parentsOf,
   searchProducts,
   subcategories,
 } from "../../../../../lib/store-catalog";
+import { storeUrl } from "../../../../../lib/store-url";
 import { Breadcrumbs, CategoryLinks } from "../products";
 import { StoreShell } from "../shell";
 import { loadCatalog, type CatalogParams } from "./load";
 import { redirectToLastPage, Results } from "./results";
 
-export async function generateMetadata(
-  props: Pick<CatalogParams, "params">,
-): Promise<Metadata> {
+export async function generateMetadata(props: CatalogParams): Promise<Metadata> {
   const { store, lang, t, category } = await loadCatalog(props);
+  const { page, filters, sort, search } = parseListing(await props.searchParams);
   const name = category ? localName(category, lang) : t.catalog;
-  return { title: `${name} - ${store.name}` };
+  const heading = page > 1 ? `${name}, ${t.pageN(String(page)).toLowerCase()}` : name;
+  // Сочетаний фильтров и порядка слишком много, в поиске нужна сама категория.
+  if (filters.length > 0 || sort !== sortsOf({ search })[0]) {
+    return { title: `${heading} - ${store.name}`, robots: NO_INDEX };
+  }
+  return pageMetadata({
+    store,
+    lang,
+    heading,
+    description: category
+      ? t.categoryDescription(name, store.name)
+      : t.catalogDescription(store.name),
+    path: (l) => catalogPath(category, l) + (page > 1 ? `?page=${page}` : ""),
+    translated: category?.name_tg !== "",
+  });
 }
 
 /** Весь каталог или категория: страница категории использует её же. */
@@ -50,7 +66,12 @@ export default async function CatalogPage(props: CatalogParams) {
       path={catalogPath(category, other) + listingSearch(query)}
     >
       {category && (
-        <Breadcrumbs categories={parentsOf(categories, category)} lang={lang} />
+        <Breadcrumbs
+          origin={await storeUrl(store.slug)}
+          categories={parentsOf(categories, category)}
+          current={{ name: localName(category, lang), path }}
+          lang={lang}
+        />
       )}
       <h1>{category ? localName(category, lang) : t.catalog}</h1>
       <CategoryLinks

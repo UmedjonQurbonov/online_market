@@ -8,18 +8,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/images"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
 // LogoKey - ключ файла логотипа. У нового логотипа новый ID: адрес файла не
 // меняется вместе с содержимым.
-func LogoKey(storeID, logoID pgtype.UUID, size string) string {
-	return fmt.Sprintf("stores/%s/logo/%s/%s.webp", storeID, logoID, size)
+func LogoKey(storeID, logoID pgtype.UUID, size images.Size) string {
+	return fmt.Sprintf("stores/%s/logo/%s/%s", storeID, logoID, size.File())
 }
 
 // LogoURLs - адреса всех размеров логотипа для браузера.
 func (s *Service) LogoURLs(storeID, logoID pgtype.UUID) map[string]string {
-	return s.urls(func(size string) string { return LogoKey(storeID, logoID, size) })
+	return s.urls(func(size images.Size) string { return LogoKey(storeID, logoID, size) })
 }
 
 // SetLogo обрабатывает файл так же, как фотографию товара, и заменяет им
@@ -31,7 +32,7 @@ func (s *Service) SetLogo(ctx context.Context, userID, storeID pgtype.UUID, data
 	}
 	full := variants[len(variants)-1]
 	logo := &store.Logo{ID: newID(), Width: int32(full.Width), Height: int32(full.Height)}
-	cleanup, err := s.write(ctx, variants, func(size string) string { return LogoKey(storeID, logo.ID, size) })
+	cleanup, err := s.write(ctx, variants, func(size images.Size) string { return LogoKey(storeID, logo.ID, size) })
 	if err != nil {
 		return store.Branding{}, err
 	}
@@ -61,7 +62,7 @@ func (s *Service) replaceLogo(ctx context.Context, userID, storeID pgtype.UUID, 
 		return store.Branding{}, err
 	}
 	if old.Logo != nil {
-		s.removeFiles(context.WithoutCancel(ctx), keys(func(size string) string { return LogoKey(storeID, old.Logo.ID, size) }))
+		s.removeFiles(context.WithoutCancel(ctx), keys(func(size images.Size) string { return LogoKey(storeID, old.Logo.ID, size) }))
 	}
 	return updated, nil
 }

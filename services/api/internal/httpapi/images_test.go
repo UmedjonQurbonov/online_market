@@ -102,11 +102,19 @@ func (s *shop) savedFiles(t *testing.T) []string {
 	return found
 }
 
+// contentTypeOf - тип файла по имени размера.
+func contentTypeOf(size string) string {
+	if size == "share" {
+		return "image/jpeg"
+	}
+	return "image/webp"
+}
+
 func filesOf(storeID, productID string, ids ...string) []string {
 	var want []string
 	for _, id := range ids {
 		for _, size := range images.Sizes {
-			want = append(want, fmt.Sprintf("stores/%s/products/%s/%s/%s.webp", storeID, productID, id, size.Name))
+			want = append(want, fmt.Sprintf("stores/%s/products/%s/%s/%s", storeID, productID, id, size.File()))
 		}
 	}
 	slices.Sort(want)
@@ -165,11 +173,11 @@ func TestProductImages(t *testing.T) {
 		req := httptest.NewRequest("GET", url, nil)
 		req.Header.Set(internalKeyHeader, testInternalKey)
 		rec := do(t, s.router, req)
-		if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/webp" || rec.Header().Get("X-Content-Type-Options") != "nosniff" ||
+		if rec.Code != 200 || rec.Header().Get("Content-Type") != contentTypeOf(size) || rec.Header().Get("X-Content-Type-Options") != "nosniff" ||
 			!strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
 			t.Errorf("%s: %d %v", size, rec.Code, rec.Header())
 		}
-		if body := rec.Body.Bytes(); !bytes.HasPrefix(body, []byte("RIFF")) || bytes.Contains(body, []byte("SecretPhoneModel")) {
+		if body := rec.Body.Bytes(); http.DetectContentType(body) != contentTypeOf(size) || bytes.Contains(body, []byte("SecretPhoneModel")) {
 			t.Errorf("%s: wrong file", size)
 		}
 	}

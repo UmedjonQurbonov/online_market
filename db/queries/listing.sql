@@ -51,6 +51,11 @@ WITH product_words AS MATERIALIZED (
 )
 SELECT id FROM matched WHERE total >= best * @near_best::real ORDER BY total DESC, id DESC;
 
+-- name: ListSaleProductNames :many
+-- Все товары в продаже для sitemap.xml: в адресе номер и название.
+SELECT number, name_ru, name_tg FROM products
+WHERE tenant_id = current_tenant_id() AND status = 'active' ORDER BY number;
+
 -- name: SaleProductID :one
 -- Товар в продаже по номеру из адреса.
 SELECT id FROM products WHERE tenant_id = current_tenant_id() AND number = @number AND status = 'active';

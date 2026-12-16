@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listingBody, parseListing } from "../../../../lib/listing-query";
+import { pageMetadata } from "../../../../lib/seo";
 import {
   getPublicCategories,
   searchProducts,
   subcategories,
 } from "../../../../lib/store-catalog";
+import { storeUrl } from "../../../../lib/store-url";
+import { organizationData } from "../../../../lib/structured-data";
+import { JsonLd } from "../../json-ld";
 import { deliveryPrice } from "./delivery-price";
 import { loadStore, type StoreParams } from "./load";
 import { CategoryLinks, ProductGrid } from "./products";
@@ -15,7 +19,21 @@ import { StoreShell } from "./shell";
 const NEW_PRODUCTS = 8;
 
 export async function generateMetadata(props: StoreParams): Promise<Metadata> {
-  return { title: (await loadStore(props)).store.name };
+  const { store, lang, t } = await loadStore(props);
+  const { logo } = store.branding;
+  const ways = [store.pickup && t.pickup, store.delivery && t.delivery]
+    .filter(Boolean)
+    .join(", ")
+    .toLowerCase();
+  const metadata = await pageMetadata({
+    store,
+    lang,
+    heading: store.name,
+    description: t.homeDescription(store.name) + (ways && ` ${t.receiving}: ${ways}.`),
+    path: () => "",
+    image: logo ? { urls: logo.urls, alt: store.name } : undefined,
+  });
+  return { ...metadata, title: `${store.name} - ${t.onlineStore}` };
 }
 
 export default async function StoreHomePage(props: StoreParams) {
@@ -30,6 +48,7 @@ export default async function StoreHomePage(props: StoreParams) {
   const { phone, pickup, delivery } = store;
   return (
     <StoreShell store={store} lang={lang} cart={cart} path="">
+      <JsonLd data={organizationData(store, await storeUrl(store.slug))} />
       <h1>{store.name}</h1>
       <CategoryLinks categories={subcategories(categories, null, lang)} lang={lang} />
       {list.products.length > 0 && (

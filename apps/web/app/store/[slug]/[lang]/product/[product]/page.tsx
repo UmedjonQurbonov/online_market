@@ -8,6 +8,7 @@ import { storeTexts } from "../../../../../../lib/i18n/store";
 import type { SearchParams } from "../../../../../../lib/listing-query";
 import { localName, localText } from "../../../../../../lib/names";
 import { showPrice } from "../../../../../../lib/product-types";
+import { pageMetadata, shortText } from "../../../../../../lib/seo";
 import { slugNumber } from "../../../../../../lib/slug";
 import {
   getPublicCategories,
@@ -16,6 +17,9 @@ import {
   productPath,
   type PublicProduct,
 } from "../../../../../../lib/store-catalog";
+import { storeUrl } from "../../../../../../lib/store-url";
+import { productData } from "../../../../../../lib/structured-data";
+import { JsonLd } from "../../../../json-ld";
 import { LineProblem } from "../../cart/problem";
 import { QuantityForm } from "../../cart/quantity-form";
 import { loadStore } from "../../load";
@@ -42,8 +46,24 @@ async function loadProduct({ params }: Pick<Props, "params">) {
 export async function generateMetadata(
   props: Pick<Props, "params">,
 ): Promise<Metadata> {
-  const { store, lang, product } = await loadProduct(props);
-  return { title: `${localName(product, lang)} - ${store.name}` };
+  const { store, lang, t, product } = await loadProduct(props);
+  const name = localName(product, lang);
+  const [image] = product.images;
+  return pageMetadata({
+    store,
+    lang,
+    heading: name,
+    description:
+      shortText(localText(product.description_ru, product.description_tg, lang)) ||
+      t.productDescription(
+        t.price(showPrice(chosenVariant(product.variants).price)),
+        store.name,
+      ),
+    // Без варианта: это одна и та же страница.
+    path: (l) => productPath(product, l),
+    translated: product.name_tg !== "",
+    image: image && { urls: image.urls, alt: name },
+  });
 }
 
 /** Значение характеристики словами. */
@@ -90,6 +110,9 @@ export default async function ProductPage(props: Props) {
 
   const name = localName(product, lang);
   const category = categories?.find((c) => c.number === product.category);
+  const branch =
+    categories && category ? [...parentsOf(categories, category), category] : [];
+  const origin = await storeUrl(store.slug);
   const unit = messages[lang].unitsShort[product.unit];
   const quantity = (value: string) => `${showDecimal(value)} ${unit}`;
   const description = localText(
@@ -118,10 +141,11 @@ export default async function ProductPage(props: Props) {
       cart={cart}
       path={productPath(product, lang === "ru" ? "tg" : "ru") + search}
     >
+      <JsonLd data={productData(product, { lang, origin, description })} />
       <Breadcrumbs
-        categories={
-          categories && category ? [...parentsOf(categories, category), category] : []
-        }
+        origin={origin}
+        categories={branch}
+        current={{ name, path }}
         lang={lang}
       />
       <div className={product.images.length > 0 ? "product" : undefined}>

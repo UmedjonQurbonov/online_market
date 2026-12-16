@@ -28,7 +28,7 @@ func brandingBody(primary, secondary string) string {
 func logoFiles(storeID, id string) []string {
 	var want []string
 	for _, size := range images.Sizes {
-		want = append(want, fmt.Sprintf("stores/%s/logo/%s/%s.webp", storeID, id, size.Name))
+		want = append(want, fmt.Sprintf("stores/%s/logo/%s/%s", storeID, id, size.File()))
 	}
 	slices.Sort(want)
 	return want
@@ -106,7 +106,7 @@ func TestLogo(t *testing.T) {
 		t.Errorf("store-b: %s", rec.Body)
 	}
 	for size, url := range first.URLs {
-		if rec := request(t, s.router, "GET", url); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/webp" {
+		if rec := request(t, s.router, "GET", url); rec.Code != 200 || rec.Header().Get("Content-Type") != contentTypeOf(size) {
 			t.Errorf("%s: %d %v", size, rec.Code, rec.Header())
 		}
 	}

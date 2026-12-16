@@ -8,6 +8,7 @@ import { messages } from "../../../../../lib/i18n";
 import { checkoutTexts } from "../../../../../lib/i18n/checkout";
 import { localName, localText } from "../../../../../lib/names";
 import { showPrice } from "../../../../../lib/product-types";
+import { NO_INDEX } from "../../../../../lib/seo";
 import { deliveryPrice } from "../delivery-price";
 import { loadStore, type StoreParams } from "../load";
 import { StoreShell } from "../shell";
@@ -15,7 +16,7 @@ import { CheckoutForm, type Offer } from "./form";
 
 export async function generateMetadata(props: StoreParams): Promise<Metadata> {
   const { store, lang } = await loadStore(props);
-  return { title: `${checkoutTexts[lang].title} - ${store.name}` };
+  return { title: `${checkoutTexts[lang].title} - ${store.name}`, robots: NO_INDEX };
 }
 
 /** Оформление заказа (ADR-010). Корзину, которую заказать нельзя, исправляют на её странице. */

@@ -7,7 +7,7 @@ export const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
 
 const ID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 const PHOTO_PATH = new RegExp(
-  `^/files/stores/(${ID})/(?:products/(${ID})|logo)/(${ID})/(thumb|card|full)\\.webp$`,
+  `^/files/stores/(${ID})/(?:products/(${ID})|logo)/(${ID})/(thumb\\.webp|card\\.webp|full\\.webp|share\\.jpg)$`,
 );
 
 /**
@@ -17,12 +17,12 @@ const PHOTO_PATH = new RegExp(
 export function parsePhotoPath(pathname: string) {
   const match = PHOTO_PATH.exec(pathname);
   if (!match) return null;
-  const [, storeId, , imageId, size] = match;
+  const [, storeId, , imageId, file] = match;
   const productId: string | undefined = match[2];
   return {
     storeId,
     productId,
     imageId,
-    file: `${size as "thumb" | "card" | "full"}.webp` as const,
+    file: file as "thumb.webp" | "card.webp" | "full.webp" | "share.jpg",
   };
 }

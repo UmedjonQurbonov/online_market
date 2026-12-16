@@ -77,6 +77,29 @@ func (s *Service) PublicCategories(ctx context.Context, storeID pgtype.UUID) ([]
 	return found, err
 }
 
+// ProductName - то, из чего состоит адрес товара.
+type ProductName struct {
+	Number         int
+	NameRU, NameTG string
+}
+
+// SaleProducts возвращает все товары в продаже. Их не больше MaxProducts.
+func (s *Service) SaleProducts(ctx context.Context, storeID pgtype.UUID) ([]ProductName, error) {
+	var found []ProductName
+	err := s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
+		rows, err := queries.New(tx).ListSaleProductNames(ctx)
+		if err != nil {
+			return fmt.Errorf("list sale products: %w", err)
+		}
+		found = make([]ProductName, len(rows))
+		for i, row := range rows {
+			found[i] = ProductName{Number: int(row.Number), NameRU: row.NameRu, NameTG: row.NameTg}
+		}
+		return nil
+	})
+	return found, err
+}
+
 // AttributeFilter - условие на один атрибут. Заполнено то, что подходит его типу.
 type AttributeFilter struct {
 	AttributeID pgtype.UUID

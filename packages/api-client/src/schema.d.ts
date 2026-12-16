@@ -112,6 +112,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{slug}/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Все товары в продаже для sitemap.xml
+         * @description Не больше 10 000. Предпросмотр здесь не действует.
+         */
+        get: operations["getSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/stores/{slug}/orders": {
         parameters: {
             query?: never;
@@ -932,12 +952,21 @@ export interface components {
             /** @description По порядку, первая - главная. Не больше 10. Меняются отдельными запросами */
             images: components["schemas"]["ProductImage"][];
         };
+        Sitemap: {
+            products: {
+                number: number;
+                name_ru: string;
+                name_tg: string;
+            }[];
+        };
         /** @description Адреса WebP для браузера. Длинная сторона - до 160, 600 и 1600 точек */
         ImageUrls: {
             /** @example /files/stores/0190.../products/0190.../4c1d.../thumb.webp */
             thumb: string;
             card: string;
             full: string;
+            /** @description JPEG до 1200 точек для превью ссылок в мессенджерах */
+            share: string;
         };
         ProductImage: {
             /** Format: uuid */
@@ -2050,6 +2079,47 @@ export interface operations {
             };
         };
     };
+    getSitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Товары по номерам */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sitemap"];
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Магазина нет, он не опубликован или заблокирован */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     createOrder: {
         parameters: {
             query?: never;
@@ -2202,19 +2272,20 @@ export interface operations {
                 storeId: string;
                 productId: string;
                 imageId: string;
-                file: "thumb.webp" | "card.webp" | "full.webp";
+                file: "thumb.webp" | "card.webp" | "full.webp" | "share.jpg";
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Файл WebP */
+            /** @description Файл WebP, у share.jpg - JPEG */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "image/webp": string;
+                    "image/jpeg": string;
                 };
             };
             401: components["responses"]["InvalidInternalKey"];
@@ -2245,19 +2316,20 @@ export interface operations {
             path: {
                 storeId: string;
                 imageId: string;
-                file: "thumb.webp" | "card.webp" | "full.webp";
+                file: "thumb.webp" | "card.webp" | "full.webp" | "share.jpg";
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Файл WebP */
+            /** @description Файл WebP, у share.jpg - JPEG */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "image/webp": string;
+                    "image/jpeg": string;
                 };
             };
             401: components["responses"]["InvalidInternalKey"];

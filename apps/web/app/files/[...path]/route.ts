@@ -34,7 +34,7 @@ export async function GET(
     if (!data) throw new Error(`HTTP ${response.status}`);
     return new Response(data as ArrayBuffer, {
       headers: {
-        "Content-Type": "image/webp",
+        "Content-Type": file === "share.jpg" ? "image/jpeg" : "image/webp",
         "X-Content-Type-Options": "nosniff",
         // Файл по этому адресу не меняется: новая фотография - новый ID.
         "Cache-Control": "public, max-age=31536000, immutable",

@@ -86,7 +86,7 @@ type Line = CartQuote["lines"][number];
 const product: NonNullable<Line["product"]> = {
   id: id(100), number: 7, name_ru: "Плитка <белая>", name_tg: "Кошин", sku: "PL 1",
   choices: [{ name_ru: "Цвет", name_tg: "Ранг", value_ru: "Белый", value_tg: "Сафед" }],
-  image: { thumb: "/t.webp", card: "/c.webp", full: "/f.webp" },
+  image: { thumb: "/t.webp", card: "/c.webp", full: "/f.webp", share: "/s.jpg" },
   unit: "m2", min_quantity: "2.88", quantity_step: "1.44", price: "33.33", old_price: "40.00",
 };
 const line = (n: number, changes: Partial<Line> = {}): Line => ({
@@ -141,7 +141,10 @@ test("строка, суммы и запрос без цен", async () => {
   expect(page).toContain('href="/tg/cart"');
   expect(page).not.toMatch(/class="problem"|доставки/);
   expect(page).toContain('href="/ru/checkout">Оформить заказ');
-  expect(await generateMetadata(props)).toEqual({ title: "Корзина - Строй" });
+  expect(await generateMetadata(props)).toEqual({
+    title: "Корзина - Строй",
+    robots: { index: false },
+  });
 });
 
 test("на таджикском", async () => {

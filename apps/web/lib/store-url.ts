@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 
-/** Адрес магазина для страниц админки: та же схема и порт, другой поддомен. */
+/** Полный адрес магазина. Схема и порт те же, что у открытой страницы. */
 export async function storeUrl(slug: string): Promise<string> {
   const requested = await headers();
   const protocol = requested.get("x-forwarded-proto") ?? "https";

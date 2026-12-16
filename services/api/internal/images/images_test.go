@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -84,10 +85,14 @@ func process1(t *testing.T, data []byte) ([]Variant, error) {
 
 func decoded(t *testing.T, v Variant) image.Image {
 	t.Helper()
-	if !bytes.HasPrefix(v.Data, []byte("RIFF")) || string(v.Data[8:12]) != "WEBP" {
-		t.Fatalf("%s is not WebP", v.Size.Name)
+	if got := http.DetectContentType(v.Data); got != v.Size.ContentType() {
+		t.Fatalf("%s is %s", v.Size.Name, got)
 	}
-	img, err := decodeWebP(v.Data)
+	decode := decodeWebP
+	if v.Size.JPEG {
+		decode = jpegFormat.decode
+	}
+	img, err := decode(v.Data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,12 +112,12 @@ func TestSizes(t *testing.T) {
 	cases := []struct {
 		name     string
 		data     []byte
-		expected [3][2]int // thumb, card, full
+		expected [4][2]int // thumb, card, share, full
 	}{
-		{"jpeg landscape", jpegOf(t, photo(4000, 3000), 90), [3][2]int{{160, 120}, {600, 450}, {1600, 1200}}},
-		{"png portrait", pngOf(t, photo(900, 1800)), [3][2]int{{80, 160}, {300, 600}, {800, 1600}}},
-		{"webp small is not enlarged", webpOf(t, photo(100, 50)), [3][2]int{{100, 50}, {100, 50}, {100, 50}}},
-		{"thin strip", pngOf(t, photo(5000, 2)), [3][2]int{{160, 1}, {600, 1}, {1600, 1}}},
+		{"jpeg landscape", jpegOf(t, photo(4000, 3000), 90), [4][2]int{{160, 120}, {600, 450}, {1200, 900}, {1600, 1200}}},
+		{"png portrait", pngOf(t, photo(900, 1800)), [4][2]int{{80, 160}, {300, 600}, {600, 1200}, {800, 1600}}},
+		{"webp small is not enlarged", webpOf(t, photo(100, 50)), [4][2]int{{100, 50}, {100, 50}, {100, 50}, {100, 50}}},
+		{"thin strip", pngOf(t, photo(5000, 2)), [4][2]int{{160, 1}, {600, 1}, {1200, 1}, {1600, 1}}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -298,7 +303,7 @@ func TestTransparencyKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	img := decoded(t, variants[2])
+	img := decoded(t, variants[3])
 	if _, _, _, a := img.At(100, 100).RGBA(); a > 0x1000 {
 		t.Errorf("left alpha %x, expected transparent", a)
 	}
@@ -324,9 +329,9 @@ func TestWebPColorsKept(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		data = variants[2].Data
+		data = variants[3].Data
 	}
-	img := decoded(t, Variant{Size: Sizes[2], Data: data, Width: 64, Height: 64})
+	img := decoded(t, Variant{Size: Sizes[3], Data: data, Width: 64, Height: 64})
 	if r, g, b, _ := img.At(52, 32).RGBA(); r < 0xFD00 || g < 0xFD00 || b < 0xFD00 {
 		t.Errorf("white became %x %x %x", r, g, b)
 	}
@@ -369,5 +374,28 @@ func TestProcessorWaitsForSlot(t *testing.T) {
 	<-p.slots
 	if _, err := p.Process(context.Background(), pngOf(t, photo(10, 10))); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// В JPEG нет прозрачности: под тёмным рисунком фон белый, под светлым - тёмный.
+func TestShareBackground(t *testing.T) {
+	for name, c := range map[string]struct {
+		drawing color.Color
+		light   bool
+	}{"dark": {color.Black, true}, "red": {color.NRGBA{R: 200, A: 255}, true}, "white": {color.White, false}} {
+		img := image.NewNRGBA(image.Rect(0, 0, 40, 40))
+		for y := range 10 {
+			for x := range 40 {
+				img.Set(x, y, c.drawing)
+			}
+		}
+		variants, err := process1(t, pngOf(t, img))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, _, _, _ := decoded(t, variants[2]).At(20, 30).RGBA()
+		if light := r > 0xF000; light != c.light || (!light && r > 0x3000) {
+			t.Errorf("%s: background %x", name, r)
+		}
 	}
 }

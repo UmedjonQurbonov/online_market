@@ -228,6 +228,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /public/stores/{slug}/sitemap:
+    get:
+      operationId: getSitemap
+      summary: Все товары в продаже для sitemap.xml
+      description: Не больше 10 000. Предпросмотр здесь не действует.
+      security:
+        - internalKey: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Товары по номерам
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sitemap"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Магазина нет, он не опубликован или заблокирован
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /public/stores/{slug}/orders:
     post:
       operationId: createOrder
@@ -416,12 +450,16 @@ paths:
           required: true
           schema:
             type: string
-            enum: [thumb.webp, card.webp, full.webp]
+            enum: [thumb.webp, card.webp, full.webp, share.jpg]
       responses:
         "200":
-          description: Файл WebP
+          description: Файл WebP, у share.jpg - JPEG
           content:
             image/webp:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
               schema:
                 type: string
                 format: binary
@@ -465,12 +503,16 @@ paths:
           required: true
           schema:
             type: string
-            enum: [thumb.webp, card.webp, full.webp]
+            enum: [thumb.webp, card.webp, full.webp, share.jpg]
       responses:
         "200":
-          description: Файл WebP
+          description: Файл WebP, у share.jpg - JPEG
           content:
             image/webp:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
               schema:
                 type: string
                 format: binary
@@ -2832,10 +2874,28 @@ components:
           description: По порядку, первая - главная. Не больше 10. Меняются отдельными запросами
           items:
             $ref: "#/components/schemas/ProductImage"
+    Sitemap:
+      type: object
+      additionalProperties: false
+      required: [products]
+      properties:
+        products:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [number, name_ru, name_tg]
+            properties:
+              number:
+                type: integer
+              name_ru:
+                type: string
+              name_tg:
+                type: string
     ImageUrls:
       type: object
       additionalProperties: false
-      required: [thumb, card, full]
+      required: [thumb, card, full, share]
       description: Адреса WebP для браузера. Длинная сторона - до 160, 600 и 1600 точек
       properties:
         thumb:
@@ -2845,6 +2905,9 @@ components:
           type: string
         full:
           type: string
+        share:
+          type: string
+          description: JPEG до 1200 точек для превью ссылок в мессенджерах
     ProductImage:
       type: object
       additionalProperties: false

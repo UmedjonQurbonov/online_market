@@ -36,6 +36,8 @@ test.each([
   ["stroy.market.test", "/tg/catalog/12-cement", "/store/stroy/tg/catalog/12-cement"],
   ["stroy.market.test", "/ru/product/7-cement?variant=A", "/store/stroy/ru/product/7-cement?variant=A"],
   ["stroy.market.test", "/order/token?lang=tg", "/store/stroy/order/token?lang=tg"],
+  ["stroy.market.test", "/robots.txt", "/store/stroy/robots"],
+  ["stroy.market.test", "/sitemap.xml", "/store/stroy/sitemap"],
   ["app.market.test", "/", "/admin"],
   ["app.market.test", "/orders", "/admin/orders"],
 ])("%s%s -> %s", (host, path, expected) => {

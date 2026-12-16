@@ -49,7 +49,7 @@ test("ссылку на заказ можно отправить себе", asyn
 });
 
 test("страница заказа в цветах магазина и с его логотипом", async () => {
-  const urls = { thumb: "/files/t.webp", card: "/files/c.webp", full: "/files/f.webp" };
+  const urls = { thumb: "/files/t.webp", card: "/files/c.webp", full: "/files/f.webp", share: "/files/s.jpg" };
   const logo = { id: "l", width: 300, height: 100, urls };
   const branding = { primary_color: "#ffcc00", secondary_color: "#102030", logo };
   await open(200, { ...order, store: { ...order.store, branding } });

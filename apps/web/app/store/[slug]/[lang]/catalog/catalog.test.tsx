@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { SearchParams } from "../../../../../lib/listing-query";
 import type { ProductList, PublicCategory } from "../../../../../lib/store-catalog";
 import { startApi, stopApi } from "../../../../../lib/test-api";
@@ -8,8 +8,11 @@ import SearchPage, { generateMetadata as searchMetadata } from "../search/page";
 import CatalogPage, { generateMetadata } from "./page";
 
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "stroy.market.test:3000", "x-forwarded-proto": "http" }),
   cookies: async () => ({ get: () => undefined }),
 }));
+
+beforeEach(() => vi.stubEnv("PLATFORM_DOMAIN", "market.test"));
 
 afterEach(async () => {
   await stopApi();
@@ -51,7 +54,7 @@ const product: ProductList["products"][number] = {
   name_ru: "Цемент <М500>",
   name_tg: "",
   unit: "kg",
-  image: { thumb: "/t.webp", card: "/c.webp", full: "/f.webp" },
+  image: { thumb: "/t.webp", card: "/c.webp", full: "/f.webp", share: "/s.jpg" },
   price: "85.50",
   old_price: "99.00",
   several_prices: true,
@@ -121,6 +124,13 @@ test("весь каталог: товары и только верхние ра�
   expect(page).toContain("В наличии");
   expect(page).toContain('href="/ru/catalog/1-stroymaterialy"');
   expect(page).not.toContain("/ru/catalog/2-");
+});
+
+test("первые фотографии загружаются сразу, остальные - при прокрутке", async () => {
+  const products = Array.from({ length: 6 }, (_, i) => ({ ...product, number: i + 1 }));
+  const { page } = await html(undefined, { list: { products } });
+  expect(page.match(/<img/g)).toHaveLength(6);
+  expect(page.match(/loading="lazy"/g)).toHaveLength(2);
 });
 
 test("категория: путь к ней, подкатегории с товарами, другой язык", async () => {
@@ -198,6 +208,26 @@ test.each([
   });
 });
 
+test.each([
+  ["ru", {}, "Сухие смеси - Строй", "/ru/catalog/2-suhie-smesi"],
+  ["tg", { utm_source: "x" }, "Омехтаҳои хушк - Строй", "/tg/catalog/2-omehtahoi-hushk"],
+  ["ru", { page: "2" }, "Сухие смеси, страница 2 - Строй", "/ru/catalog/2-suhie-smesi?page=2"],
+])("категория для поисковиков: %s %o", async (lang, search, title, path) => {
+  const { props } = await open("2-suhie-smesi", { lang, search });
+  const found = await generateMetadata(props);
+  expect(found.title).toBe(title);
+  expect(found.robots).toBeUndefined();
+  expect(found.alternates?.canonical).toBe(`http://stroy.market.test:3000${path}`);
+});
+
+test.each([{ sort: "price_asc" }, { in_stock: "1" }, { price_to: "5", page: "2" }])(
+  "фильтры и порядок поисковикам не показываются: %o",
+  async (search) => {
+    const { props } = await open("2-suhie-smesi", { search });
+    expect(await generateMetadata(props)).toMatchObject({ robots: { index: false } });
+  },
+);
+
 test("неизвестная категория получает 404", async () => {
   const { props } = await open("99-nope");
   for (const load of [CatalogPage, generateMetadata]) {
@@ -241,7 +271,10 @@ test("поиск: текст виден в поле, в ссылках и в ф�
   expect(page).toContain(`href="/tg/search?${q}&amp;page=2"`);
   expect(page).toContain("Самые подходящие");
   expect(page).not.toContain("Точных совпадений нет");
-  expect(await searchMetadata(props)).toEqual({ title: "<b> цемент - Строй" });
+  expect(await searchMetadata(props)).toEqual({
+    title: "<b> цемент - Строй",
+    robots: { index: false },
+  });
 });
 
 test("похожие товары подписаны", async () => {

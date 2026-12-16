@@ -88,6 +88,38 @@ func (q *Queries) ListSaleCategories(ctx context.Context) ([]pgtype.UUID, error)
 	return items, nil
 }
 
+const listSaleProductNames = `-- name: ListSaleProductNames :many
+SELECT number, name_ru, name_tg FROM products
+WHERE tenant_id = current_tenant_id() AND status = 'active' ORDER BY number
+`
+
+type ListSaleProductNamesRow struct {
+	Number int32
+	NameRu string
+	NameTg string
+}
+
+// Все товары в продаже для sitemap.xml: в адресе номер и название.
+func (q *Queries) ListSaleProductNames(ctx context.Context) ([]ListSaleProductNamesRow, error) {
+	rows, err := q.db.Query(ctx, listSaleProductNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSaleProductNamesRow
+	for rows.Next() {
+		var i ListSaleProductNamesRow
+		if err := rows.Scan(&i.Number, &i.NameRu, &i.NameTg); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const priceRange = `-- name: PriceRange :one
 SELECT coalesce(min(v.price_minor), 0)::bigint AS min_minor, coalesce(max(v.price_minor), 0)::bigint AS max_minor
 FROM products p

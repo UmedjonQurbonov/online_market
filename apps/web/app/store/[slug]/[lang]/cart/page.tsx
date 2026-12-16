@@ -7,6 +7,7 @@ import { storeTexts } from "../../../../../lib/i18n/store";
 import type { SearchParams } from "../../../../../lib/listing-query";
 import { localName, localText } from "../../../../../lib/names";
 import { showPrice } from "../../../../../lib/product-types";
+import { NO_INDEX } from "../../../../../lib/seo";
 import { productPath } from "../../../../../lib/store-catalog";
 import { loadStore, type StoreParams } from "../load";
 import { StoreShell } from "../shell";
@@ -20,7 +21,7 @@ export async function generateMetadata(
   props: Pick<Props, "params">,
 ): Promise<Metadata> {
   const { store, t } = await loadStore(props);
-  return { title: `${t.cart} - ${store.name}` };
+  return { title: `${t.cart} - ${store.name}`, robots: NO_INDEX };
 }
 
 function Line({ line, lang }: { line: CartQuote["lines"][number]; lang: Lang }) {

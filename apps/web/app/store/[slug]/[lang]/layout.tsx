@@ -7,8 +7,11 @@ import "../../store.css";
 
 type Props = { children: ReactNode; params: Promise<{ slug: string; lang: string }> };
 
-// TODO(stage-7): открыть витрину поисковикам вместе с SEO и sitemap (7.11).
-export const metadata: Metadata = { robots: { index: false } };
+/** Иконка вкладки - логотип. Без него пустая, чтобы браузер не искал /favicon.ico. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const store = await getPublicStore((await params).slug).catch(() => null);
+  return { icons: store?.branding.logo?.urls.thumb ?? "data:," };
+}
 
 export default async function StoreLayout({ children, params }: Props) {
   const { slug, lang } = await params;

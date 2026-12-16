@@ -37,6 +37,7 @@ type Catalog interface {
 	// PublicCategories и Listing - каталог глазами покупателя. Listing
 	// возвращает catalog.ErrNotFound, если категории нет.
 	PublicCategories(ctx context.Context, storeID pgtype.UUID) ([]catalog.PublicCategory, error)
+	SaleProducts(ctx context.Context, storeID pgtype.UUID) ([]catalog.ProductName, error)
 	PublicProduct(ctx context.Context, storeID pgtype.UUID, number int32) (catalog.PublicProduct, error)
 	Listing(ctx context.Context, storeID pgtype.UUID, query catalog.ListingQuery) (catalog.Listing, error)
 

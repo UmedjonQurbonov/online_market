@@ -41,6 +41,15 @@ test.each([PATH, LOGO])("отдаёт файл из Go API без изменен
   expect(requests).toEqual([`/files/${path} ${TEST_INTERNAL_KEY}`]);
 });
 
+test("картинка для мессенджеров - JPEG", async () => {
+  await startApi((_request, response) => {
+    response.writeHead(200, { "Content-Type": "image/jpeg" });
+    response.end("x");
+  });
+  const response = await visit(PATH.replace("card.webp", "share.jpg"));
+  expect(response.headers.get("content-type")).toBe("image/jpeg");
+});
+
 test.each([
   [404, 404],
   [500, 502],

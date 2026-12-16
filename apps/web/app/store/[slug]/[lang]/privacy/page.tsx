@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { privacyTexts } from "../../../../../lib/i18n/privacy";
+import { pageMetadata } from "../../../../../lib/seo";
 import { loadStore, type StoreParams } from "../load";
 import { StoreShell } from "../shell";
 
 export async function generateMetadata(props: StoreParams): Promise<Metadata> {
   const { store, lang } = await loadStore(props);
-  return { title: `${privacyTexts[lang].title} - ${store.name}` };
+  const heading = privacyTexts[lang].title;
+  return pageMetadata({ store, lang, heading, path: () => "/privacy" });
 }
 
 /** Текст, с которым покупатель соглашается при оформлении заказа. */

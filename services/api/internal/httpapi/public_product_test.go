@@ -55,7 +55,7 @@ func TestPublicProduct(t *testing.T) {
 		VALUES ($1, $3, $2, 2, 10, 20), ($1, $4, $2, 1, 30, 40)`, s.a, p.ID, first, main)
 	image := func(id string, width, height int) string {
 		base := "/files/stores/" + s.a + "/products/" + p.ID + "/" + id
-		return fmt.Sprintf(`{"id":"%s","width":%d,"height":%d,"urls":{"thumb":"%[4]s/thumb.webp","card":"%[4]s/card.webp","full":"%[4]s/full.webp"}}`, id, width, height, base)
+		return fmt.Sprintf(`{"id":"%s","width":%d,"height":%d,"urls":{"thumb":"%[4]s/thumb.webp","card":"%[4]s/card.webp","full":"%[4]s/full.webp","share":"%[4]s/share.jpg"}}`, id, width, height, base)
 	}
 	want := `{"number":1,"category":1,"name_ru":"Плитка","name_tg":"Кошин","description_ru":"Первая\nвторая","description_tg":"Якум",` +
 		`"unit":"m2","min_quantity":"2.88","quantity_step":"1.44","currency":"TJS","images":[` + image(main, 30, 40) + "," + image(first, 10, 20) + `],` +

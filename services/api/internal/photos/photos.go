@@ -55,19 +55,19 @@ func NewService(db Database, storage files.Storage, processor *images.Processor)
 
 // Key - ключ файла одного размера. ID берутся только из базы магазина, поэтому
 // магазин не может сослаться на чужой файл.
-func Key(storeID, productID, imageID pgtype.UUID, size string) string {
-	return fmt.Sprintf("stores/%s/products/%s/%s/%s.webp", storeID, productID, imageID, size)
+func Key(storeID, productID, imageID pgtype.UUID, size images.Size) string {
+	return fmt.Sprintf("stores/%s/products/%s/%s/%s", storeID, productID, imageID, size.File())
 }
 
 // URLs - адреса всех размеров фотографии для браузера.
 func (s *Service) URLs(storeID, productID, imageID pgtype.UUID) map[string]string {
-	return s.urls(func(size string) string { return Key(storeID, productID, imageID, size) })
+	return s.urls(func(size images.Size) string { return Key(storeID, productID, imageID, size) })
 }
 
-func (s *Service) urls(key func(size string) string) map[string]string {
+func (s *Service) urls(key func(size images.Size) string) map[string]string {
 	urls := make(map[string]string, len(images.Sizes))
 	for _, size := range images.Sizes {
-		urls[size.Name] = s.storage.URL(key(size.Name))
+		urls[size.Name] = s.storage.URL(key(size))
 	}
 	return urls
 }
@@ -91,7 +91,7 @@ func (s *Service) Add(ctx context.Context, userID, storeID, productID pgtype.UUI
 		return Image{}, err
 	}
 	image := Image{ID: newID(), Width: int32(variants[len(variants)-1].Width), Height: int32(variants[len(variants)-1].Height)}
-	cleanup, err := s.write(ctx, variants, func(size string) string { return Key(storeID, productID, image.ID, size) })
+	cleanup, err := s.write(ctx, variants, func(size images.Size) string { return Key(storeID, productID, image.ID, size) })
 	if err != nil {
 		return Image{}, err
 	}
@@ -121,12 +121,12 @@ func (s *Service) Add(ctx context.Context, userID, storeID, productID pgtype.UUI
 
 // write записывает все размеры в хранилище. cleanup удаляет их, если строка в
 // базе не появилась: эти файлы никто не видит.
-func (s *Service) write(ctx context.Context, variants []images.Variant, key func(size string) string) (cleanup func(), err error) {
+func (s *Service) write(ctx context.Context, variants []images.Variant, key func(size images.Size) string) (cleanup func(), err error) {
 	written := make([]string, 0, len(variants))
 	cleanup = func() { s.removeFiles(context.WithoutCancel(ctx), written) }
 	for _, v := range variants {
-		k := key(v.Size.Name)
-		if err := s.storage.Put(ctx, k, bytes.NewReader(v.Data), "image/webp"); err != nil {
+		k := key(v.Size)
+		if err := s.storage.Put(ctx, k, bytes.NewReader(v.Data), v.Size.ContentType()); err != nil {
 			cleanup()
 			return nil, fmt.Errorf("put %s: %w", v.Size.Name, err)
 		}
@@ -231,15 +231,15 @@ func List(ctx context.Context, q *queries.Queries, productID pgtype.UUID) ([]Ima
 // Ошибки пишутся в лог: ссылок на эти файлы нет, их никто не увидит.
 func (s *Service) RemoveFiles(ctx context.Context, storeID, productID pgtype.UUID, imageIDs []pgtype.UUID) {
 	for _, id := range imageIDs {
-		s.removeFiles(ctx, keys(func(size string) string { return Key(storeID, productID, id, size) }))
+		s.removeFiles(ctx, keys(func(size images.Size) string { return Key(storeID, productID, id, size) }))
 	}
 }
 
 // keys - ключи файлов всех размеров.
-func keys(key func(size string) string) []string {
+func keys(key func(size images.Size) string) []string {
 	list := make([]string, len(images.Sizes))
 	for i, size := range images.Sizes {
-		list[i] = key(size.Name)
+		list[i] = key(size)
 	}
 	return list
 }

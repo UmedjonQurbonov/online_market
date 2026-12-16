@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -41,6 +40,7 @@ type imageURLs struct {
 	Thumb string `json:"thumb"`
 	Card  string `json:"card"`
 	Full  string `json:"full"`
+	Share string `json:"share"`
 }
 
 type imageResponse struct {
@@ -62,7 +62,7 @@ func urlsOf(p Photos, storeID, productID, imageID pgtype.UUID) imageURLs {
 }
 
 func newImageURLs(urls map[string]string) imageURLs {
-	return imageURLs{Thumb: urls["thumb"], Card: urls["card"], Full: urls["full"]}
+	return imageURLs{Thumb: urls["thumb"], Card: urls["card"], Full: urls["full"], Share: urls["share"]}
 }
 
 func newImageResponses(p Photos, storeID, productID pgtype.UUID, list []catalog.Image) []imageResponse {
@@ -178,9 +178,9 @@ func handleMakeImageMain(p Photos) storeHandler {
 }
 
 // fileKey строит ключ файла из частей пути или отвечает 404.
-type fileKey func(w http.ResponseWriter, r *http.Request, size string) (string, bool)
+type fileKey func(w http.ResponseWriter, r *http.Request, size images.Size) (string, bool)
 
-func productFile(w http.ResponseWriter, r *http.Request, size string) (string, bool) {
+func productFile(w http.ResponseWriter, r *http.Request, size images.Size) (string, bool) {
 	ids, ok := pathIDs(w, r, "storeId", "productId", "imageId")
 	if !ok {
 		return "", false
@@ -188,7 +188,7 @@ func productFile(w http.ResponseWriter, r *http.Request, size string) (string, b
 	return photos.Key(ids[0], ids[1], ids[2], size), true
 }
 
-func logoFile(w http.ResponseWriter, r *http.Request, size string) (string, bool) {
+func logoFile(w http.ResponseWriter, r *http.Request, size images.Size) (string, bool) {
 	ids, ok := pathIDs(w, r, "storeId", "imageId")
 	if !ok {
 		return "", false
@@ -212,11 +212,13 @@ func pathIDs(w http.ResponseWriter, r *http.Request, names ...string) ([]pgtype.
 // и логотипы публичны (ADR-008), сессия не нужна.
 func handleFile(opener FileOpener, key fileKey) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		size, ok := strings.CutSuffix(chi.URLParam(r, "file"), ".webp")
-		if !ok || !slices.ContainsFunc(images.Sizes, func(s images.Size) bool { return s.Name == size }) || opener == nil {
+		file := chi.URLParam(r, "file")
+		i := slices.IndexFunc(images.Sizes, func(s images.Size) bool { return s.File() == file })
+		if i < 0 || opener == nil {
 			writeError(w, http.StatusNotFound, codeNotFound)
 			return
 		}
+		size := images.Sizes[i]
 		name, ok := key(w, r, size)
 		if !ok {
 			return
@@ -238,7 +240,7 @@ func handleFile(opener FileOpener, key fileKey) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, codeInternal)
 			return
 		}
-		w.Header().Set("Content-Type", "image/webp")
+		w.Header().Set("Content-Type", size.ContentType())
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		// Файл по этому адресу не меняется: новая фотография - новый ID.
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

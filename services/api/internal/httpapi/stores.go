@@ -63,8 +63,8 @@ func inStorefront(stores StoreFinder, next publicHandler) http.HandlerFunc {
 	return withStore(stores, true, next)
 }
 
-// inPublicStore находит только опубликованный магазин. Для маршрутов, которые
-// что-то меняют: в предпросмотре заказать нельзя (ADR-010).
+// inPublicStore находит только опубликованный магазин. В предпросмотре нельзя
+// заказать, и поисковикам он не показывается (ADR-010).
 func inPublicStore(stores StoreFinder, next publicHandler) http.HandlerFunc {
 	return withStore(stores, false, next)
 }

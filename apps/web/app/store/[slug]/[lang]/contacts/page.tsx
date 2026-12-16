@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
 import { localText } from "../../../../../lib/names";
+import { pageMetadata } from "../../../../../lib/seo";
 import { deliveryPrice } from "../delivery-price";
 import { loadStore, type StoreParams } from "../load";
 import { StoreShell } from "../shell";
 
 export async function generateMetadata(props: StoreParams): Promise<Metadata> {
-  const { store, t } = await loadStore(props);
-  return { title: `${t.contacts} - ${store.name}` };
+  const { store, lang, t } = await loadStore(props);
+  return pageMetadata({
+    store,
+    lang,
+    heading: t.contacts,
+    description: t.contactsDescription(store.name),
+    path: () => "/contacts",
+  });
 }
 
 export default async function ContactsPage(props: StoreParams) {

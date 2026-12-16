@@ -22,7 +22,7 @@ const (
 	// распаковаться в гигабайты пикселей.
 	MaxPixels = 40_000_000
 	MaxSide   = 10_000
-	// Quality - качество WebP.
+	// Quality - качество WebP и JPEG.
 	Quality = 80
 )
 
@@ -37,13 +37,31 @@ var (
 type Size struct {
 	Name string
 	Side int
+	JPEG bool // иначе WebP
+}
+
+// File - имя файла этого размера.
+func (s Size) File() string {
+	if s.JPEG {
+		return s.Name + ".jpg"
+	}
+	return s.Name + ".webp"
+}
+
+// ContentType - MIME файла этого размера.
+func (s Size) ContentType() string {
+	if s.JPEG {
+		return "image/jpeg"
+	}
+	return "image/webp"
 }
 
 // Sizes - размеры, которые хранятся у каждой фотографии. Последний - самый
-// большой, по нему записываются размеры фотографии.
-var Sizes = []Size{{"thumb", 160}, {"card", 600}, {"full", 1600}}
+// большой, по нему записываются размеры фотографии. share - картинка для ссылок
+// в мессенджерах: не все они показывают WebP (ADR-010).
+var Sizes = []Size{{Name: "thumb", Side: 160}, {Name: "card", Side: 600}, {Name: "share", Side: 1200, JPEG: true}, {Name: "full", Side: 1600}}
 
-// Variant - фотография одного размера в WebP.
+// Variant - фотография одного размера.
 type Variant struct {
 	Size          Size
 	Data          []byte
@@ -71,8 +89,8 @@ func NewProcessor(parallel int) *Processor {
 	return &Processor{slots: make(chan struct{}, max(parallel, 1))}
 }
 
-// Process проверяет файл по содержимому и возвращает WebP всех размеров из
-// Sizes. Метаданные не переносятся: кодируются только пиксели.
+// Process проверяет файл по содержимому и возвращает все размеры из Sizes.
+// Метаданные не переносятся: кодируются только пиксели.
 func (p *Processor) Process(ctx context.Context, data []byte) ([]Variant, error) {
 	if len(data) > MaxBytes {
 		return nil, ErrTooLarge
@@ -151,11 +169,17 @@ func process(data []byte) ([]Variant, error) {
 	from := src
 	for i := len(Sizes) - 1; i >= 0; i-- {
 		scaled := scale(from, Sizes[i].Side)
-		from = scaled
 		img := orient(scaled, orientation)
 		var buf bytes.Buffer
-		if err := webp.Encode(&buf, img, webp.Options{Quality: Quality}); err != nil {
-			return nil, fmt.Errorf("encode webp: %w", err)
+		var err error
+		if Sizes[i].JPEG {
+			err = jpeg.Encode(&buf, flatten(img), &jpeg.Options{Quality: Quality})
+		} else {
+			from = scaled
+			err = webp.Encode(&buf, img, webp.Options{Quality: Quality})
+		}
+		if err != nil {
+			return nil, fmt.Errorf("encode %s: %w", Sizes[i].Name, err)
 		}
 		b := img.Bounds()
 		variants[i] = Variant{Size: Sizes[i], Data: buf.Bytes(), Width: b.Dx(), Height: b.Dy()}

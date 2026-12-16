@@ -1,15 +1,18 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PublicStore } from "../../../../lib/stores";
 import { startApi, stopApi } from "../../../../lib/test-api";
 import ContactsPage, { generateMetadata } from "./contacts/page";
 import type { StoreParams } from "./load";
-import StoreLayout from "./layout";
+import StoreLayout, { generateMetadata as layoutMetadata } from "./layout";
 import StoreHomePage from "./page";
 
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "stroy.market.test:3000", "x-forwarded-proto": "http" }),
   cookies: async () => ({ get: () => undefined }),
 }));
+
+beforeEach(() => vi.stubEnv("PLATFORM_DOMAIN", "market.test"));
 
 afterEach(async () => {
   await stopApi();
@@ -82,6 +85,13 @@ test("переключатель языка ведёт на ту же стран
   expect(await html(StoreHomePage, "tg")).toContain('href="/ru" lang="ru"');
 });
 
+test("главная описывает магазин поисковикам", async () => {
+  const page = await html(StoreHomePage, "ru");
+  // "<" из названия не может закрыть тег script.
+  expect(page).toContain('"@type":"Organization","name":"Строй \\u003cb>"');
+  expect(page).toContain('"url":"http://stroy.market.test:3000"');
+});
+
 test("закрытый магазин получает 404", async () => {
   await startApi((_req, res) => {
     res.writeHead(404, { "Content-Type": "application/json" });
@@ -96,11 +106,13 @@ test("закрытый магазин получает 404", async () => {
 });
 
 test("цвета и логотип магазина", async () => {
-  const urls = { thumb: "/files/t.webp", card: "/files/c.webp", full: "/files/f.webp" };
+  const urls = { thumb: "/files/t.webp", card: "/files/c.webp", full: "/files/f.webp", share: "/files/s.jpg" };
   const logo = { id: "l", width: 300, height: 100, urls };
   const branding = { primary_color: "#ffcc00", secondary_color: "#102030", logo };
   const page = await html(ContactsPage, "ru", { branding });
   expect(page).toContain('<img src="/files/c.webp" alt="Строй &lt;b&gt;" width="300" height="100"/>');
+  const params = Promise.resolve({ slug: "stroy", lang: "tg" });
+  expect(await layoutMetadata({ children: "", params })).toEqual({ icons: "/files/t.webp" });
   const layout = renderToStaticMarkup(
     await StoreLayout({ children: "x", params: Promise.resolve({ slug: "stroy", lang: "tg" }) }),
   );

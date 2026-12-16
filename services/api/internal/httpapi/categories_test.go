@@ -252,6 +252,10 @@ func (brokenCatalog) PublicProduct(context.Context, pgtype.UUID, int32) (catalog
 	return catalog.PublicProduct{}, errors.New("connection refused")
 }
 
+func (brokenCatalog) SaleProducts(context.Context, pgtype.UUID) ([]catalog.ProductName, error) {
+	return nil, errors.New("secret details")
+}
+
 func (brokenCatalog) PublicCategories(context.Context, pgtype.UUID) ([]catalog.PublicCategory, error) {
 	return nil, errors.New("secret details")
 }

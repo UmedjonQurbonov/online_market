@@ -10,6 +10,7 @@ import { numberedSlug } from "./slug";
 export type PublicCategory =
   components["schemas"]["PublicCategoryList"]["categories"][number];
 export type PublicProduct = components["schemas"]["PublicProduct"];
+export type ImageUrls = components["schemas"]["ImageUrls"];
 export type ProductList = components["schemas"]["PublicProductList"];
 
 /** Все категории опубликованного магазина. */
@@ -69,6 +70,19 @@ export const getPublicProduct = cache(
     return data;
   },
 );
+
+/** Все товары в продаже для sitemap.xml. null - магазин закрыт. */
+export async function listSaleProducts(
+  slug: string,
+): Promise<components["schemas"]["Sitemap"]["products"] | null> {
+  const { data, response } = await serverApi().GET("/public/stores/{slug}/sitemap", {
+    params: { path: { slug } },
+    ...requestOptions(),
+  });
+  if (response.status === 404) return null;
+  if (!data) throw new Error(`Get sitemap: HTTP ${response.status}`);
+  return data.products;
+}
 
 /** Адрес товара после языка. */
 export function productPath(
