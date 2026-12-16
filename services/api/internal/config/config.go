@@ -4,10 +4,10 @@ package config
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/phone"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
 )
@@ -34,6 +34,8 @@ type Config struct {
 	OrdersMaxPerIPHour int32
 	// PlatformAdmins - ключи приложений-аутентификаторов по номерам супер-админов.
 	PlatformAdmins map[string]totp.Key
+	// S3 - хранилище файлов в production. nil - файлы лежат в FilesDir.
+	S3 *files.S3Settings
 	// FilesDir - каталог локального хранилища файлов (ADR-008).
 	FilesDir string
 	// FilesPublicURL - начало адреса файлов для браузера.
@@ -83,7 +85,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
-	if cfg.FilesDir, cfg.FilesPublicURL, err = filesSettings(getenv, production); err != nil {
+	if err := filesSettings(&cfg, getenv, production); err != nil {
 		return Config{}, err
 	}
 
@@ -149,28 +151,61 @@ func secret(getenv func(string) string, name string, production bool) (string, e
 	return value, nil
 }
 
-// filesSettings читает настройки локального хранилища. Относительный каталог
-// считается от рабочего каталога API. В production нужен абсолютный: место
-// хранения не должно зависеть от того, откуда запущен процесс.
-// TODO(stage-10): настройки S3 вместо каталога.
-func filesSettings(getenv func(string) string, production bool) (dir, publicURL string, err error) {
-	dir = getenv("FILES_DIR")
-	if dir == "" && !production {
-		dir = defaultFilesDir
+// filesSettings читает настройки хранилища файлов. FILES_STORAGE=local - каталог
+// на диске, только в разработке; s3 - бакет, из которого файлы берёт браузер.
+func filesSettings(cfg *Config, getenv func(string) string, production bool) error {
+	publicURL := getenv("FILES_PUBLIC_URL")
+	storage := getenv("FILES_STORAGE")
+	if storage == "" && !production {
+		storage = "local"
 	}
-	if production && !filepath.IsAbs(dir) {
-		return "", "", errors.New("FILES_DIR must be an absolute path in production")
+	switch storage {
+	case "local":
+		if production {
+			return errors.New("FILES_STORAGE=local is not allowed in production: photos would be lost with the server")
+		}
+		if cfg.FilesDir = getenv("FILES_DIR"); cfg.FilesDir == "" {
+			cfg.FilesDir = defaultFilesDir
+		}
+		if publicURL == "" {
+			publicURL = "/files/"
+		}
+	case "s3":
+		s3 := files.S3Settings{
+			Endpoint:  getenv("S3_ENDPOINT"),
+			Region:    getenv("S3_REGION"),
+			Bucket:    getenv("S3_BUCKET"),
+			AccessKey: getenv("S3_ACCESS_KEY"),
+			SecretKey: getenv("S3_SECRET_KEY"),
+		}
+		if s3.Region == "" {
+			s3.Region = "auto" // Cloudflare R2
+		}
+		if !isURL(s3.Endpoint, production) || strings.Count(s3.Endpoint, "/") != 2 {
+			return errors.New("S3_ENDPOINT must be https://host without a path")
+		}
+		for name, value := range map[string]string{"S3_BUCKET": s3.Bucket, "S3_ACCESS_KEY": s3.AccessKey, "S3_SECRET_KEY": s3.SecretKey} {
+			if value == "" {
+				return fmt.Errorf("%s is not set", name)
+			}
+		}
+		if !isURL(publicURL, production) {
+			return fmt.Errorf("FILES_PUBLIC_URL must start with https://, got %q", publicURL)
+		}
+		cfg.S3 = &s3
+	default:
+		return fmt.Errorf("FILES_STORAGE must be local or s3, got %q", storage)
 	}
-	publicURL = getenv("FILES_PUBLIC_URL")
-	if publicURL == "" {
-		publicURL = "/files/"
+	// Относительный адрес - только с корня сайта, а не //чужой-сайт.
+	local := strings.HasPrefix(publicURL, "/") && !strings.HasPrefix(publicURL, "//")
+	if !local && !isURL(publicURL, production) {
+		return fmt.Errorf("FILES_PUBLIC_URL must start with / or https://, got %q", publicURL)
 	}
-	if !strings.HasPrefix(publicURL, "/") && !strings.HasPrefix(publicURL, "https://") &&
-		(production || !strings.HasPrefix(publicURL, "http://")) {
-		return "", "", fmt.Errorf("FILES_PUBLIC_URL must start with / or https://, got %q", publicURL)
-	}
-	if strings.HasPrefix(publicURL, "//") {
-		return "", "", fmt.Errorf("FILES_PUBLIC_URL must start with / or https://, got %q", publicURL)
-	}
-	return dir, publicURL, nil
+	cfg.FilesPublicURL = publicURL
+	return nil
+}
+
+// isURL допускает http:// только в разработке.
+func isURL(value string, production bool) bool {
+	return strings.HasPrefix(value, "https://") || !production && strings.HasPrefix(value, "http://")
 }

@@ -58,7 +58,7 @@ services:
   api:
     <<: *service
     image: ${IMAGE_PREFIX}/api:${VERSION}
-    environment: &api-environment
+    environment:
       APP_ENV: production
       API_ADDR: 0.0.0.0:8090
       DATABASE_URL: postgres://market_app:${DB_APP_PASSWORD:?}@postgres:5432/online_market?sslmode=disable
@@ -69,9 +69,13 @@ services:
       ORDERS_MAX_PER_IP_HOUR: ${ORDERS_MAX_PER_IP_HOUR:-}
       PLATFORM_ADMINS: ${PLATFORM_ADMINS:-}
       SMS_PROVIDER: ${SMS_PROVIDER:-}
-      FILES_DIR: /data/files
-    volumes:
-      - files:/data/files
+      FILES_STORAGE: s3
+      FILES_PUBLIC_URL: https://files.${PLATFORM_DOMAIN}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
     networks: [app, db]
     depends_on:
       postgres: { condition: service_healthy }
@@ -132,4 +136,3 @@ networks:
 volumes:
   postgres-data:
   caddy-data:
-  files:

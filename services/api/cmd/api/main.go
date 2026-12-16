@@ -56,14 +56,22 @@ func run() error {
 	if err := imageproc.CheckCodec(); err != nil {
 		return err
 	}
-	// TODO(stage-10): драйвер S3 в production.
-	storage, err := files.NewLocal(cfg.FilesDir, cfg.FilesPublicURL)
-	if err != nil {
-		return err
-	}
-	defer storage.Close()
-	if dir, err := filepath.Abs(cfg.FilesDir); err == nil {
-		slog.Info("files stored locally", "dir", dir)
+	var storage files.Storage
+	var opener httpapi.FileOpener // nil: файлы отдаёт само хранилище
+	if cfg.S3 != nil {
+		if storage, err = files.NewS3(*cfg.S3, cfg.FilesPublicURL); err != nil {
+			return err
+		}
+	} else {
+		local, err := files.NewLocal(cfg.FilesDir, cfg.FilesPublicURL)
+		if err != nil {
+			return err
+		}
+		defer local.Close()
+		storage, opener = local, local
+		if dir, err := filepath.Abs(cfg.FilesDir); err == nil {
+			slog.Info("files stored locally", "dir", dir)
+		}
 	}
 	// Одновременно обрабатываются 2 фото: каждое занимает до ~170 МБ памяти (ADR-008).
 	images := photos.NewService(db, storage, imageproc.NewProcessor(2))
@@ -86,7 +94,7 @@ func run() error {
 			Stock:       stock.NewService(db),
 			Orders:      order.NewService(db, cfg.OrdersMaxPerIPHour),
 			Photos:      images,
-			Files:       storage,
+			Files:       opener,
 			Platform:    platform.NewService(cfg.PlatformAdmins, codes, session.NewService(db, session.Platform), db),
 			InternalKey: cfg.InternalKey,
 		}),

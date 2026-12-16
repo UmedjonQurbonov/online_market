@@ -9,9 +9,29 @@ services:
     environment:
       TLS_MODE: local
     ports: !override ["127.0.0.1:8443:443"]
+    volumes: ["storage:/srv:ro"] # files.домен, см. caddy/tls/local
   api:
     build: { context: ../.., dockerfile: infra/production/api.Dockerfile }
     environment:
-      APP_ENV: development # разрешает SMS_PROVIDER=fake
+      APP_ENV: development # разрешает SMS_PROVIDER=fake и http
+      FILES_PUBLIC_URL: https://files.${PLATFORM_DOMAIN}:8443
+      S3_ENDPOINT: http://storage:7070
+      S3_REGION: us-east-1
+      S3_BUCKET: photos
+      S3_ACCESS_KEY: local-access
+      S3_SECRET_KEY: local-secret
   web:
     build: { context: ../.., dockerfile: infra/production/web.Dockerfile }
+
+  # S3-compatible хранилище вместо Cloudflare R2. Бакет - каталог в томе.
+  storage:
+    image: ghcr.io/versity/versitygw:latest
+    entrypoint: ["sh", "-c", "mkdir -p /data/photos /data/backups && exec versitygw posix /data"]
+    environment:
+      ROOT_ACCESS_KEY: local-access
+      ROOT_SECRET_KEY: local-secret
+    networks: [edge, app]
+    volumes: ["storage:/data"]
+
+volumes:
+  storage:

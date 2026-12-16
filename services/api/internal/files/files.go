@@ -1,6 +1,6 @@
 // Package files хранит файлы магазинов (ADR-008). Код работает с интерфейсом
-// Storage: в разработке файлы лежат на диске, в production - в S3-compatible
-// хранилище (TODO(stage-10): драйвер S3).
+// Storage: в разработке файлы лежат на диске (Local), в production - в
+// S3-compatible хранилище (S3).
 package files
 
 import (
@@ -14,7 +14,6 @@ import (
 	"os"
 	"path"
 	"regexp"
-	"strings"
 )
 
 // Storage - хранилище файлов. Ключ строит только сервер из ID в базе, клиент
@@ -118,9 +117,7 @@ func (l *Local) Delete(_ context.Context, key string) error {
 }
 
 // URL - publicURL и ключ.
-func (l *Local) URL(key string) string {
-	return strings.TrimSuffix(l.publicURL, "/") + "/" + key
-}
+func (l *Local) URL(key string) string { return publicFileURL(l.publicURL, key) }
 
 // Open открывает файл для отдачи. Нужен только локальному драйверу: в
 // production браузер берёт файлы из хранилища напрямую.

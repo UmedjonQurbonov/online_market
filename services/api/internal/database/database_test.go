@@ -123,6 +123,7 @@ func TestStoreSlugRules(t *testing.T) {
 		{"a.bc", "stores_slug_format"},
 		{"abc\n", "stores_slug_format"},
 		{"app", "stores_slug_reserved"},
+		{"files", "stores_slug_reserved"},
 		{"www", "stores_slug_reserved"},
 	}
 	for _, tt := range tests {

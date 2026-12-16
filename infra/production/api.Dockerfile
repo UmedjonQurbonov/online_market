@@ -9,7 +9,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     go build -trimpath -ldflags="-s -w" -tags nodynamic -o /out/ ./cmd/...
 
 FROM alpine:3.23
-RUN adduser -D -H -u 10001 app && install -d -o app -g app /data/files
+RUN adduser -D -H -u 10001 app
 # Корневые сертификаты для запросов к SMS, хранилищу и Sentry.
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/ /usr/local/bin/

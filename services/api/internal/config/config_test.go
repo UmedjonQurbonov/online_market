@@ -4,11 +4,11 @@ import (
 	"bufio"
 	"maps"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
 )
 
@@ -65,7 +65,33 @@ func TestPlatformAdmins(t *testing.T) {
 	}
 }
 
-var absoluteDir = filepath.Join(os.TempDir(), "files")
+// s3 - рабочие настройки production с отдельными изменениями.
+func s3(changes map[string]string) map[string]string {
+	values := map[string]string{
+		"APP_ENV":          "production",
+		"FILES_STORAGE":    "s3",
+		"FILES_PUBLIC_URL": "https://files.example",
+		"S3_ENDPOINT":      "https://account.example",
+		"S3_BUCKET":        "photos",
+		"S3_ACCESS_KEY":    "access",
+		"S3_SECRET_KEY":    "storage-secret",
+	}
+	maps.Copy(values, changes)
+	return values
+}
+
+func TestS3Settings(t *testing.T) {
+	changes := s3(map[string]string{"APP_ENV": "development"})
+	cfg, err := Load(settings(changes))
+	want := files.S3Settings{Endpoint: "https://account.example", Region: "auto", Bucket: "photos", AccessKey: "access", SecretKey: "storage-secret"}
+	if err != nil || cfg.S3 == nil || *cfg.S3 != want || cfg.FilesPublicURL != "https://files.example" || cfg.FilesDir != "" {
+		t.Errorf("config = %+v, %v", cfg, err)
+	}
+	changes["S3_ENDPOINT"], changes["FILES_PUBLIC_URL"] = "http://storage:7070", "http://storage:7070/photos"
+	if _, err := Load(settings(changes)); err != nil {
+		t.Errorf("http in development: %v", err)
+	}
+}
 
 func TestFilesSettings(t *testing.T) {
 	if cfg, err := Load(settings(map[string]string{"FILES_DIR": ""})); err != nil || cfg.FilesDir != defaultFilesDir {
@@ -97,8 +123,8 @@ func TestLoadRejects(t *testing.T) {
 		{"daily limit is not a number", map[string]string{"OTP_MAX_PER_DAY": "many"}, "OTP_MAX_PER_DAY"},
 		{"no sms provider", map[string]string{"SMS_PROVIDER": ""}, "SMS_PROVIDER"},
 		{"unknown sms provider", map[string]string{"SMS_PROVIDER": "real"}, "SMS_PROVIDER"},
-		{"fake sms in production", map[string]string{"APP_ENV": "production", "FILES_DIR": absoluteDir}, "SMS_PROVIDER=fake"},
-		{"fake sms, env not set", map[string]string{"APP_ENV": "", "FILES_DIR": absoluteDir}, "SMS_PROVIDER=fake"},
+		{"fake sms in production", s3(nil), "SMS_PROVIDER=fake"},
+		{"fake sms, env not set", s3(map[string]string{"APP_ENV": ""}), "SMS_PROVIDER=fake"},
 		{"dev internal key in production", map[string]string{"APP_ENV": "production", "API_INTERNAL_KEY": "dev-" + keyA}, "API_INTERNAL_KEY"},
 		{"dev otp secret in production", map[string]string{"APP_ENV": "production", "OTP_SECRET": "dev-" + keyB}, "OTP_SECRET"},
 		{"admin without key", map[string]string{"PLATFORM_ADMINS": "+992900000001"}, "entry 1"},
@@ -109,18 +135,26 @@ func TestLoadRejects(t *testing.T) {
 		{"trailing comma", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA + ","}, "entry 2"},
 		{"same admin twice", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA + ",900000001:" + totpB}, "entry 2 repeats"},
 		{"same key twice", map[string]string{"PLATFORM_ADMINS": "+992900000001:" + totpA + ",900000002:" + totpA}, "entry 2 repeats"},
-		{"no files dir in production", map[string]string{"APP_ENV": "production", "FILES_DIR": ""}, "FILES_DIR must be an absolute path"},
-		{"relative files dir in production", map[string]string{"APP_ENV": "production"}, "FILES_DIR must be an absolute path"},
+		{"unknown files storage", map[string]string{"FILES_STORAGE": "ftp"}, "FILES_STORAGE"},
+		{"no files storage in production", s3(map[string]string{"FILES_STORAGE": ""}), "FILES_STORAGE"},
+		{"local files in production", s3(map[string]string{"FILES_STORAGE": "local"}), "FILES_STORAGE=local is not allowed"},
+		{"no s3 endpoint", s3(map[string]string{"S3_ENDPOINT": ""}), "S3_ENDPOINT"},
+		{"s3 endpoint with a path", s3(map[string]string{"S3_ENDPOINT": "https://account.example/photos"}), "S3_ENDPOINT"},
+		{"plain http s3 in production", s3(map[string]string{"S3_ENDPOINT": "http://account.example"}), "S3_ENDPOINT"},
+		{"no s3 bucket", s3(map[string]string{"S3_BUCKET": ""}), "S3_BUCKET"},
+		{"no s3 key", s3(map[string]string{"S3_SECRET_KEY": ""}), "S3_SECRET_KEY"},
+		{"no files url with s3", s3(map[string]string{"FILES_PUBLIC_URL": ""}), "FILES_PUBLIC_URL"},
+		{"relative files url with s3", s3(map[string]string{"FILES_PUBLIC_URL": "/files/"}), "FILES_PUBLIC_URL"},
+		{"plain http files url in production", s3(map[string]string{"FILES_PUBLIC_URL": "http://cdn.example/"}), "FILES_PUBLIC_URL"},
 		{"script files url", map[string]string{"FILES_PUBLIC_URL": "javascript:alert(1)//"}, "FILES_PUBLIC_URL"},
 		{"files url without scheme", map[string]string{"FILES_PUBLIC_URL": "//evil.example/"}, "FILES_PUBLIC_URL"},
-		{"plain http files url in production", map[string]string{"APP_ENV": "production", "FILES_DIR": absoluteDir, "FILES_PUBLIC_URL": "http://cdn.example/"}, "FILES_PUBLIC_URL"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Load(settings(tc.changes))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
-			if strings.Contains(err.Error(), keyA[1:]) || strings.Contains(err.Error(), keyB[1:]) || strings.Contains(err.Error(), totpA[:16]) {
+			if strings.Contains(err.Error(), keyA[1:]) || strings.Contains(err.Error(), keyB[1:]) || strings.Contains(err.Error(), totpA[:16]) || strings.Contains(err.Error(), "storage-secret") {
 				t.Errorf("error contains a secret: %v", err)
 			}
 		})
