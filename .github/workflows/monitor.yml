@@ -1,0 +1,26 @@
+# Запасная проверка сайта (ADR-011). Основная - внешняя служба раз в минуту:
+# расписание GitHub запаздывает и отключается, если в репозитории 60 дней тихо.
+# Включается переменной репозитория PLATFORM_DOMAIN. О сбое GitHub пишет на почту.
+name: Monitor
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  site:
+    if: vars.PLATFORM_DOMAIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HOST: app.${{ vars.PLATFORM_DOMAIN }}
+    steps:
+      - name: Site, API and database respond
+        run: curl --fail --silent --show-error --max-time 15 --retry 3 --retry-delay 20 --retry-all-errors "https://$HOST/health"
+      - name: Certificate is valid for 14 more days
+        run: |
+          openssl s_client -connect "$HOST:443" -servername "$HOST" </dev/null 2>/dev/null \
+            | openssl x509 -noout -enddate -checkend $((14 * 24 * 3600))
