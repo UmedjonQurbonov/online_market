@@ -37,6 +37,7 @@ const (
 	ImageAdd        Action = "image.add"
 	ImageDelete     Action = "image.delete"
 	CheckoutUpdate  Action = "checkout.update"
+	BrandingUpdate  Action = "branding.update"
 	OrderStatus     Action = "order.status"
 )
 

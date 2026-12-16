@@ -2,12 +2,9 @@
 
 import { refresh } from "next/cache";
 import { requestOptions, serverApi } from "../../../lib/api";
-import { MAX_PHOTO_BYTES } from "../../../lib/photos";
+import { MAX_PHOTO_BYTES, UPLOAD_TIMEOUT_MS } from "../../../lib/photos";
 import { sessionHeaders } from "../../../lib/session";
 import { field, send, type StoreError } from "../../../lib/store-request";
-
-// Загрузка и обработка большого снимка дольше обычного запроса.
-const UPLOAD_TIMEOUT_MS = 25_000;
 
 export type PhotoError = { code: StoreError; file?: string };
 export type PhotoState = { errors: PhotoError[] };

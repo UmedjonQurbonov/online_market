@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getBranding } from "../../../../lib/branding";
 import { checkoutFields, getCheckoutSettings } from "../../../../lib/checkout-settings";
 import { getMessages } from "../../../../lib/language";
 import { getMyStore } from "../../../../lib/my-stores";
 import { requireSession } from "../../../../lib/session";
 import { AdminHeader } from "../../header";
+import { BrandingForm } from "./branding-form";
 import { CheckoutForm } from "./checkout-form";
 import { SettingsForm } from "./form";
 import { StoreHeader } from "./store-header";
@@ -20,10 +22,11 @@ export default async function StoreSettingsPage({ params }: Props) {
   const store = (await getMyStore((await params).storeId)) ?? notFound();
   const t = await getMessages();
   const canEdit = store.permissions.includes("settings.edit");
-  const checkout =
+  const [checkout, branding] =
     canEdit && store.status === "active"
-      ? ((await getCheckoutSettings(store.id)) ?? notFound())
-      : null;
+      ? await Promise.all([getCheckoutSettings(store.id), getBranding(store.id)])
+      : [];
+  if (checkout === null || branding === null) notFound();
   return (
     <>
       <AdminHeader session={session} />
@@ -36,7 +39,7 @@ export default async function StoreSettingsPage({ params }: Props) {
           <p className="hint">{t.notPublishedHint}</p>
         )}
         <h2>{t.settings}</h2>
-        {checkout ? (
+        {checkout && branding ? (
           <>
             <SettingsForm
               // Другой магазин - другая форма, без данных прежней.
@@ -55,6 +58,14 @@ export default async function StoreSettingsPage({ params }: Props) {
                 ready: checkout.ready,
                 attempt: 0,
               }}
+            />
+            <h2>{t.branding}</h2>
+            <BrandingForm
+              key={`branding-${store.id}`}
+              csrfToken={session.csrf_token}
+              storeId={store.id}
+              storeName={store.name}
+              branding={branding}
             />
           </>
         ) : (

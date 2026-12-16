@@ -19,7 +19,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-const store = { slug: "stroy", name: "Строй", phone: "", pickup: null, delivery: null, currency: "TJS" };
+const store = { slug: "stroy", name: "Строй", phone: "", pickup: null, delivery: null, currency: "TJS", branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null } };
 
 const categories = [
   { number: 1, parent_number: null, name_ru: "Одежда", name_tg: "Либос", has_products: true },

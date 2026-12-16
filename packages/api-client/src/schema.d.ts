@@ -172,6 +172,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/files/stores/{storeId}/logo/{imageId}/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Файл логотипа из локального хранилища
+         * @description Только при локальном хранилище (ADR-008). Логотипы публичны, сессия не нужна. Адрес не меняется вместе с файлом, ответ можно хранить в кэше бессрочно.
+         */
+        get: operations["getLogoFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/otp": {
         parameters: {
             query?: never;
@@ -269,6 +289,46 @@ export interface paths {
         head?: never;
         /** Изменить настройки магазина */
         patch: operations["updateStore"];
+        trace?: never;
+    };
+    "/admin/stores/{storeId}/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        /** Логотип и цвета магазина */
+        get: operations["getBranding"];
+        /** Изменить цвета магазина */
+        put: operations["saveColors"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{storeId}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Загрузить логотип вместо прежнего */
+        put: operations["setLogo"];
+        post?: never;
+        /** Убрать логотип */
+        delete: operations["deleteLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/stores/{storeId}/checkout-settings": {
@@ -644,7 +704,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "product_in_orders" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms" | "invalid_cart" | "invalid_comment" | "invalid_address" | "consent_required" | "invalid_reason" | "link_expired";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "product_in_orders" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms" | "invalid_color" | "invalid_cart" | "invalid_comment" | "invalid_address" | "consent_required" | "invalid_reason" | "link_expired";
             /**
              * Format: uuid
              * @description Атрибут с неверным значением, только у invalid_value и value_required
@@ -1065,6 +1125,18 @@ export interface components {
             terms_ru: string;
             terms_tg: string;
         };
+        SaveColorsRequest: {
+            /** @description Цвет кнопок и ссылок, #rrggbb */
+            primary_color: string;
+            /** @description Цвет шапки, #rrggbb */
+            secondary_color: string;
+        };
+        Branding: {
+            primary_color: string;
+            secondary_color: string;
+            /** @description Логотип, null - показывается название магазина */
+            logo: components["schemas"]["ProductImage"] | null;
+        };
         SaveCheckoutSettingsRequest: {
             /** @description Телефон для покупателей, номер Таджикистана. Пусто, если не указан */
             phone: string;
@@ -1380,6 +1452,7 @@ export interface components {
                 /** @description Пусто у доставки */
                 pickup_address_ru: string;
                 pickup_address_tg: string;
+                branding: components["schemas"]["Branding"];
             };
         };
         OrderEvent: {
@@ -1603,6 +1676,7 @@ export interface components {
             } | null;
             /** @enum {string} */
             currency: "TJS";
+            branding: components["schemas"]["Branding"];
         };
         Health: {
             /** @enum {string} */
@@ -2095,6 +2169,49 @@ export interface operations {
             };
         };
     };
+    getLogoFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                imageId: string;
+                file: "thumb.webp" | "card.webp" | "full.webp";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Файл WebP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Файла нет (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     sendOtp: {
         parameters: {
             query?: never;
@@ -2431,6 +2548,239 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет или пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Оформление магазина */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет или пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveColors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveColorsRequest"];
+            };
+        };
+        responses: {
+            /** @description Оформление магазина */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Цвет записан не как #rrggbb (invalid_color), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет или пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Оформление магазина */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Не JPEG, PNG или WebP либо файл испорчен (invalid_image), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет или пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Файл больше 10 МБ или картинка слишком большая (image_too_large) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Логотипа нет */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */

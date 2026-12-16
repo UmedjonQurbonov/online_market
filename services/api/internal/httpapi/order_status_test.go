@@ -50,11 +50,11 @@ func TestGuestOrder(t *testing.T) {
 		{delivery.Token, `{"number":1001,"status":"new","created_at":"2026-12-15T10:00:00Z","lang":"tg","method":"delivery",` +
 			`"masked_phone":"+992 •• ••• •7 57","masked_address":"Айни,•••",` + line("2", "150.00") +
 			`,"subtotal":"150.00","discount":"50.00","shipping":"15.50","total":"165.50","currency":"TJS",` +
-			`"store":{"name":"store-a","phone":"+992372210000","pickup_address_ru":"","pickup_address_tg":""}}`},
+			`"store":{"name":"store-a","phone":"+992372210000","pickup_address_ru":"","pickup_address_tg":"",` + defaultBranding + `}}`},
 		{pickup.Token, `{"number":1002,"status":"new","created_at":"2026-12-15T10:00:00Z","lang":"ru","method":"pickup",` +
 			`"masked_phone":"+992 •• ••• •0 01","masked_address":"",` + line("1", "75.00") +
 			`,"subtotal":"75.00","discount":"25.00","shipping":null,"total":"75.00","currency":"TJS",` +
-			`"store":{"name":"store-a","phone":"+992372210000","pickup_address_ru":"Рудаки, 1","pickup_address_tg":"Рӯдакӣ, 1"}}`},
+			`"store":{"name":"store-a","phone":"+992372210000","pickup_address_ru":"Рудаки, 1","pickup_address_tg":"Рӯдакӣ, 1",` + defaultBranding + `}}`},
 	} {
 		rec := s.guestView(t, "store-a", c.token)
 		var got, want any

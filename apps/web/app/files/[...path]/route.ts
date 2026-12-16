@@ -8,7 +8,7 @@ const notFound = () =>
   });
 
 /**
- * Отдаёт фотографию товара из локального хранилища Go API (ADR-008): браузер
+ * Отдаёт фотографию товара или логотип из локального хранилища Go API (ADR-008): браузер
  * к API не обращается. В production FILES_PUBLIC_URL ведёт прямо в хранилище.
  * Фотографии публичны, поэтому сессия не проверяется.
  */
@@ -19,10 +19,17 @@ export async function GET(
   const path = parsePhotoPath(`/files/${(await params).path.join("/")}`);
   if (!path) return notFound();
   try {
-    const { data, response } = await serverApi().GET(
-      "/files/stores/{storeId}/products/{productId}/{imageId}/{file}",
-      { params: { path }, parseAs: "arrayBuffer", ...requestOptions() },
-    );
+    const { storeId, productId, imageId, file } = path;
+    const options = { parseAs: "arrayBuffer", ...requestOptions() } as const;
+    const { data, response } = productId
+      ? await serverApi().GET(
+          "/files/stores/{storeId}/products/{productId}/{imageId}/{file}",
+          { params: { path: { storeId, productId, imageId, file } }, ...options },
+        )
+      : await serverApi().GET("/files/stores/{storeId}/logo/{imageId}/{file}", {
+          params: { path: { storeId, imageId, file } },
+          ...options,
+        });
     if (response.status === 404) return notFound();
     if (!data) throw new Error(`HTTP ${response.status}`);
     return new Response(data as ArrayBuffer, {

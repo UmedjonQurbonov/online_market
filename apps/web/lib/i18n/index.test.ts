@@ -32,7 +32,7 @@ test.each([
   for (const [path, text] of texts(dictionary.tg)) {
     expect(text.trim(), path).not.toBe("");
     // Слова и единицы, одинаковые в обоих языках.
-    if ([".category", ".attribute", ".sku", ".phone", ".catalog"].includes(path)) continue;
+    if ([".category", ".attribute", ".sku", ".phone", ".catalog", ".logo"].includes(path)) continue;
     if (/^\.units(Short)?\./.test(path) && !path.endsWith(".piece")) continue; // слово одинаково в обоих языках
     expect(text, path).not.toBe(ru.get(path));
   }

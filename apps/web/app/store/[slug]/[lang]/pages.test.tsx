@@ -4,6 +4,7 @@ import type { PublicStore } from "../../../../lib/stores";
 import { startApi, stopApi } from "../../../../lib/test-api";
 import ContactsPage, { generateMetadata } from "./contacts/page";
 import type { StoreParams } from "./load";
+import StoreLayout from "./layout";
 import StoreHomePage from "./page";
 
 vi.mock("next/headers", () => ({
@@ -22,6 +23,7 @@ const full: PublicStore = {
   pickup: { address_ru: "Рудаки, 1", address_tg: "Рӯдакӣ, 1" },
   delivery: { price: "1500.50", terms_ru: "По городу", terms_tg: "" },
   currency: "TJS",
+  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null },
 };
 
 type Page = (props: StoreParams) => Promise<React.ReactElement>;
@@ -91,4 +93,27 @@ test("закрытый магазин получает 404", async () => {
       digest: "NEXT_HTTP_ERROR_FALLBACK;404",
     });
   }
+});
+
+test("цвета и логотип магазина", async () => {
+  const urls = { thumb: "/files/t.webp", card: "/files/c.webp", full: "/files/f.webp" };
+  const logo = { id: "l", width: 300, height: 100, urls };
+  const branding = { primary_color: "#ffcc00", secondary_color: "#102030", logo };
+  const page = await html(ContactsPage, "ru", { branding });
+  expect(page).toContain('<img src="/files/c.webp" alt="Строй &lt;b&gt;" width="300" height="100"/>');
+  const layout = renderToStaticMarkup(
+    await StoreLayout({ children: "x", params: Promise.resolve({ slug: "stroy", lang: "tg" }) }),
+  );
+  expect(layout).toContain('<html lang="tg">');
+  expect(layout).toContain("--accent:#ffcc00;--on-accent:#000000");
+  expect(layout).toContain("--header:#102030;--header-text:#ffffff");
+});
+
+test.each([404, 500])("без данных магазина (%i) цвета обычные", async (status) => {
+  await startApi((_req, res) => {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end('{"code":"not_found"}');
+  });
+  const layout = await StoreLayout({ children: "x", params: Promise.resolve({ slug: "stroy", lang: "ru" }) });
+  expect(renderToStaticMarkup(layout)).toContain("<body>x</body>");
 });

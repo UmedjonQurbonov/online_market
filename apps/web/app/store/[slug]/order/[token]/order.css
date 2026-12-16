@@ -1,12 +1,12 @@
 /* Дополняет общие стили витрины (store.css). */
+header,
 main {
   max-width: 560px;
 }
 
-main header {
+header {
   flex-wrap: nowrap;
   gap: 16px;
-  padding: 0;
 }
 
 header a[lang] {
@@ -14,7 +14,7 @@ header a[lang] {
 }
 
 .status {
-  color: var(--accent);
+  color: var(--link);
   font-size: 19px;
   font-weight: 600;
 }

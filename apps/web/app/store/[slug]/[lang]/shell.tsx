@@ -5,6 +5,7 @@ import { languageNames, type Lang } from "../../../../lib/i18n/lang";
 import { storeTexts } from "../../../../lib/i18n/store";
 import { MAX_SEARCH } from "../../../../lib/listing-query";
 import type { PublicStore } from "../../../../lib/stores";
+import { Brand } from "../../brand";
 
 type Props = {
   store: PublicStore;
@@ -30,7 +31,7 @@ export function StoreShell({ store, lang, cart, path, search, children }: Props)
     <>
       <header>
         <Link className="store-name" href={`/${lang}`} prefetch={false}>
-          {store.name}
+          <Brand store={store} />
         </Link>
         <nav>
           <Link href={`/${lang}/catalog`} prefetch={false}>

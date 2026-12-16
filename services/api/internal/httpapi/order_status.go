@@ -29,10 +29,11 @@ type guestLineResponse struct {
 }
 
 type orderStoreResponse struct {
-	Name            string `json:"name"`
-	Phone           string `json:"phone"`
-	PickupAddressRU string `json:"pickup_address_ru"`
-	PickupAddressTG string `json:"pickup_address_tg"`
+	Name            string           `json:"name"`
+	Phone           string           `json:"phone"`
+	PickupAddressRU string           `json:"pickup_address_ru"`
+	PickupAddressTG string           `json:"pickup_address_tg"`
+	Branding        brandingResponse `json:"branding"`
 }
 
 type guestOrderResponse struct {
@@ -54,7 +55,7 @@ type guestOrderResponse struct {
 
 // handleOrderStatus отдаёт заказ по токену покупателя. Другой защиты у заказа
 // нет, поэтому токен не попадает в лог и ответ не кешируется.
-func handleOrderStatus(orders Orders) http.HandlerFunc {
+func handleOrderStatus(orders Orders, p Photos) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		o, err := orders.GuestView(r.Context(), chi.URLParam(r, "slug"), r.Header.Get(orderTokenHeader))
@@ -77,6 +78,7 @@ func handleOrderStatus(orders Orders) http.HandlerFunc {
 			Total: o.Total.String(), Currency: o.Total.Currency,
 			Store: orderStoreResponse{
 				Name: o.StoreName, Phone: o.StorePhone, PickupAddressRU: o.PickupAddressRU, PickupAddressTG: o.PickupAddressTG,
+				Branding: newBrandingResponse(p, o.StoreID, o.Branding),
 			},
 		}
 		for i, line := range o.Lines {

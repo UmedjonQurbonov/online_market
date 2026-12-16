@@ -46,15 +46,16 @@ func NewRouter(d Deps) http.Handler {
 	r.Get("/health", handleHealth(d.DB))
 	r.Group(func(r chi.Router) {
 		r.Use(requireInternalKey(d.InternalKey))
-		r.Get("/public/stores/{slug}", inPublicStore(d.Stores, handlePublicStore(d.StoreAdmin)))
+		r.Get("/public/stores/{slug}", inPublicStore(d.Stores, handlePublicStore(d.StoreAdmin, d.Photos)))
 		r.Get("/public/stores/{slug}/categories", inPublicStore(d.Stores, handlePublicCategories(d.Catalog)))
 		r.Post("/public/stores/{slug}/products/search", inPublicStore(d.Stores, handleListing(d.Catalog, d.Photos)))
 		r.Get("/public/stores/{slug}/products/{number}", inPublicStore(d.Stores, handlePublicProduct(d.Catalog, d.Photos)))
 		r.Post("/public/stores/{slug}/cart", inPublicStore(d.Stores, handleQuoteCart(d.Orders, d.Photos)))
 		r.Post("/public/stores/{slug}/orders", inPublicStore(d.Stores, handleCreateOrder(d.Orders, d.Photos)))
 		// Не через inPublicStore: страница статуса работает и у заблокированного магазина.
-		r.Get("/public/stores/{slug}/order", handleOrderStatus(d.Orders))
-		r.Get("/files/stores/{storeId}/products/{productId}/{imageId}/{file}", handleFile(d.Files))
+		r.Get("/public/stores/{slug}/order", handleOrderStatus(d.Orders, d.Photos))
+		r.Get("/files/stores/{storeId}/products/{productId}/{imageId}/{file}", handleFile(d.Files, productFile))
+		r.Get("/files/stores/{storeId}/logo/{imageId}/{file}", handleFile(d.Files, logoFile))
 		r.Post("/auth/otp", handleSendOTP(d.OTP))
 		r.Post("/auth/otp/verify", handleVerifyOTP(d.OTP, d.Sessions))
 		r.Post("/platform/login", handlePlatformLogin(d.Platform))
@@ -70,6 +71,10 @@ func NewRouter(d Deps) http.Handler {
 			r.Patch("/admin/stores/{storeId}", inStore(d.StoreAdmin, store.EditSettings, handleUpdateStore(d.StoreAdmin)))
 			r.Get("/admin/stores/{storeId}/checkout-settings", inStore(d.StoreAdmin, store.ViewStore, handleGetCheckoutSettings(d.StoreAdmin)))
 			r.Put("/admin/stores/{storeId}/checkout-settings", inStore(d.StoreAdmin, store.EditSettings, handleSaveCheckoutSettings(d.StoreAdmin)))
+			r.Get("/admin/stores/{storeId}/branding", inStore(d.StoreAdmin, store.ViewStore, handleGetBranding(d.StoreAdmin, d.Photos)))
+			r.Put("/admin/stores/{storeId}/branding", inStore(d.StoreAdmin, store.EditSettings, handleSaveColors(d.StoreAdmin, d.Photos)))
+			r.Put("/admin/stores/{storeId}/logo", inStore(d.StoreAdmin, store.EditSettings, handleSetLogo(d.Photos)))
+			r.Delete("/admin/stores/{storeId}/logo", inStore(d.StoreAdmin, store.EditSettings, handleDeleteLogo(d.Photos)))
 
 			const categories = "/admin/stores/{storeId}/categories"
 			r.Get(categories, inStore(d.StoreAdmin, store.ViewStore, handleListCategories(d.Catalog)))
@@ -210,6 +215,7 @@ const (
 	codeInvalidPickupAddress = "invalid_pickup_address"
 	codeInvalidDeliveryPrice = "invalid_delivery_price"
 	codeInvalidDeliveryTerms = "invalid_delivery_terms"
+	codeInvalidColor         = "invalid_color"
 	codeInvalidCart          = "invalid_cart"
 	codeInvalidComment       = "invalid_comment"
 	codeInvalidAddress       = "invalid_address"

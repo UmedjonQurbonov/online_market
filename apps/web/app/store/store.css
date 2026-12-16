@@ -4,7 +4,15 @@
   --ink: #14171a;
   --muted: #5b6570;
   --line: #c9d0d6;
+  /* Цвета магазина, см. lib/theme.ts. */
   --accent: #0b6b4f;
+  --on-accent: #ffffff;
+  --accent-line: #0b6b4f;
+  --link: #0b6b4f;
+  --header: #ffffff;
+  --header-text: #000000;
+  --header-link: #0b6b4f;
+  --header-line: #0b6b4f;
   --error: #b3261e;
 }
 
@@ -34,6 +42,19 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 0 24px;
+  background: var(--header);
+  color: var(--header-text);
+  /* Фон на всю ширину окна, содержимое - по ширине страницы. */
+  box-shadow: 0 0 0 100vmax var(--header);
+  clip-path: inset(0 -100vmax);
+}
+
+header a {
+  color: var(--header-link);
+}
+
+header a:focus-visible {
+  outline-color: currentColor;
 }
 
 header a,
@@ -55,6 +76,15 @@ nav {
   text-decoration: none;
 }
 
+.store-name img {
+  display: block;
+  width: auto;
+  max-width: 220px;
+  height: 48px;
+  object-fit: contain;
+  object-position: left;
+}
+
 footer {
   display: flex;
   flex-wrap: wrap;
@@ -66,7 +96,7 @@ footer {
 }
 
 a {
-  color: var(--accent);
+  color: var(--link);
 }
 
 h1 {
@@ -94,11 +124,11 @@ button,
 .button {
   display: inline-block;
   margin: 8px 0 16px;
-  padding: 11px 20px;
-  border: 0;
+  padding: 10px 19px;
+  border: 1px solid var(--accent-line);
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
@@ -115,7 +145,7 @@ s {
 }
 
 .in-stock {
-  color: var(--accent);
+  color: var(--link);
 }
 
 .categories,
@@ -286,8 +316,8 @@ s {
 }
 
 .choice a[aria-current] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--link);
+  box-shadow: inset 0 0 0 1px var(--link);
   font-weight: 600;
 }
 
@@ -310,6 +340,7 @@ s {
   width: 44px;
   margin: 0;
   padding: 0;
+  border: 0;
   background: none;
   color: inherit;
   font-size: 20px;
@@ -364,16 +395,17 @@ s {
 button.secondary {
   margin: 0 0 8px;
   padding: 9px 16px;
-  border: 1px solid var(--accent);
+  border-color: var(--link);
   background: none;
-  color: var(--accent);
+  color: var(--link);
 }
 
 button.link {
   margin: 0;
   padding: 10px 0;
+  border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--link);
   font-weight: 400;
   text-decoration: underline;
 }
@@ -549,7 +581,7 @@ legend {
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--link);
 }
 
 .options {
@@ -575,6 +607,7 @@ legend {
 
 .search button {
   margin: 0;
+  border-color: var(--header-line);
 }
 
 .search input {

@@ -261,6 +261,15 @@ type Store struct {
 	PlanCode    string
 }
 
+type StoreBranding struct {
+	TenantID       pgtype.UUID
+	PrimaryColor   string
+	SecondaryColor string
+	LogoID         pgtype.UUID
+	LogoWidth      pgtype.Int4
+	LogoHeight     pgtype.Int4
+}
+
 type StoreCheckout struct {
 	TenantID           pgtype.UUID
 	Phone              string

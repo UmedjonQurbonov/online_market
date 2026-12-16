@@ -275,6 +275,14 @@ func (brokenStoreAdmin) Checkout(context.Context, pgtype.UUID) (store.CheckoutSe
 	return store.CheckoutSettings{}, errors.New("secret details")
 }
 
+func (brokenStoreAdmin) Storefront(context.Context, pgtype.UUID) (store.Storefront, error) {
+	return store.Storefront{}, errors.New("secret details")
+}
+
+func (brokenStoreAdmin) SaveColors(context.Context, pgtype.UUID, pgtype.UUID, string, string) (store.Branding, error) {
+	return store.Branding{}, errors.New("secret details")
+}
+
 func (brokenStoreAdmin) SaveCheckout(context.Context, pgtype.UUID, pgtype.UUID, store.CheckoutSettings) (store.CheckoutSettings, error) {
 	return store.CheckoutSettings{}, errors.New("secret details")
 }
@@ -288,5 +296,7 @@ func TestStoreAdminDatabaseError(t *testing.T) {
 		expect(t, s.call(t, "good", "PATCH", id, rename), 500, internal)
 		expect(t, s.call(t, "good", "GET", id+"/checkout-settings", ""), 500, internal)
 		expect(t, s.call(t, "good", "PUT", id+"/checkout-settings", `{}`), 500, internal)
+		expect(t, s.call(t, "good", "GET", id+"/branding", ""), 500, internal)
+		expect(t, s.call(t, "good", "PUT", id+"/branding", `{}`), 500, internal)
 	}
 }

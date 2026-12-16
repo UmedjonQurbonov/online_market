@@ -22,6 +22,8 @@ type StoreAdmin interface {
 	Create(ctx context.Context, userID pgtype.UUID, slug, name string) (store.Store, error)
 	Rename(ctx context.Context, userID, storeID pgtype.UUID, name string) (string, error)
 	Checkout(ctx context.Context, storeID pgtype.UUID) (store.CheckoutSettings, error)
+	Storefront(ctx context.Context, storeID pgtype.UUID) (store.Storefront, error)
+	SaveColors(ctx context.Context, userID, storeID pgtype.UUID, primary, secondary string) (store.Branding, error)
 	SaveCheckout(ctx context.Context, userID, storeID pgtype.UUID, settings store.CheckoutSettings) (store.CheckoutSettings, error)
 }
 

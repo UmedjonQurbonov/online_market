@@ -485,3 +485,72 @@ textarea {
 [aria-invalid="true"] {
   border-color: var(--error);
 }
+
+h3 {
+  margin: 20px 0 8px;
+  font-size: 16px;
+}
+
+.colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+input[type="color"]:not([type="hidden"]) {
+  padding: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+
+/* Как цвета выглядят на витрине. Переменные задаёт lib/theme.ts. */
+.preview {
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.preview-header,
+.preview-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px;
+}
+
+.preview-header {
+  background: var(--header);
+  color: var(--header-text);
+  overflow-wrap: anywhere;
+}
+
+.preview-header img {
+  display: block;
+  width: auto;
+  max-width: 220px;
+  height: 48px;
+  object-fit: contain;
+  object-position: left;
+}
+
+.preview-link {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.preview-header .preview-link {
+  color: var(--header-link);
+}
+
+.preview-button {
+  padding: 10px 19px;
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}

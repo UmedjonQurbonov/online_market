@@ -113,7 +113,7 @@ async function open(lines: Line[], options: { lang?: string; quote?: Partial<Car
               lines, valid: lines.every((l) => !l.problem), pickup: null, delivery: null, method: null,
               subtotal: "95.99", discount: "19.21", shipping: null, total: "95.99", currency: "TJS", ...options.quote,
             }
-          : { slug: "stroy", name: "Строй", phone: "", pickup: null, delivery: null, currency: "TJS" },
+          : { slug: "stroy", name: "Строй", phone: "", pickup: null, delivery: null, currency: "TJS", branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null } },
       ),
     );
   });

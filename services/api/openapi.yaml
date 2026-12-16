@@ -434,6 +434,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /files/stores/{storeId}/logo/{imageId}/{file}:
+    get:
+      operationId: getLogoFile
+      summary: Файл логотипа из локального хранилища
+      description: >-
+        Только при локальном хранилище (ADR-008). Логотипы публичны,
+        сессия не нужна. Адрес не меняется вместе с файлом, ответ можно хранить в
+        кэше бессрочно.
+      security:
+        - internalKey: []
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: imageId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [thumb.webp, card.webp, full.webp]
+      responses:
+        "200":
+          description: Файл WebP
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Файла нет (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /auth/otp:
     post:
       operationId: sendOtp
@@ -712,6 +761,182 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/branding:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getBranding
+      summary: Логотип и цвета магазина
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Оформление магазина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: saveColors
+      summary: Изменить цвета магазина
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveColorsRequest"
+      responses:
+        "200":
+          description: Оформление магазина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+        "400":
+          description: "Цвет записан не как #rrggbb (invalid_color), invalid_request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/logo:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setLogo
+      summary: Загрузить логотип вместо прежнего
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Оформление магазина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+        "400":
+          description: "Не JPEG, PNG или WebP либо файл испорчен (invalid_image), invalid_request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "Файл больше 10 МБ или картинка слишком большая (image_too_large)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteLogo
+      summary: Убрать логотип
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Логотипа нет
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
           content:
             application/json:
               schema:
@@ -2119,6 +2344,7 @@ components:
             - invalid_pickup_address
             - invalid_delivery_price
             - invalid_delivery_terms
+            - invalid_color
             - invalid_cart
             - invalid_comment
             - invalid_address
@@ -2856,6 +3082,33 @@ components:
           description: Условия доставки, до 300 символов
         terms_tg:
           type: string
+    SaveColorsRequest:
+      type: object
+      additionalProperties: false
+      required: [primary_color, secondary_color]
+      properties:
+        primary_color:
+          type: string
+          description: "Цвет кнопок и ссылок, #rrggbb"
+        secondary_color:
+          type: string
+          description: "Цвет шапки, #rrggbb"
+    Branding:
+      type: object
+      additionalProperties: false
+      required: [primary_color, secondary_color, logo]
+      properties:
+        primary_color:
+          type: string
+          pattern: "^#[0-9a-f]{6}$"
+        secondary_color:
+          type: string
+          pattern: "^#[0-9a-f]{6}$"
+        logo:
+          allOf:
+            - $ref: "#/components/schemas/ProductImage"
+          nullable: true
+          description: Логотип, null - показывается название магазина
     SaveCheckoutSettingsRequest:
       type: object
       additionalProperties: false
@@ -3430,7 +3683,7 @@ components:
           type: object
           description: Контакты магазина сейчас, а не в момент заказа
           additionalProperties: false
-          required: [name, phone, pickup_address_ru, pickup_address_tg]
+          required: [name, phone, pickup_address_ru, pickup_address_tg, branding]
           properties:
             name:
               type: string
@@ -3441,6 +3694,8 @@ components:
               description: Пусто у доставки
             pickup_address_tg:
               type: string
+            branding:
+              $ref: "#/components/schemas/Branding"
     OrderEvent:
       type: object
       additionalProperties: false
@@ -3859,7 +4114,7 @@ components:
     PublicStore:
       type: object
       additionalProperties: false
-      required: [slug, name, phone, pickup, delivery, currency]
+      required: [slug, name, phone, pickup, delivery, currency, branding]
       properties:
         slug:
           type: string
@@ -3895,6 +4150,8 @@ components:
         currency:
           type: string
           enum: [TJS]
+        branding:
+          $ref: "#/components/schemas/Branding"
     Health:
       type: object
       additionalProperties: false

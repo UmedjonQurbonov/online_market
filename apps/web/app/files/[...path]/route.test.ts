@@ -20,7 +20,9 @@ function visit(path: string) {
   });
 }
 
-test("отдаёт файл из Go API без изменений", async () => {
+const LOGO = `stores/${ID}/logo/${ID}/card.webp`;
+
+test.each([PATH, LOGO])("отдаёт файл из Go API без изменений: %s", async (path) => {
   const file = Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0xff, 0x80]);
   const requests: string[] = [];
   await startApi((request, response) => {
@@ -28,7 +30,7 @@ test("отдаёт файл из Go API без изменений", async () => 
     response.writeHead(200, { "Content-Type": "image/webp" });
     response.end(file);
   });
-  const response = await visit(PATH);
+  const response = await visit(path);
   expect(response.status).toBe(200);
   expect(Buffer.from(await response.arrayBuffer()).equals(file)).toBe(true);
   expect(Object.fromEntries(response.headers)).toEqual({
@@ -36,7 +38,7 @@ test("отдаёт файл из Go API без изменений", async () => 
     "content-type": "image/webp",
     "x-content-type-options": "nosniff",
   });
-  expect(requests).toEqual([`/files/${PATH} ${TEST_INTERNAL_KEY}`]);
+  expect(requests).toEqual([`/files/${path} ${TEST_INTERNAL_KEY}`]);
 });
 
 test.each([
@@ -65,6 +67,8 @@ test("чужой адрес до API не доходит", async () => {
     `stores/${ID}/products/${ID}/${ID}/original.webp`,
     `stores/${ID}/products/${ID}/../card.webp`,
     `${PATH}/more`,
+    `stores/${ID}/logo/card.webp`,
+    `stores/${ID}/logo/${ID}/${ID}/card.webp`,
   ]) {
     expect((await visit(path)).status).toBe(404);
   }

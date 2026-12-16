@@ -56,7 +56,12 @@ func phoneJPEG(t *testing.T, w, h int) []byte {
 
 func (s *shop) upload(t *testing.T, token, path string, data []byte) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest("POST", path, bytes.NewReader(data))
+	return s.sendFile(t, token, "POST", path, data)
+}
+
+func (s *shop) sendFile(t *testing.T, token, method, path string, data []byte) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, path, bytes.NewReader(data))
 	req.Header.Set("Content-Type", "application/octet-stream")
 	req.Header.Set(clientIPHeader, testClientIP)
 	req.Header.Set(internalKeyHeader, testInternalKey)

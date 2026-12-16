@@ -20,12 +20,15 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
 )
 
-// Photos - фотографии товаров (ADR-008).
+// Photos - фотографии товаров и логотип магазина (ADR-008).
 type Photos interface {
 	Add(ctx context.Context, userID, storeID, productID pgtype.UUID, data []byte) (photos.Image, error)
 	Delete(ctx context.Context, userID, storeID, productID, imageID pgtype.UUID) error
 	MakeMain(ctx context.Context, storeID, productID, imageID pgtype.UUID) ([]photos.Image, error)
 	URLs(storeID, productID, imageID pgtype.UUID) map[string]string
+	SetLogo(ctx context.Context, userID, storeID pgtype.UUID, data []byte) (store.Branding, error)
+	DeleteLogo(ctx context.Context, userID, storeID pgtype.UUID) error
+	LogoURLs(storeID, logoID pgtype.UUID) map[string]string
 }
 
 // FileOpener отдаёт файлы локального хранилища. В production браузер берёт
@@ -55,7 +58,10 @@ func urlsOf(p Photos, storeID, productID, imageID pgtype.UUID) imageURLs {
 	if p == nil {
 		return imageURLs{}
 	}
-	urls := p.URLs(storeID, productID, imageID)
+	return newImageURLs(p.URLs(storeID, productID, imageID))
+}
+
+func newImageURLs(urls map[string]string) imageURLs {
 	return imageURLs{Thumb: urls["thumb"], Card: urls["card"], Full: urls["full"]}
 }
 
@@ -91,22 +97,31 @@ func writeImageError(w http.ResponseWriter, action string, err error) {
 	writeError(w, http.StatusInternalServerError, codeInternal)
 }
 
-// handleAddImage принимает файл телом запроса. Тип файла определяется по
-// содержимому, Content-Type от браузера не учитывается.
+// readImage читает файл из тела запроса. Тип файла определяется по содержимому,
+// Content-Type от браузера не учитывается.
+func readImage(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, images.MaxBytes))
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		writeError(w, http.StatusRequestEntityTooLarge, codeImageTooLarge)
+		return nil, false
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, codeInvalidRequest)
+		return nil, false
+	}
+	return data, true
+}
+
+// handleAddImage принимает файл телом запроса.
 func handleAddImage(p Photos) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		productID, ok := pathID(w, r, "productId")
 		if !ok {
 			return
 		}
-		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, images.MaxBytes))
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			writeError(w, http.StatusRequestEntityTooLarge, codeImageTooLarge)
-			return
-		}
-		if err != nil {
-			writeError(w, http.StatusBadRequest, codeInvalidRequest)
+		data, ok := readImage(w, r)
+		if !ok {
 			return
 		}
 		image, err := p.Add(r.Context(), sessionFrom(r.Context()).userID, current.ID, productID, data)
@@ -162,25 +177,51 @@ func handleMakeImageMain(p Photos) storeHandler {
 	}
 }
 
-// handleFile отдаёт файл фотографии из локального хранилища. Части пути
-// проверяются по отдельности, ключ строится заново: произвольный путь не
-// пройдёт. Фотографии товаров публичны (ADR-008), сессия не нужна.
-func handleFile(opener FileOpener) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var ids [3]pgtype.UUID
-		for i, name := range []string{"storeId", "productId", "imageId"} {
-			id, ok := pathID(w, r, name)
-			if !ok {
-				return
-			}
-			ids[i] = id
+// fileKey строит ключ файла из частей пути или отвечает 404.
+type fileKey func(w http.ResponseWriter, r *http.Request, size string) (string, bool)
+
+func productFile(w http.ResponseWriter, r *http.Request, size string) (string, bool) {
+	ids, ok := pathIDs(w, r, "storeId", "productId", "imageId")
+	if !ok {
+		return "", false
+	}
+	return photos.Key(ids[0], ids[1], ids[2], size), true
+}
+
+func logoFile(w http.ResponseWriter, r *http.Request, size string) (string, bool) {
+	ids, ok := pathIDs(w, r, "storeId", "imageId")
+	if !ok {
+		return "", false
+	}
+	return photos.LogoKey(ids[0], ids[1], size), true
+}
+
+func pathIDs(w http.ResponseWriter, r *http.Request, names ...string) ([]pgtype.UUID, bool) {
+	ids := make([]pgtype.UUID, len(names))
+	for i, name := range names {
+		var ok bool
+		if ids[i], ok = pathID(w, r, name); !ok {
+			return nil, false
 		}
+	}
+	return ids, true
+}
+
+// handleFile отдаёт файл из локального хранилища. Части пути проверяются по
+// отдельности, ключ строится заново: произвольный путь не пройдёт. Фотографии
+// и логотипы публичны (ADR-008), сессия не нужна.
+func handleFile(opener FileOpener, key fileKey) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		size, ok := strings.CutSuffix(chi.URLParam(r, "file"), ".webp")
 		if !ok || !slices.ContainsFunc(images.Sizes, func(s images.Size) bool { return s.Name == size }) || opener == nil {
 			writeError(w, http.StatusNotFound, codeNotFound)
 			return
 		}
-		f, err := opener.Open(photos.Key(ids[0], ids[1], ids[2], size))
+		name, ok := key(w, r, size)
+		if !ok {
+			return
+		}
+		f, err := opener.Open(name)
 		if errors.Is(err, files.ErrNotFound) {
 			writeError(w, http.StatusNotFound, codeNotFound)
 			return

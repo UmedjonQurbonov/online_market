@@ -117,14 +117,15 @@ test("оформление выдаёт гостевую сессию, если 
 
 const ID = "01a277fc-3db1-7d6e-b0ec-1c5b62ba5cce";
 const PHOTO = `/files/stores/${ID}/products/${ID}/${ID}/thumb.webp`;
+const LOGO = `/files/stores/${ID}/logo/${ID}/card.webp`;
 
-test("адрес фотографии одинаков на всех сайтах", () => {
+test.each([PHOTO, LOGO])("адрес фотографии одинаков на всех сайтах: %s", (path) => {
   for (const host of ["stroy.market.test", "app.market.test"]) {
-    const response = visit(host, PHOTO);
+    const response = visit(host, path);
     expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(getRewrittenUrl(response)).toBeNull();
   }
-  expect(visit("evil.test", PHOTO).status).toBe(404);
+  expect(visit("evil.test", path).status).toBe(404);
 });
 
 test.each([

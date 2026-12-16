@@ -1,4 +1,4 @@
-// Package photos ведёт фотографии товаров (ADR-008): проверка и обработка
+// Package photos ведёт фотографии товаров и логотип магазина (ADR-008): проверка и обработка
 // файла, запись в FileStorage, порядок в базе. Права сотрудника проверяет
 // вызывающий код.
 package photos
@@ -61,9 +61,13 @@ func Key(storeID, productID, imageID pgtype.UUID, size string) string {
 
 // URLs - адреса всех размеров фотографии для браузера.
 func (s *Service) URLs(storeID, productID, imageID pgtype.UUID) map[string]string {
+	return s.urls(func(size string) string { return Key(storeID, productID, imageID, size) })
+}
+
+func (s *Service) urls(key func(size string) string) map[string]string {
 	urls := make(map[string]string, len(images.Sizes))
 	for _, size := range images.Sizes {
-		urls[size.Name] = s.storage.URL(Key(storeID, productID, imageID, size.Name))
+		urls[size.Name] = s.storage.URL(key(size.Name))
 	}
 	return urls
 }
@@ -87,18 +91,9 @@ func (s *Service) Add(ctx context.Context, userID, storeID, productID pgtype.UUI
 		return Image{}, err
 	}
 	image := Image{ID: newID(), Width: int32(variants[len(variants)-1].Width), Height: int32(variants[len(variants)-1].Height)}
-	written := make([]string, 0, len(variants))
-	cleanup := func() {
-		// Строки в базе нет: эти файлы никто не видит.
-		s.removeFiles(context.WithoutCancel(ctx), written)
-	}
-	for _, v := range variants {
-		key := Key(storeID, productID, image.ID, v.Size.Name)
-		if err := s.storage.Put(ctx, key, bytes.NewReader(v.Data), "image/webp"); err != nil {
-			cleanup()
-			return Image{}, fmt.Errorf("put %s: %w", v.Size.Name, err)
-		}
-		written = append(written, key)
+	cleanup, err := s.write(ctx, variants, func(size string) string { return Key(storeID, productID, image.ID, size) })
+	if err != nil {
+		return Image{}, err
 	}
 
 	err = s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
@@ -122,6 +117,22 @@ func (s *Service) Add(ctx context.Context, userID, storeID, productID pgtype.UUI
 		return Image{}, err
 	}
 	return image, nil
+}
+
+// write записывает все размеры в хранилище. cleanup удаляет их, если строка в
+// базе не появилась: эти файлы никто не видит.
+func (s *Service) write(ctx context.Context, variants []images.Variant, key func(size string) string) (cleanup func(), err error) {
+	written := make([]string, 0, len(variants))
+	cleanup = func() { s.removeFiles(context.WithoutCancel(ctx), written) }
+	for _, v := range variants {
+		k := key(v.Size.Name)
+		if err := s.storage.Put(ctx, k, bytes.NewReader(v.Data), "image/webp"); err != nil {
+			cleanup()
+			return nil, fmt.Errorf("put %s: %w", v.Size.Name, err)
+		}
+		written = append(written, k)
+	}
+	return cleanup, nil
 }
 
 // checkRoom проверяет, что товар есть и у него меньше MaxPerProduct фото, и
@@ -219,13 +230,18 @@ func List(ctx context.Context, q *queries.Queries, productID pgtype.UUID) ([]Ima
 // RemoveFiles удаляет файлы фотографий, строк которых уже нет в базе.
 // Ошибки пишутся в лог: ссылок на эти файлы нет, их никто не увидит.
 func (s *Service) RemoveFiles(ctx context.Context, storeID, productID pgtype.UUID, imageIDs []pgtype.UUID) {
-	var keys []string
 	for _, id := range imageIDs {
-		for _, size := range images.Sizes {
-			keys = append(keys, Key(storeID, productID, id, size.Name))
-		}
+		s.removeFiles(ctx, keys(func(size string) string { return Key(storeID, productID, id, size) }))
 	}
-	s.removeFiles(ctx, keys)
+}
+
+// keys - ключи файлов всех размеров.
+func keys(key func(size string) string) []string {
+	list := make([]string, len(images.Sizes))
+	for i, size := range images.Sizes {
+		list[i] = key(size.Name)
+	}
+	return list
 }
 
 func (s *Service) removeFiles(ctx context.Context, keys []string) {

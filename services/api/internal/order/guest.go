@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
@@ -34,6 +35,8 @@ type GuestOrder struct {
 	// Контакты магазина сейчас, а не в момент заказа. Адрес - только у Pickup.
 	StoreName, StorePhone            string
 	PickupAddressRU, PickupAddressTG string
+	StoreID                          pgtype.UUID
+	Branding                         store.Branding
 }
 
 // GuestView возвращает заказ по токену из ссылки покупателя. Магазин может быть
@@ -72,11 +75,15 @@ func (s *Service) GuestView(ctx context.Context, slug, token string) (GuestOrder
 		if err != nil {
 			return err
 		}
+		branding, err := store.LoadBranding(ctx, q)
+		if err != nil {
+			return err
+		}
 		view = GuestOrder{
 			Number: found.Number, Status: found.Status, CreatedAt: found.CreatedAt, Lang: found.Lang, Method: found.Method,
 			MaskedPhone: maskPhone(found.CustomerPhone), MaskedAddress: maskAddress(found.Address), Lines: found.Lines,
 			Subtotal: found.Subtotal, Discount: found.Discount, Total: found.Total, Shipping: found.Shipping,
-			StoreName: name, StorePhone: checkout.Phone,
+			StoreName: name, StorePhone: checkout.Phone, StoreID: link.TenantID, Branding: branding,
 		}
 		if found.Method == Pickup {
 			view.PickupAddressRU, view.PickupAddressTG = checkout.PickupAddressRU, checkout.PickupAddressTG

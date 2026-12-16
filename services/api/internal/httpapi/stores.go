@@ -22,19 +22,20 @@ type StoreFinder interface {
 	GetPublicStoreBySlug(ctx context.Context, slug string) (queries.GetPublicStoreBySlugRow, error)
 }
 
-// StoreCheckout отдаёт настройки получения заказа.
-type StoreCheckout interface {
-	Checkout(ctx context.Context, storeID pgtype.UUID) (store.CheckoutSettings, error)
+// Storefronts отдаёт контакты и оформление магазина.
+type Storefronts interface {
+	Storefront(ctx context.Context, storeID pgtype.UUID) (store.Storefront, error)
 }
 
 // publicStoreResponse содержит только то, что магазин показывает всем.
 type publicStoreResponse struct {
-	Slug     string         `json:"slug"`
-	Name     string         `json:"name"`
-	Phone    string         `json:"phone"`
-	Pickup   *pickupOffer   `json:"pickup"`
-	Delivery *deliveryOffer `json:"delivery"`
-	Currency money.Currency `json:"currency"`
+	Slug     string           `json:"slug"`
+	Name     string           `json:"name"`
+	Phone    string           `json:"phone"`
+	Pickup   *pickupOffer     `json:"pickup"`
+	Delivery *deliveryOffer   `json:"delivery"`
+	Currency money.Currency   `json:"currency"`
+	Branding brandingResponse `json:"branding"`
 }
 
 // publicHandler обрабатывает запрос покупателя к открытому магазину.
@@ -64,17 +65,21 @@ func inPublicStore(stores StoreFinder, next publicHandler) http.HandlerFunc {
 	}
 }
 
-// handlePublicStore отдаёт витрине название и контакты магазина. Адрес и
+// handlePublicStore отдаёт витрине название, контакты и оформление магазина. Адрес и
 // условия выключенного способа не отдаются: владелец их больше не показывает.
-func handlePublicStore(stores StoreCheckout) publicHandler {
+func handlePublicStore(stores Storefronts, p Photos) publicHandler {
 	return func(w http.ResponseWriter, r *http.Request, current queries.GetPublicStoreBySlugRow) {
-		settings, err := stores.Checkout(r.Context(), current.ID)
+		front, err := stores.Storefront(r.Context(), current.ID)
 		if err != nil {
-			slog.Error("get public store contacts", "error", err)
+			slog.Error("get storefront", "error", err)
 			writeError(w, http.StatusInternalServerError, codeInternal)
 			return
 		}
-		response := publicStoreResponse{Slug: current.Slug, Name: current.Name, Phone: settings.Phone, Currency: money.TJS}
+		settings := front.Checkout
+		response := publicStoreResponse{
+			Slug: current.Slug, Name: current.Name, Phone: settings.Phone, Currency: money.TJS,
+			Branding: newBrandingResponse(p, current.ID, front.Branding),
+		}
 		if settings.PickupEnabled {
 			response.Pickup = newPickupOffer(settings)
 		}
