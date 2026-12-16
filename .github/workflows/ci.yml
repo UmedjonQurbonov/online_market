@@ -7,7 +7,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # В master отмена оставила бы коммит без образов.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
   check:
@@ -39,3 +40,27 @@ jobs:
       - run: npm run db:up
       - run: npm run db:migrate
       - run: npm run check
+
+  # Образы для сервера (ADR-011). Метка - номер коммита: деплой ставит ровно его.
+  images:
+    needs: check
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image: [web, api, caddy]
+    env:
+      IMAGE: ghcr.io/umedjonqurbonov/online_market/${{ matrix.image }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --file "infra/production/${{ matrix.image }}.Dockerfile" --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" --tag "$IMAGE" .
+      - name: Push to GitHub Packages
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE"
