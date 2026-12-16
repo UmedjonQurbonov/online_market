@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
 )
 
@@ -39,7 +40,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Addr: defaultAddr, DatabaseURL: "postgres://db", InternalKey: keyA, OTPSecret: keyB, OTPMaxPerIPHour: 20, OTPMaxPerDay: 500, OrdersMaxPerIPHour: 20, PlatformAdmins: map[string]totp.Key{},
+	want := Config{Addr: defaultAddr, DatabaseURL: "postgres://db", InternalKey: keyA, OTPSecret: keyB, SMSMinBalance: 50, OTPMaxPerIPHour: 20, OTPMaxPerDay: 500, OrdersMaxPerIPHour: 20, PlatformAdmins: map[string]totp.Key{},
 		FilesDir: "var/files", FilesPublicURL: "/files/"}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("config = %+v, want %+v", cfg, want)
@@ -105,6 +106,26 @@ func TestFilesSettings(t *testing.T) {
 	}
 }
 
+// production - полные настройки production с отдельными изменениями.
+func production(changes map[string]string) map[string]string {
+	values := s3(map[string]string{
+		"SMS_PROVIDER": "oson",
+		"OSON_LOGIN":   "shop",
+		"OSON_TOKEN":   "sms-secret",
+		"OSON_SENDER":  "Market",
+	})
+	maps.Copy(values, changes)
+	return values
+}
+
+func TestProductionSettings(t *testing.T) {
+	cfg, err := Load(settings(production(map[string]string{"SMS_MIN_BALANCE": "100"})))
+	want := sms.OsonSettings{Login: "shop", Token: "sms-secret", Sender: "Market"}
+	if err != nil || cfg.Oson == nil || *cfg.Oson != want || cfg.SMSMinBalance != 100 || cfg.S3 == nil {
+		t.Errorf("config = %+v, %v", cfg, err)
+	}
+}
+
 func TestLoadRejects(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -125,6 +146,10 @@ func TestLoadRejects(t *testing.T) {
 		{"unknown sms provider", map[string]string{"SMS_PROVIDER": "real"}, "SMS_PROVIDER"},
 		{"fake sms in production", s3(nil), "SMS_PROVIDER=fake"},
 		{"fake sms, env not set", s3(map[string]string{"APP_ENV": ""}), "SMS_PROVIDER=fake"},
+		{"no sms login", production(map[string]string{"OSON_LOGIN": ""}), "OSON_LOGIN"},
+		{"no sms token", production(map[string]string{"OSON_TOKEN": ""}), "OSON_TOKEN"},
+		{"no sms sender", production(map[string]string{"OSON_SENDER": ""}), "OSON_SENDER"},
+		{"zero sms balance", production(map[string]string{"SMS_MIN_BALANCE": "0"}), "SMS_MIN_BALANCE"},
 		{"dev internal key in production", map[string]string{"APP_ENV": "production", "API_INTERNAL_KEY": "dev-" + keyA}, "API_INTERNAL_KEY"},
 		{"dev otp secret in production", map[string]string{"APP_ENV": "production", "OTP_SECRET": "dev-" + keyB}, "OTP_SECRET"},
 		{"admin without key", map[string]string{"PLATFORM_ADMINS": "+992900000001"}, "entry 1"},
@@ -154,7 +179,7 @@ func TestLoadRejects(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
-			if strings.Contains(err.Error(), keyA[1:]) || strings.Contains(err.Error(), keyB[1:]) || strings.Contains(err.Error(), totpA[:16]) || strings.Contains(err.Error(), "storage-secret") {
+			if strings.Contains(err.Error(), keyA[1:]) || strings.Contains(err.Error(), keyB[1:]) || strings.Contains(err.Error(), totpA[:16]) || strings.Contains(err.Error(), "storage-secret") || strings.Contains(err.Error(), "sms-secret") {
 				t.Errorf("error contains a secret: %v", err)
 			}
 		})

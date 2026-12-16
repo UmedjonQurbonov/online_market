@@ -9,6 +9,7 @@ import (
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/phone"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
 )
 
@@ -27,6 +28,11 @@ type Config struct {
 	DatabaseURL string
 	InternalKey string
 	OTPSecret   string
+	// Oson - отправка SMS через OsonSMS. nil - SMS печатаются в консоль.
+	Oson *sms.OsonSettings
+	// SMSMinBalance - остаток на счёте OsonSMS в сомони, ниже которого API
+	// сообщает об ошибке: без SMS никто не войдёт.
+	SMSMinBalance int32
 	// Лимиты отправки SMS с кодами.
 	OTPMaxPerIPHour int32
 	OTPMaxPerDay    int32
@@ -89,14 +95,34 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
-	// TODO(stage-8): настоящий провайдер. До него API в production не запускается.
-	if provider := getenv("SMS_PROVIDER"); provider != "fake" {
-		return Config{}, fmt.Errorf("SMS_PROVIDER must be fake (other providers are not implemented yet), got %q", provider)
-	}
-	if production {
-		return Config{}, errors.New("SMS_PROVIDER=fake is not allowed in production: it prints login codes")
+	if err := smsSettings(&cfg, getenv, production); err != nil {
+		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// smsSettings читает настройки провайдера SMS. fake печатает коды входа в лог,
+// поэтому в production запрещён.
+func smsSettings(cfg *Config, getenv func(string) string, production bool) error {
+	switch provider := getenv("SMS_PROVIDER"); provider {
+	case "fake":
+		if production {
+			return errors.New("SMS_PROVIDER=fake is not allowed in production: it prints login codes")
+		}
+	case "oson":
+		oson := sms.OsonSettings{Login: getenv("OSON_LOGIN"), Token: getenv("OSON_TOKEN"), Sender: getenv("OSON_SENDER")}
+		for name, value := range map[string]string{"OSON_LOGIN": oson.Login, "OSON_TOKEN": oson.Token, "OSON_SENDER": oson.Sender} {
+			if value == "" {
+				return fmt.Errorf("%s is not set", name)
+			}
+		}
+		cfg.Oson = &oson
+	default:
+		return fmt.Errorf("SMS_PROVIDER must be fake or oson, got %q", provider)
+	}
+	var err error
+	cfg.SMSMinBalance, err = limit(getenv, "SMS_MIN_BALANCE", 50)
+	return err
 }
 
 // limit читает положительное число. Ноль не означает «без лимита»: отключить

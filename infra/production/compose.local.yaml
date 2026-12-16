@@ -1,7 +1,7 @@
 # Проверка production-образов на компьютере разработчика:
 #   npm run production:local -- up --build --wait
 # Настройки - infra/production/.env: PLATFORM_DOMAIN=market.localhost, VERSION=local,
-# SMS_PROVIDER=fake, случайные секреты. Сайт - https://app.market.localhost:8443.
+# случайные секреты. Сайт - https://app.market.localhost:8443.
 # На сервере этот файл не используется.
 services:
   caddy:
@@ -13,7 +13,8 @@ services:
   api:
     build: { context: ../.., dockerfile: infra/production/api.Dockerfile }
     environment:
-      APP_ENV: development # разрешает SMS_PROVIDER=fake и http
+      APP_ENV: development # разрешает fake и http
+      SMS_PROVIDER: fake # код входа - в логе контейнера api
       FILES_PUBLIC_URL: https://files.${PLATFORM_DOMAIN}:8443
       S3_ENDPOINT: http://storage:7070
       S3_REGION: us-east-1

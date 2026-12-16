@@ -14,6 +14,10 @@ export type LoginState = {
   waitSeconds?: number;
 };
 
+// API ждёт провайдера SMS до 20 секунд: две попытки по 10. Если сдаться раньше,
+// человек увидит ошибку, хотя код уже в пути.
+const SEND_TIMEOUT_MS = 25_000;
+
 const HOME: Record<SessionKind, string> = { user: "/", platform: "/platform" };
 
 /** Обе формы входа: запрос кода (intent=send) и его проверка (intent=verify). */
@@ -48,7 +52,7 @@ async function sendCode(
   const { error, response } = await serverApi().POST("/auth/otp", {
     body: { phone, lang: await getLang() },
     headers: await clientIpHeader(),
-    ...requestOptions(),
+    ...requestOptions(SEND_TIMEOUT_MS),
   });
   if (response.ok) {
     return { step: "code", phone };

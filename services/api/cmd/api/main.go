@@ -76,8 +76,13 @@ func run() error {
 	// Одновременно обрабатываются 2 фото: каждое занимает до ~170 МБ памяти (ADR-008).
 	images := photos.NewService(db, storage, imageproc.NewProcessor(2))
 
-	// config.Load допускает этот провайдер только в разработке.
-	codes := otp.NewService(db, sms.Fake{Out: os.Stdout}, cfg.OTPSecret, otp.Limits{
+	var provider sms.Provider = sms.Fake{Out: os.Stdout} // только в разработке, см. config.Load
+	if cfg.Oson != nil {
+		oson := sms.NewOson(*cfg.Oson, sms.OsonURL)
+		provider = oson
+		go sms.WatchBalance(ctx, oson, float64(cfg.SMSMinBalance))
+	}
+	codes := otp.NewService(db, provider, cfg.OTPSecret, otp.Limits{
 		PerNetworkHour: cfg.OTPMaxPerIPHour,
 		PerDay:         cfg.OTPMaxPerDay,
 	})
