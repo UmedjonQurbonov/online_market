@@ -1,0 +1,10 @@
+# Проверка production-образов на компьютере разработчика: npm run production:local.
+# На сервере этот файл не используется.
+services:
+  api:
+    build: { context: ../.., dockerfile: infra/production/api.Dockerfile }
+    environment:
+      APP_ENV: development # разрешает SMS_PROVIDER=fake
+  web:
+    build: { context: ../.., dockerfile: infra/production/web.Dockerfile }
+    ports: ["127.0.0.1:3100:3000"]

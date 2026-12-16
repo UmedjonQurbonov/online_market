@@ -1,0 +1,105 @@
+# Production: один сервер (ADR-011). Настройки - в .env, список - в .env.example.
+name: online-market-production
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+services:
+  web:
+    <<: *service
+    image: ${IMAGE_PREFIX}/web:${VERSION}
+    environment:
+      API_URL: http://api:8090
+      API_INTERNAL_KEY: ${API_INTERNAL_KEY:?}
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?}
+    networks: [edge, app]
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 1g
+    healthcheck:
+      # Отвечает 200, только если работают Next.js, API и база.
+      test: ["CMD-SHELL", "wget -q -O /dev/null --header \"Host: app.$$PLATFORM_DOMAIN\" http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 1s
+
+  api:
+    <<: *service
+    image: ${IMAGE_PREFIX}/api:${VERSION}
+    environment: &api-environment
+      APP_ENV: production
+      API_ADDR: 0.0.0.0:8090
+      DATABASE_URL: postgres://market_app:${DB_APP_PASSWORD:?}@postgres:5432/online_market?sslmode=disable
+      API_INTERNAL_KEY: ${API_INTERNAL_KEY:?}
+      OTP_SECRET: ${OTP_SECRET:?}
+      OTP_MAX_PER_IP_HOUR: ${OTP_MAX_PER_IP_HOUR:-}
+      OTP_MAX_PER_DAY: ${OTP_MAX_PER_DAY:-}
+      ORDERS_MAX_PER_IP_HOUR: ${ORDERS_MAX_PER_IP_HOUR:-}
+      PLATFORM_ADMINS: ${PLATFORM_ADMINS:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      FILES_DIR: /data/files
+    volumes:
+      - files:/data/files
+    networks: [app, db]
+    depends_on:
+      postgres: { condition: service_healthy }
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 1s
+
+  # Запускается только при деплое: docker compose run --rm migrate
+  migrate:
+    image: ${IMAGE_PREFIX}/api:${VERSION}
+    profiles: [tools]
+    command: ["migrate", "up"]
+    environment:
+      MIGRATIONS_DIR: /migrations
+      MIGRATIONS_DATABASE_URL: postgres://market_migrator:${DB_MIGRATOR_PASSWORD:?}@postgres:5432/online_market?sslmode=disable
+    networks: [db]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    <<: *service
+    image: postgres:18
+    environment:
+      POSTGRES_DB: online_market
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ../docker/postgres:/docker-entrypoint-initdb.d:ro
+    networks: [db]
+    shm_size: 128m
+    healthcheck:
+      # -h: во время инициализации сервер слушает только сокет и ещё не готов.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "online_market"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 1s
+
+networks:
+  edge:
+  app:
+  db:
+    internal: true # у базы нет выхода в интернет
+
+volumes:
+  postgres-data:
+  files:

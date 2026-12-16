@@ -1,6 +1,11 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Образ для сервера содержит только нужные файлы. Корень - весь репозиторий:
+  // зависимости лежат там.
+  output: "standalone",
+  outputFileTracingRoot: path.join(__dirname, "../.."),
   // Пакет подключается исходниками TypeScript, без отдельной сборки.
   transpilePackages: ["@online-market/api-client"],
   // Не создавать AGENTS.md: правила работы описаны в docs/ADDENDUM.md.

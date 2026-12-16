@@ -1,0 +1,15 @@
+# В образ попадает только исходный код. Секреты и локальные данные - никогда.
+*
+!package.json
+!package-lock.json
+!apps/web
+!packages
+!services/api
+!db/migrations
+!infra/production
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/.env*
+services/api/bin
+services/api/var
