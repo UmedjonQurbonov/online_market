@@ -1,10 +1,12 @@
 package database_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
@@ -133,6 +135,35 @@ func TestStoreSlugRules(t *testing.T) {
 		}
 		if got := pgError(err).ConstraintName; got != tt.constraint {
 			t.Errorf("slug %q: constraint = %q, want %q", tt.slug, got, tt.constraint)
+		}
+	}
+}
+
+// pg_restore работает с пустым search_path. Функция, которая без схемы вызывает
+// другую функцию или таблицу, не даст восстановить резервную копию.
+func TestFunctionsWorkWithoutSearchPath(t *testing.T) {
+	db := testdb.New(t)
+	ctx := context.Background()
+	rows, err := db.Owner.Query(ctx, `
+		SELECT pg_get_functiondef(oid) FROM pg_proc
+		WHERE pronamespace = 'public'::regnamespace AND proowner = 'market_migrator'::regrole`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	definitions, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(definitions) < 6 {
+		t.Fatalf("%d functions, %v", len(definitions), err)
+	}
+	for _, definition := range definitions {
+		err := pgx.BeginFunc(ctx, db.Owner, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "SET LOCAL search_path = ''"); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, definition) // PostgreSQL проверяет тело функции
+			return err
+		})
+		if err != nil {
+			t.Errorf("%s\n%v", definition, err)
 		}
 	}
 }

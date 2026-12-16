@@ -52,7 +52,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        image: [web, api, caddy]
+        image: [web, api, caddy, backup]
     env:
       IMAGE: ghcr.io/umedjonqurbonov/online_market/${{ matrix.image }}:${{ github.sha }}
     steps:

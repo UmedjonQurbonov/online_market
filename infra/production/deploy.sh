@@ -28,6 +28,11 @@ compose infra.new "$version" --profile tools pull --quiet || {
   exit 1
 }
 
+if [ -n "$previous" ]; then
+  echo "== Копия базы"
+  compose infra "$previous" run --rm backup database
+fi
+
 # Каталог подменяется до миграций: compose запоминает пути, и запуск из
 # infra.new заново создал бы контейнер базы.
 rm -rf infra.previous

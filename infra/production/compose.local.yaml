@@ -24,6 +24,22 @@ services:
   web:
     build: { context: ../.., dockerfile: infra/production/web.Dockerfile }
 
+  backup:
+    build: { context: ../.., dockerfile: infra/production/backup.Dockerfile }
+    environment:
+      BACKUP_BUCKET: backups
+      S3_BUCKET: photos
+      RCLONE_CONFIG_BACKUP_PROVIDER: Other
+      RCLONE_CONFIG_BACKUP_REGION: us-east-1
+      RCLONE_CONFIG_BACKUP_ENDPOINT: http://storage:7070
+      RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID: local-access
+      RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY: local-secret
+      RCLONE_CONFIG_FILES_PROVIDER: Other
+      RCLONE_CONFIG_FILES_REGION: us-east-1
+      RCLONE_CONFIG_FILES_ENDPOINT: http://storage:7070
+      RCLONE_CONFIG_FILES_ACCESS_KEY_ID: local-access
+      RCLONE_CONFIG_FILES_SECRET_ACCESS_KEY: local-secret
+
   # S3-compatible хранилище вместо Cloudflare R2. Бакет - каталог в томе.
   storage:
     image: ghcr.io/versity/versitygw:latest
