@@ -81,8 +81,9 @@ func (s stubSessions) Create(context.Context, string) (session.New, error) {
 // Маршруты с POST без сессии: вход и запросы покупателя, у которого её не бывает.
 var publicWrites = map[string]bool{
 	"POST /auth/otp": true, "POST /auth/otp/verify": true, "POST /platform/login": true,
-	"POST /public/stores/{slug}/cart":   true, // только расчёт, ничего не записывает
-	"POST /public/stores/{slug}/orders": true, // защищают ключ запроса и лимиты (ADR-009)
+	"POST /public/stores/{slug}/cart":            true, // только расчёт, ничего не записывает
+	"POST /public/stores/{slug}/products/search": true, // только чтение
+	"POST /public/stores/{slug}/orders":          true, // защищают ключ запроса и лимиты (ADR-009)
 }
 
 // Новые маршруты проверяются автоматически: с сессией - на 401 и CSRF, а

@@ -497,8 +497,8 @@ func TestProductList(t *testing.T) {
 	}
 
 	// Страницы не теряют и не повторяют товары.
-	s.exec(t, `INSERT INTO products (tenant_id, category_id, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step)
-		SELECT $1, $2, 'draft', 'n' || i, '', '', '', 'piece', 1, 1 FROM generate_series(1, $3::int) i`, s.a, other, 2*catalog.ProductsPage-3)
+	s.exec(t, `INSERT INTO products (tenant_id, number, category_id, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step)
+		SELECT $1, 1000 + i, $2, 'draft', 'n' || i, '', '', '', 'piece', 1, 1 FROM generate_series(1, $3::int) i`, s.a, other, 2*catalog.ProductsPage-3)
 	seen, query := map[string]bool{}, ""
 	for page := 1; ; page++ {
 		names, next := listNames(t, s, token, s.a, query)
@@ -522,8 +522,8 @@ func TestProductLimit(t *testing.T) {
 	s := newShop(t)
 	token := s.member(t, s.a, "owner")
 	category := addCategory(t, s, token, s.a, "Цемент", "")
-	s.exec(t, `INSERT INTO products (tenant_id, category_id, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step)
-		SELECT $1, $2, 'draft', 'n', '', '', '', 'piece', 1, 1 FROM generate_series(1, $3::int)`, s.a, category, catalog.MaxProducts-1)
+	s.exec(t, `INSERT INTO products (tenant_id, number, category_id, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step)
+		SELECT $1, 1000 + i, $2, 'draft', 'n', '', '', '', 'piece', 1, 1 FROM generate_series(1, $3::int) i`, s.a, category, catalog.MaxProducts-1)
 	addProduct(t, s, token, s.a, category, nil)
 	expect(t, s.call(t, token, "POST", productsPath(s.a), productBody(category, nil)), 403, `{"code":"product_limit_reached"}`)
 }
@@ -531,8 +531,8 @@ func TestProductLimit(t *testing.T) {
 // fillActive добавляет активные товары в обход API.
 func (s *shop) fillActive(t *testing.T, storeID, categoryID string, count int) {
 	t.Helper()
-	s.exec(t, `INSERT INTO products (tenant_id, category_id, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step)
-		SELECT $1, $2, 'active', 'n', '', '', '', 'piece', 1, 1 FROM generate_series(1, $3::int)`, storeID, categoryID, count)
+	s.exec(t, `INSERT INTO products (tenant_id, number, category_id, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step)
+		SELECT $1, (SELECT coalesce(max(number), 1000) FROM products) + i, $2, 'active', 'n', '', '', '', 'piece', 1, 1 FROM generate_series(1, $3::int) i`, storeID, categoryID, count)
 }
 
 func TestActiveProductLimit(t *testing.T) {

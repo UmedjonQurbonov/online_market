@@ -197,7 +197,7 @@ func TestParallelCategoryChanges(t *testing.T) {
 		t.Errorf("%d root categories, want 10 (%v)", roots, err)
 	}
 
-	s.exec(t, "INSERT INTO categories (tenant_id, name_ru) SELECT $1, 'n' || i FROM generate_series(1, $2::int) i", s.a, catalog.MaxCategories-20-2)
+	s.exec(t, "INSERT INTO categories (tenant_id, number, name_ru) SELECT $1, 1000 + i, 'n' || i FROM generate_series(1, $2::int) i", s.a, catalog.MaxCategories-20-2)
 	var wg sync.WaitGroup
 	for i := range 8 {
 		wg.Go(func() { s.call(t, token, "POST", path, categoryBody(fmt.Sprintf("p%d", i), "", "")) })
@@ -246,6 +246,14 @@ func (brokenCatalog) UpdateAttribute(context.Context, pgtype.UUID, pgtype.UUID, 
 
 func (brokenCatalog) DeleteAttribute(context.Context, pgtype.UUID, pgtype.UUID, pgtype.UUID) error {
 	return errors.New("secret details")
+}
+
+func (brokenCatalog) PublicCategories(context.Context, pgtype.UUID) ([]catalog.PublicCategory, error) {
+	return nil, errors.New("secret details")
+}
+
+func (brokenCatalog) Listing(context.Context, pgtype.UUID, catalog.ListingQuery) (catalog.Listing, error) {
+	return catalog.Listing{}, errors.New("secret details")
 }
 
 func (brokenCatalog) Products(context.Context, pgtype.UUID, catalog.ProductFilter) ([]catalog.Product, bool, error) {

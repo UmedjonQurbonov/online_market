@@ -32,12 +32,17 @@ WHERE tenant_id = current_tenant_id() AND id = @id;
 -- name: CountProducts :one
 SELECT count(*) FROM products WHERE tenant_id = current_tenant_id();
 
+-- name: NextProductNumber :one
+INSERT INTO catalog_counters (tenant_id, last_category, last_product) VALUES (current_tenant_id(), 0, 1)
+ON CONFLICT (tenant_id) DO UPDATE SET last_product = catalog_counters.last_product + 1
+RETURNING last_product;
+
 -- name: CreateProduct :one
 INSERT INTO products (
-    tenant_id, category_id, status, name_ru, name_tg, description_ru, description_tg,
+    tenant_id, number, category_id, status, name_ru, name_tg, description_ru, description_tg,
     unit, min_quantity, quantity_step
 ) VALUES (
-    current_tenant_id(), @category_id, @status, @name_ru, @name_tg, @description_ru, @description_tg,
+    current_tenant_id(), @number, @category_id, @status, @name_ru, @name_tg, @description_ru, @description_tg,
     @unit, @min_quantity, @quantity_step
 ) RETURNING id, version;
 

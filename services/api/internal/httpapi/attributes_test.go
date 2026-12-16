@@ -341,7 +341,7 @@ func TestAttributeLimits(t *testing.T) {
 	expect(t, s.call(t, token, "PUT", categoriesPath(s.a)+"/"+outside, categoryBody("Вне", "", leaf)), 403, limit)
 
 	// Лимит магазина: оставшееся место занимают другие категории.
-	s.exec(t, `INSERT INTO categories (tenant_id, name_ru) SELECT $1, 'c' || i FROM generate_series(1, 100) i`, s.a)
+	s.exec(t, `INSERT INTO categories (tenant_id, number, name_ru) SELECT $1, 1000 + i, 'c' || i FROM generate_series(1, 100) i`, s.a)
 	s.exec(t, `INSERT INTO attributes (tenant_id, category_id, type, name_ru, name_tg, unit_ru, unit_tg, decimals, required, filterable, on_card, position)
 		SELECT $1, c.id, 'text', 'n' || i, '', '', '', 0, false, false, false, 0
 		FROM generate_series(1, 10) i, categories c WHERE c.name_ru LIKE 'c%' LIMIT $2`, s.a, catalog.MaxAttributes-catalog.MaxSchema-2)

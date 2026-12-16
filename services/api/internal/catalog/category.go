@@ -52,7 +52,8 @@ type CategoryInput struct {
 
 // Category - категория магазина.
 type Category struct {
-	ID pgtype.UUID
+	ID     pgtype.UUID
+	Number int // в адресе витрины, не меняется
 	CategoryInput
 }
 
@@ -122,7 +123,12 @@ func (s *Service) CreateCategory(ctx context.Context, userID, storeID pgtype.UUI
 
 // insertCategory записывает проверенную категорию и заполняет её ID.
 func insertCategory(ctx context.Context, q *queries.Queries, userID pgtype.UUID, c *Category) (err error) {
-	c.ID, err = q.CreateCategory(ctx, queries.CreateCategoryParams{ParentID: c.ParentID, NameRu: c.NameRU, NameTg: c.NameTG})
+	number, err := q.NextCategoryNumber(ctx)
+	if err != nil {
+		return fmt.Errorf("next category number: %w", err)
+	}
+	c.Number = int(number)
+	c.ID, err = q.CreateCategory(ctx, queries.CreateCategoryParams{Number: number, ParentID: c.ParentID, NameRu: c.NameRU, NameTg: c.NameTG})
 	if err != nil {
 		return fmt.Errorf("create category: %w", err)
 	}
@@ -271,7 +277,7 @@ func load(ctx context.Context, q *queries.Queries) (tree, error) {
 	}
 	categories := make(tree, len(rows))
 	for i, row := range rows {
-		categories[i] = Category{ID: row.ID, CategoryInput: CategoryInput{ParentID: row.ParentID, NameRU: row.NameRu, NameTG: row.NameTg}}
+		categories[i] = Category{ID: row.ID, Number: int(row.Number), CategoryInput: CategoryInput{ParentID: row.ParentID, NameRU: row.NameRu, NameTG: row.NameTg}}
 	}
 	return categories, nil
 }

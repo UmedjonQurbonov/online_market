@@ -56,6 +56,12 @@ type AuthIdentity struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type CatalogCounter struct {
+	TenantID     pgtype.UUID
+	LastCategory int32
+	LastProduct  int32
+}
+
 type Category struct {
 	ID        pgtype.UUID
 	TenantID  pgtype.UUID
@@ -63,6 +69,7 @@ type Category struct {
 	NameRu    string
 	NameTg    string
 	CreatedAt pgtype.Timestamptz
+	Number    int32
 }
 
 type Order struct {
@@ -172,6 +179,7 @@ type Product struct {
 	MinQuantity   pgtype.Numeric
 	QuantityStep  pgtype.Numeric
 	CreatedAt     pgtype.Timestamptz
+	Number        int32
 }
 
 type ProductAttributeValue struct {

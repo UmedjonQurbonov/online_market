@@ -54,6 +54,87 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /public/stores/{slug}/categories:
+    get:
+      operationId: listPublicCategories
+      summary: Категории витрины
+      security:
+        - internalKey: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Все категории магазина плоским списком, по алфавиту русских названий
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCategoryList"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Магазина нет, он не опубликован или заблокирован
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /public/stores/{slug}/products/search:
+    post:
+      operationId: searchProducts
+      summary: Товары витрины с фильтрами и сортировкой
+      description: >-
+        Ничего не записывает. Товар подходит, если один и тот же его вариант
+        подходит по цене, наличию и всем атрибутам, различающим варианты.
+      security:
+        - internalKey: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchProductsRequest"
+      responses:
+        "200":
+          description: Страница товаров. За последней страницей список пуст
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProductList"
+        "400":
+          description: Неверная страница, сортировка, цена, атрибут или значение (invalid_filter), invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Нет такой категории или магазина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /public/stores/{slug}/cart:
     post:
       operationId: quoteCart
@@ -3394,6 +3475,197 @@ components:
                 type: integer
               available:
                 type: string
+    PublicCategoryList:
+      type: object
+      additionalProperties: false
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [number, parent_number, name_ru, name_tg, has_products]
+            properties:
+              number:
+                type: integer
+                description: Номер в адресе, не меняется
+              parent_number:
+                type: integer
+                nullable: true
+              name_ru:
+                type: string
+              name_tg:
+                type: string
+                description: Пусто, если перевода нет
+              has_products:
+                type: boolean
+                description: В категории или её подкатегориях есть товары в продаже
+    SearchProductsRequest:
+      type: object
+      additionalProperties: false
+      required: [sort, page]
+      properties:
+        category:
+          type: integer
+          nullable: true
+          description: Номер категории, товары подкатегорий входят. null - весь каталог
+        sort:
+          type: string
+          enum: [new, price_asc, price_desc]
+        page:
+          type: integer
+          minimum: 1
+          maximum: 100
+        price_from:
+          type: string
+          nullable: true
+        price_to:
+          type: string
+          nullable: true
+        in_stock:
+          type: boolean
+        attributes:
+          type: array
+          maxItems: 10
+          description: >-
+            Фильтры из ответа, только вместе с категорией. Атрибуты не
+            повторяются, всего не больше 50 значений
+          items:
+            type: object
+            additionalProperties: false
+            required: [attribute_id]
+            properties:
+              attribute_id:
+                type: string
+                format: uuid
+              option_ids:
+                type: array
+                description: У select и multiselect. Подходит любое из значений
+                items:
+                  type: string
+                  format: uuid
+              flag:
+                type: boolean
+                nullable: true
+                description: У boolean
+              from:
+                type: string
+                nullable: true
+                description: У number, хотя бы одна из границ
+              to:
+                type: string
+                nullable: true
+    PublicProductList:
+      type: object
+      additionalProperties: false
+      required: [products, total, pages, price, filters]
+      properties:
+        products:
+          type: array
+          description: До 24 товаров
+          items:
+            type: object
+            additionalProperties: false
+            required: [number, name_ru, name_tg, unit, image, price, old_price, several_prices, currency, in_stock]
+            properties:
+              number:
+                type: integer
+                description: Номер в адресе, не меняется
+              name_ru:
+                type: string
+              name_tg:
+                type: string
+                description: Пусто, если перевода нет
+              unit:
+                type: string
+                enum: [piece, pack, set, pair, kg, g, m, m2, m3, l]
+              image:
+                allOf:
+                  - $ref: "#/components/schemas/ImageUrls"
+                nullable: true
+              price:
+                type: string
+                description: Наименьшая среди подходящих под фильтры вариантов
+              old_price:
+                type: string
+                nullable: true
+              several_prices:
+                type: boolean
+                description: У подходящих вариантов разные цены
+              currency:
+                type: string
+                enum: [TJS]
+              in_stock:
+                type: boolean
+                description: Хотя бы один подходящий вариант можно купить сейчас
+        total:
+          type: integer
+        pages:
+          type: integer
+          description: Сколько страниц можно открыть, не больше 100
+        price:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [min, max]
+          description: Цены всех товаров категории без учёта фильтров, null - товаров нет
+          properties:
+            min:
+              type: string
+            max:
+              type: string
+        filters:
+          type: array
+          description: >-
+            Фильтры категории. Значения - только те, что есть у её товаров.
+            Выбранные фильтры на список не влияют
+          items:
+            type: object
+            additionalProperties: false
+            required: [attribute_id, type, name_ru, name_tg, unit_ru, unit_tg, options, flags, min, max]
+            properties:
+              attribute_id:
+                type: string
+                format: uuid
+              type:
+                type: string
+                enum: [number, boolean, select, multiselect]
+              name_ru:
+                type: string
+              name_tg:
+                type: string
+              unit_ru:
+                type: string
+              unit_tg:
+                type: string
+              options:
+                type: array
+                description: У select и multiselect, в порядке владельца
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, name_ru, name_tg]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name_ru:
+                      type: string
+                    name_tg:
+                      type: string
+              flags:
+                type: array
+                description: У boolean
+                items:
+                  type: boolean
+              min:
+                type: string
+                nullable: true
+                description: У number
+              max:
+                type: string
+                nullable: true
     PublicStore:
       type: object
       additionalProperties: false

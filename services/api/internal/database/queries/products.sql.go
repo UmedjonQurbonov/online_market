@@ -24,15 +24,16 @@ func (q *Queries) CountProducts(ctx context.Context) (int64, error) {
 
 const createProduct = `-- name: CreateProduct :one
 INSERT INTO products (
-    tenant_id, category_id, status, name_ru, name_tg, description_ru, description_tg,
+    tenant_id, number, category_id, status, name_ru, name_tg, description_ru, description_tg,
     unit, min_quantity, quantity_step
 ) VALUES (
-    current_tenant_id(), $1, $2, $3, $4, $5, $6,
-    $7, $8, $9
+    current_tenant_id(), $1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10
 ) RETURNING id, version
 `
 
 type CreateProductParams struct {
+	Number        int32
 	CategoryID    pgtype.UUID
 	Status        string
 	NameRu        string
@@ -51,6 +52,7 @@ type CreateProductRow struct {
 
 func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (CreateProductRow, error) {
 	row := q.db.QueryRow(ctx, createProduct,
+		arg.Number,
 		arg.CategoryID,
 		arg.Status,
 		arg.NameRu,
@@ -492,6 +494,19 @@ func (q *Queries) ListVariants(ctx context.Context, productIds []pgtype.UUID) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const nextProductNumber = `-- name: NextProductNumber :one
+INSERT INTO catalog_counters (tenant_id, last_category, last_product) VALUES (current_tenant_id(), 0, 1)
+ON CONFLICT (tenant_id) DO UPDATE SET last_product = catalog_counters.last_product + 1
+RETURNING last_product
+`
+
+func (q *Queries) NextProductNumber(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, nextProductNumber)
+	var last_product int32
+	err := row.Scan(&last_product)
+	return last_product, err
 }
 
 const nextSKU = `-- name: NextSKU :one

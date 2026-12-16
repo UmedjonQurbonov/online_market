@@ -38,6 +38,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{slug}/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Категории витрины */
+        get: operations["listPublicCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/stores/{slug}/products/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Товары витрины с фильтрами и сортировкой
+         * @description Ничего не записывает. Товар подходит, если один и тот же его вариант подходит по цене, наличию и всем атрибутам, различающим варианты.
+         */
+        post: operations["searchProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/stores/{slug}/cart": {
         parameters: {
             query?: never;
@@ -1367,6 +1404,93 @@ export interface components {
                 available: string;
             }[];
         };
+        PublicCategoryList: {
+            categories: {
+                /** @description Номер в адресе, не меняется */
+                number: number;
+                parent_number: number | null;
+                name_ru: string;
+                /** @description Пусто, если перевода нет */
+                name_tg: string;
+                /** @description В категории или её подкатегориях есть товары в продаже */
+                has_products: boolean;
+            }[];
+        };
+        SearchProductsRequest: {
+            /** @description Номер категории, товары подкатегорий входят. null - весь каталог */
+            category?: number | null;
+            /** @enum {string} */
+            sort: "new" | "price_asc" | "price_desc";
+            page: number;
+            price_from?: string | null;
+            price_to?: string | null;
+            in_stock?: boolean;
+            /** @description Фильтры из ответа, только вместе с категорией. Атрибуты не повторяются, всего не больше 50 значений */
+            attributes?: {
+                /** Format: uuid */
+                attribute_id: string;
+                /** @description У select и multiselect. Подходит любое из значений */
+                option_ids?: string[];
+                /** @description У boolean */
+                flag?: boolean | null;
+                /** @description У number, хотя бы одна из границ */
+                from?: string | null;
+                to?: string | null;
+            }[];
+        };
+        PublicProductList: {
+            /** @description До 24 товаров */
+            products: {
+                /** @description Номер в адресе, не меняется */
+                number: number;
+                name_ru: string;
+                /** @description Пусто, если перевода нет */
+                name_tg: string;
+                /** @enum {string} */
+                unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
+                image: components["schemas"]["ImageUrls"] | null;
+                /** @description Наименьшая среди подходящих под фильтры вариантов */
+                price: string;
+                old_price: string | null;
+                /** @description У подходящих вариантов разные цены */
+                several_prices: boolean;
+                /** @enum {string} */
+                currency: "TJS";
+                /** @description Хотя бы один подходящий вариант можно купить сейчас */
+                in_stock: boolean;
+            }[];
+            total: number;
+            /** @description Сколько страниц можно открыть, не больше 100 */
+            pages: number;
+            /** @description Цены всех товаров категории без учёта фильтров, null - товаров нет */
+            price: {
+                min: string;
+                max: string;
+            } | null;
+            /** @description Фильтры категории. Значения - только те, что есть у её товаров. Выбранные фильтры на список не влияют */
+            filters: {
+                /** Format: uuid */
+                attribute_id: string;
+                /** @enum {string} */
+                type: "number" | "boolean" | "select" | "multiselect";
+                name_ru: string;
+                name_tg: string;
+                unit_ru: string;
+                unit_tg: string;
+                /** @description У select и multiselect, в порядке владельца */
+                options: {
+                    /** Format: uuid */
+                    id: string;
+                    name_ru: string;
+                    name_tg: string;
+                }[];
+                /** @description У boolean */
+                flags: boolean[];
+                /** @description У number */
+                min: string | null;
+                max: string | null;
+            }[];
+        };
         PublicStore: {
             slug: string;
             name: string;
@@ -1478,6 +1602,101 @@ export interface operations {
             };
             401: components["responses"]["InvalidInternalKey"];
             /** @description Магазина нет, он не опубликован или заблокирован */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPublicCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Все категории магазина плоским списком, по алфавиту русских названий */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCategoryList"];
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Магазина нет, он не опубликован или заблокирован */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    searchProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchProductsRequest"];
+            };
+        };
+        responses: {
+            /** @description Страница товаров. За последней страницей список пуст */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProductList"];
+                };
+            };
+            /** @description Неверная страница, сортировка, цена, атрибут или значение (invalid_filter), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Нет такой категории или магазина */
             404: {
                 headers: {
                     [name: string]: unknown;

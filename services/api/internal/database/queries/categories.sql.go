@@ -12,19 +12,25 @@ import (
 )
 
 const createCategory = `-- name: CreateCategory :one
-INSERT INTO categories (tenant_id, parent_id, name_ru, name_tg)
-VALUES (current_tenant_id(), $1, $2, $3)
+INSERT INTO categories (tenant_id, number, parent_id, name_ru, name_tg)
+VALUES (current_tenant_id(), $1, $2, $3, $4)
 RETURNING id
 `
 
 type CreateCategoryParams struct {
+	Number   int32
 	ParentID pgtype.UUID
 	NameRu   string
 	NameTg   string
 }
 
 func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, createCategory, arg.ParentID, arg.NameRu, arg.NameTg)
+	row := q.db.QueryRow(ctx, createCategory,
+		arg.Number,
+		arg.ParentID,
+		arg.NameRu,
+		arg.NameTg,
+	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -40,13 +46,14 @@ func (q *Queries) DeleteCategory(ctx context.Context, id pgtype.UUID) error {
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT id, parent_id, name_ru, name_tg FROM categories
+SELECT id, number, parent_id, name_ru, name_tg FROM categories
 WHERE tenant_id = current_tenant_id()
 ORDER BY lower(name_ru), id
 `
 
 type ListCategoriesRow struct {
 	ID       pgtype.UUID
+	Number   int32
 	ParentID pgtype.UUID
 	NameRu   string
 	NameTg   string
@@ -63,6 +70,7 @@ func (q *Queries) ListCategories(ctx context.Context) ([]ListCategoriesRow, erro
 		var i ListCategoriesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Number,
 			&i.ParentID,
 			&i.NameRu,
 			&i.NameTg,
@@ -88,6 +96,19 @@ SELECT pg_advisory_xact_lock(hashtextextended('categories:' || current_tenant_id
 func (q *Queries) LockCategories(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockCategories)
 	return err
+}
+
+const nextCategoryNumber = `-- name: NextCategoryNumber :one
+INSERT INTO catalog_counters (tenant_id, last_category, last_product) VALUES (current_tenant_id(), 1, 0)
+ON CONFLICT (tenant_id) DO UPDATE SET last_category = catalog_counters.last_category + 1
+RETURNING last_category
+`
+
+func (q *Queries) NextCategoryNumber(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, nextCategoryNumber)
+	var last_category int32
+	err := row.Scan(&last_category)
+	return last_category, err
 }
 
 const updateCategory = `-- name: UpdateCategory :exec

@@ -223,8 +223,12 @@ func (s *Service) CreateProduct(ctx context.Context, userID, storeID pgtype.UUID
 				return err
 			}
 		}
+		number, err := q.NextProductNumber(ctx)
+		if err != nil {
+			return fmt.Errorf("next product number: %w", err)
+		}
 		row, err := q.CreateProduct(ctx, queries.CreateProductParams{
-			CategoryID: input.CategoryID, Status: string(input.Status), NameRu: input.NameRU, NameTg: input.NameTG,
+			Number: number, CategoryID: input.CategoryID, Status: string(input.Status), NameRu: input.NameRU, NameTg: input.NameTG,
 			DescriptionRu: input.DescriptionRU, DescriptionTg: input.DescriptionTG, Unit: string(input.Quantity.Unit),
 			MinQuantity: decimal.ToNumeric(&input.Quantity.Min), QuantityStep: decimal.ToNumeric(&input.Quantity.Step),
 		})

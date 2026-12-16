@@ -34,6 +34,11 @@ type Catalog interface {
 	UpdateAttribute(ctx context.Context, userID, storeID, id pgtype.UUID, input catalog.AttributeInput) (catalog.Attribute, error)
 	DeleteAttribute(ctx context.Context, userID, storeID, id pgtype.UUID) error
 
+	// PublicCategories и Listing - каталог глазами покупателя. Listing
+	// возвращает catalog.ErrNotFound, если категории нет.
+	PublicCategories(ctx context.Context, storeID pgtype.UUID) ([]catalog.PublicCategory, error)
+	Listing(ctx context.Context, storeID pgtype.UUID, query catalog.ListingQuery) (catalog.Listing, error)
+
 	// Products возвращает страницу товаров и есть ли следующая.
 	Products(ctx context.Context, storeID pgtype.UUID, filter catalog.ProductFilter) ([]catalog.Product, bool, error)
 	Product(ctx context.Context, storeID, id pgtype.UUID) (catalog.Product, error)
@@ -192,6 +197,7 @@ var catalogErrors = []struct {
 	{catalog.ErrInvalidDecimals, http.StatusBadRequest, codeInvalidDecimals},
 	{catalog.ErrInvalidRange, http.StatusBadRequest, codeInvalidRange},
 	{catalog.ErrInvalidFilter, http.StatusBadRequest, codeInvalidFilter},
+	{catalog.ErrInvalidListing, http.StatusBadRequest, codeInvalidFilter},
 	{catalog.ErrInvalidPosition, http.StatusBadRequest, codeInvalidPosition},
 	{catalog.ErrInvalidOptions, http.StatusBadRequest, codeInvalidOptions},
 	{catalog.ErrAttributeExists, http.StatusConflict, codeAttributeExists},
