@@ -29,6 +29,8 @@ test.each([
   ["STROY.Market.Test:3000", "/tg", "/store/stroy/tg"],
   ["stroy.market.test", "/tg/contacts?a=1&b=2", "/store/stroy/tg/contacts?a=1&b=2"],
   ["stroy.market.test", "/ru/search?q=a", "/store/stroy/ru/search?q=a"],
+  ["stroy.market.test", "/ru/checkout", "/store/stroy/ru/checkout"],
+  ["stroy.market.test", "/tg/privacy", "/store/stroy/tg/privacy"],
   ["stroy.market.test", "/tg/cart?full=1", "/store/stroy/tg/cart?full=1"],
   ["stroy.market.test", "/ru/catalog?page=2", "/store/stroy/ru/catalog?page=2"],
   ["stroy.market.test", "/tg/catalog/12-cement", "/store/stroy/tg/catalog/12-cement"],
@@ -98,6 +100,19 @@ test("витрина запоминает язык, на котором её с�
   expect(saved("/ru", "lang=tg")).toMatch(/^lang=ru;/);
   expect(saved("/tg", "lang=tg")).toBeNull();
   expect(saved("/order/token?lang=tg")).toBeNull();
+});
+
+test("оформление выдаёт гостевую сессию, если её ещё нет", () => {
+  const guest = (path: string, cookie = "lang=ru") =>
+    visit("stroy.market.test", path, cookie).headers.get("set-cookie");
+  const issued = guest("/ru/checkout");
+  expect(issued).toMatch(
+    /^__Host-guest=[A-Za-z0-9_-]{43}; Path=\/; .*Max-Age=2592000; Secure; HttpOnly; SameSite=lax$/,
+  );
+  expect(guest("/ru/checkout")).not.toBe(issued);
+  expect(guest("/ru/checkout", "lang=ru; __Host-guest=x")).toMatch(/^__Host-guest=/);
+  expect(guest("/ru/checkout", `lang=ru; ${issued!.split(";")[0]}`)).toBeNull();
+  expect(guest("/ru/cart")).toBeNull();
 });
 
 const ID = "01a277fc-3db1-7d6e-b0ec-1c5b62ba5cce";

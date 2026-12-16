@@ -56,3 +56,23 @@ dd {
 .total dd {
   font-weight: 600;
 }
+
+.copy-link button {
+  margin: 0 12px 0 0;
+}
+
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.share a {
+  padding: 10px 0;
+}
+
+@media (scripting: none) {
+  .copy-link {
+    display: none;
+  }
+}

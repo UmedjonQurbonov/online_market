@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { randomBytes } from "node:crypto";
+import { GUEST_COOKIE, GUEST_PATTERN, guestCookieOptions } from "./lib/guest-cookie";
 import { resolveSite } from "./lib/host";
 import { parseLang } from "./lib/i18n/lang";
 import { LANG_COOKIE, langCookieOptions } from "./lib/lang-cookie";
@@ -76,6 +78,16 @@ export function proxy(request: NextRequest) {
   if (route.lang) {
     if (route.lang !== savedLang) {
       response.cookies.set(LANG_COOKIE, route.lang, langCookieOptions);
+    }
+    // Гостевая сессия нужна только заказу (ADR-009). Сама страница cookie
+    // сохранить не может.
+    const guest = request.cookies.get(GUEST_COOKIE)?.value ?? "";
+    if (route.path.endsWith("/checkout") && !GUEST_PATTERN.test(guest)) {
+      response.cookies.set(
+        GUEST_COOKIE,
+        randomBytes(32).toString("base64url"),
+        guestCookieOptions,
+      );
     }
   } else {
     // Адрес страницы статуса сам открывает заказ (ADR-009): он не должен попасть

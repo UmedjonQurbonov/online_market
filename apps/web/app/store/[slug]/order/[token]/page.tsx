@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { showDecimal } from "../../../../../lib/attribute-types";
 import { getGuestOrder } from "../../../../../lib/guest-order";
 import { languageNames, messages, parseLang } from "../../../../../lib/i18n";
@@ -7,6 +8,7 @@ import { localName, localText } from "../../../../../lib/names";
 import { showTime, statusName } from "../../../../../lib/order-types";
 import { showPrice } from "../../../../../lib/product-types";
 import { BothLanguages } from "./both";
+import { CopyLink } from "./copy-link";
 
 type Props = {
   params: Promise<{ slug: string; token: string }>;
@@ -22,6 +24,13 @@ async function load({ params, searchParams }: Props) {
   // Сначала язык, на котором оформлен заказ, другой выбирают ссылкой.
   const lang = parseLang((await searchParams).lang ?? order.lang);
   return { order, lang };
+}
+
+/** Полный адрес страницы. Домен и схему уже проверил proxy.ts. */
+async function pageLink(token: string) {
+  const requested = await headers();
+  const protocol = requested.get("x-forwarded-proto") ?? "https";
+  return `${protocol}://${requested.get("host")}/order/${token}`;
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -56,6 +65,15 @@ export default async function OrderStatusPage(props: Props) {
     store.pickup_address_tg,
     lang,
   );
+  const link = await pageLink((await props.params).token);
+  const title = `${t.orderN(order.number)}, ${store.name}`;
+  // Ссылку покупатель отправляет сам себе, без его нажатия она никуда не уходит.
+  // Не URLSearchParams: пробел в виде "+" мессенджер может показать как есть.
+  const encode = encodeURIComponent;
+  const shareLinks = [
+    ["Telegram", `https://t.me/share/url?url=${encode(link)}&text=${encode(title)}`],
+    ["WhatsApp", `https://wa.me/?text=${encode(`${title}: ${link}`)}`],
+  ];
   return (
     <main lang={lang}>
       <header>
@@ -73,6 +91,19 @@ export default async function OrderStatusPage(props: Props) {
           : statusName(t, order.status, order.method)}
       </p>
       <p className="hint">{own.orderFrom(showTime(order.created_at))}</p>
+
+      <p>{own.keepLink}</p>
+      <CopyLink
+        link={link}
+        texts={{ copy: own.copyLink, copied: own.copied, failed: own.copyFailed }}
+      />
+      <p className="share">
+        {shareLinks.map(([app, href]) => (
+          <a key={app} href={href} target="_blank" rel="noreferrer">
+            {own.sendTo(app)}
+          </a>
+        ))}
+      </p>
 
       <h2>{t.products}</h2>
       <ul>
@@ -146,7 +177,6 @@ export default async function OrderStatusPage(props: Props) {
           </a>
         </>
       )}
-      <p className="hint">{own.keepLink}</p>
     </main>
   );
 }

@@ -28,6 +28,11 @@ export function parseCart(text = ""): CartLine[] {
   return [...lines.values()].slice(0, MAX_CART_LINES);
 }
 
+/** Значение cookie и скрытого поля формы заказа. */
+export function cartText(lines: CartLine[]): string {
+  return lines.map(({ variant, quantity }) => `${variant}_${quantity}`).join("~");
+}
+
 export async function getCart(): Promise<CartLine[]> {
   return parseCart((await cookies()).get(CART_COOKIE)?.value);
 }
@@ -36,7 +41,7 @@ export async function getCart(): Promise<CartLine[]> {
 async function saveCart(lines: CartLine[]) {
   (await cookies()).set(
     CART_COOKIE,
-    lines.map(({ variant, quantity }) => `${variant}_${quantity}`).join("~"),
+    cartText(lines),
     {
       httpOnly: true,
       secure: true,
@@ -72,10 +77,17 @@ export async function removeCartLine(variant: string) {
   await saveCart((await getCart()).filter((l) => l.variant !== variant));
 }
 
+/** Убирает заказанное. Добавленное или изменённое в другой вкладке остаётся. */
+export async function forgetOrdered(ordered: CartLine[]) {
+  const done = new Set(ordered.map((line) => cartText([line])));
+  await saveCart((await getCart()).filter((line) => !done.has(cartText([line]))));
+}
+
 /** Расчёт по данным магазина. null - магазин закрыт. */
 export async function quoteCart(
   slug: string,
   lines: CartLine[],
+  method: CartQuote["method"] = null,
 ): Promise<CartQuote | null> {
   const { data, response } = await serverApi().POST(
     "/public/stores/{slug}/cart",
@@ -86,7 +98,7 @@ export async function quoteCart(
           variant_id: variant,
           quantity,
         })),
-        method: null,
+        method,
       },
       ...requestOptions(),
     },

@@ -316,6 +316,7 @@ s {
 }
 
 .stepper button:disabled {
+  opacity: 1;
   color: var(--line);
 }
 
@@ -411,6 +412,83 @@ button.link {
 
 .cart-total strong {
   font-size: 22px;
+}
+
+.text {
+  max-width: 640px;
+}
+
+.checkout,
+.checkout-page section {
+  max-width: 560px;
+}
+
+.checkout fieldset,
+.checkout-page h2 {
+  margin: 24px 0 8px;
+}
+
+.checkout legend {
+  font-size: 19px;
+}
+
+.checkout label {
+  display: block;
+  margin-top: 12px;
+}
+
+.checkout .check {
+  display: flex;
+  align-items: start;
+}
+
+.check .muted,
+.order-lines .muted {
+  display: block;
+}
+
+.checkout input:not([type="radio"], [type="checkbox"]),
+.checkout textarea {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+
+.checkout [aria-invalid="true"],
+.checkout input:user-invalid {
+  border-color: var(--error);
+}
+
+.problem a {
+  color: inherit;
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
+.order-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.order-lines li > span:last-child {
+  flex: none;
+}
+
+/* Адрес и итог только выбранного способа. Старые браузеры показывают всё. */
+@supports selector(:has(a)) {
+  .checkout:not(:has([value="delivery"]:checked)) .only-delivery,
+  .checkout:not(:has([value="pickup"]:checked)) .only-pickup {
+    display: none;
+  }
 }
 
 .attributes {
@@ -527,6 +605,17 @@ legend {
     grid-template-columns: minmax(0, 500px) minmax(0, 1fr);
     gap: 32px;
     align-items: start;
+  }
+
+  .checkout-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    gap: 48px;
+    align-items: start;
+  }
+
+  .checkout-page section {
+    order: 1;
   }
 
   .catalog {

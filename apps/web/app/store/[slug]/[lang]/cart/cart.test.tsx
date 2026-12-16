@@ -140,6 +140,7 @@ test("строка, суммы и запрос без цен", async () => {
   expect(page).toContain("Скидка 19,21 сом. уже учтена.");
   expect(page).toContain('href="/tg/cart"');
   expect(page).not.toMatch(/class="problem"|доставки/);
+  expect(page).toContain('href="/ru/checkout">Оформить заказ');
   expect(await generateMetadata(props)).toEqual({ title: "Корзина - Строй" });
 });
 
@@ -163,6 +164,7 @@ test.each([
   const page = await html([problem, line(2)]);
   expect(page).toContain(text);
   expect(page).toContain("они не вошли в сумму");
+  expect(page).not.toContain("/checkout");
   expect(page).toContain("Итого");
   if (suitable) expect(page).toContain(`type="hidden" name="quantity" value="${suitable}"`);
   else expect(page).not.toContain('type="hidden" name="quantity"');

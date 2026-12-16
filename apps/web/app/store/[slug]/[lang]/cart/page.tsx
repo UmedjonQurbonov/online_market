@@ -128,6 +128,11 @@ export default async function CartPage(props: Props) {
                   </p>
                 )}
                 {quote.delivery && <p className="muted">{t.withoutDelivery}</p>}
+                {quote.valid && (
+                  <Link className="button" href={`/${lang}/checkout`} prefetch={false}>
+                    {t.checkout}
+                  </Link>
+                )}
               </>
             )}
           </div>

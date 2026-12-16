@@ -64,6 +64,9 @@ export function StoreShell({ store, lang, cart, path, search, children }: Props)
         <span>{store.name}</span>
         {store.phone && <a href={`tel:${store.phone}`}>{store.phone}</a>}
         {contacts}
+        <Link href={`/${lang}/privacy`} prefetch={false}>
+          {t.privacy}
+        </Link>
       </footer>
     </>
   );
