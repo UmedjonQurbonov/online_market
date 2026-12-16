@@ -7,7 +7,7 @@ import type { PublicStore } from "../../../../lib/stores";
 type Props = {
   store: PublicStore;
   lang: Lang;
-  /** Адрес страницы после языка: переключатель языка ведёт на неё же. */
+  /** Адрес этой же страницы на другом языке, без самого языка. */
   path: string;
   children: ReactNode;
 };
@@ -28,6 +28,9 @@ export function StoreShell({ store, lang, path, children }: Props) {
           {store.name}
         </Link>
         <nav>
+          <Link href={`/${lang}/catalog`} prefetch={false}>
+            {t.catalog}
+          </Link>
           {contacts}
           {/* Не Link: вместе с языком меняется <html lang>. */}
           <a href={`/${other}${path}`} lang={other} hrefLang={other}>

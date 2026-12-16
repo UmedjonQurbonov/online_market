@@ -23,9 +23,15 @@ const full: PublicStore = {
 type Page = (props: StoreParams) => Promise<React.ReactElement>;
 
 async function html(page: Page, lang: string, store: Partial<PublicStore> = {}) {
-  await startApi((_req, res) => {
+  await startApi((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ...full, ...store }));
+    // Магазин без товаров: главную с ними проверяет catalog.test.tsx.
+    const body = req.url?.endsWith("/categories")
+      ? { categories: [] }
+      : req.url?.endsWith("/products/search")
+        ? { products: [], total: 0, pages: 0, price: null, filters: [] }
+        : { ...full, ...store };
+    res.end(JSON.stringify(body));
   });
   return renderToStaticMarkup(
     await page({ params: Promise.resolve({ slug: "stroy", lang }) }),
