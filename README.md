@@ -1,6 +1,6 @@
 # Online Market
 
-SaaS-платформа интернет-магазинов. Сейчас идёт этап 5 (товары и остатки).
+SaaS-платформа интернет-магазинов. Этап 8: всё готово к запуску на сервере, сам сервер ещё не подключён. Запуск, обновление, откат и восстановление - [docs/production.md](docs/production.md).
 
 Документы: [приоритеты MVP и этапы](docs/ADDENDUM.md), [долгосрочное видение](docs/ARCHITECTURE.md), [решения](docs/decisions/).
 
@@ -41,6 +41,8 @@ npm run dev
 | `npm run typecheck` | Проверка типов TypeScript |
 | `npm run build` | Production-сборка |
 | `npm run check` | Все проверки и сборка |
+| `npm run deploy` | Ставит текущий коммит на сервер, `npm run deploy -- <коммит>` - любой прежний |
+| `npm run production:local -- up --build --wait` | Запускает production-образы на своём компьютере ([настройки](infra/production/compose.local.yaml)) |
 
 ## Изменение API
 
@@ -48,13 +50,15 @@ npm run dev
 2. Выполните `npm run generate` и закоммитьте `packages/api-client/src/schema.d.ts`.
 3. Реализуйте маршрут в Go. Тесты сверяют маршруты с контрактом.
 
-CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверяет форматирование, актуальность клиента, миграции на пустой базе, lint, типы, тесты и сборку.
+CI ([ci.yml](.github/workflows/ci.yml)) при каждом push проверяет форматирование, актуальность клиента, миграции на пустой базе, lint, типы, тесты и сборку. Для ветки `master` он ещё собирает образы для сервера.
 
 ## Изменение базы
 
 1. Добавьте миграцию в [db/migrations](db/migrations): выдайте права роли `market_app`, а таблицу с данными магазина закройте RLS по образцу из [00003_tenant_rls.sql](db/migrations/00003_tenant_rls.sql). Незащищённую таблицу найдут тесты.
 2. Добавьте запрос в [db/queries](db/queries) и выполните `npm run generate`.
 3. Выполните `npm run db:migrate`.
+
+Миграция не должна ломать предыдущую версию кода: при откате она не отменяется ([ADR-011](docs/decisions/ADR-011-production.md)). Функции внутри SQL вызывайте со схемой `public.`, иначе не восстановится резервная копия.
 
 Данные магазина доступны только внутри `WithTenantTx` ([database.go](services/api/internal/database/database.go)).
 
@@ -70,7 +74,7 @@ docker compose exec postgres psql -U postgres -d online_market -c "SELECT create
 
 Все маршруты API, кроме `/health`, принимают только запросы с заголовком `X-Internal-Key`. Значение `API_INTERNAL_KEY` должно совпадать у Next.js и Go. Секреты для production: `openssl rand -hex 32`.
 
-SMS пока не отправляются: `SMS_PROVIDER=fake` печатает код входа в консоль `npm run dev`. Настоящий провайдер появится на этапе 8, до этого API с `APP_ENV=production` не запускается.
+В разработке SMS не отправляются: `SMS_PROVIDER=fake` печатает код входа в консоль `npm run dev`. В production их отправляет OsonSMS, а `fake` запрещён.
 
 ## Супер-админ
 
