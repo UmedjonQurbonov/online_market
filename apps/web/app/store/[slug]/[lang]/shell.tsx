@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { languageNames, type Lang } from "../../../../lib/i18n/lang";
 import { storeTexts } from "../../../../lib/i18n/store";
+import { MAX_SEARCH } from "../../../../lib/listing-query";
 import type { PublicStore } from "../../../../lib/stores";
 
 type Props = {
@@ -9,11 +10,13 @@ type Props = {
   lang: Lang;
   /** Адрес этой же страницы на другом языке, без самого языка. */
   path: string;
+  /** Текст в поле поиска. */
+  search?: string;
   children: ReactNode;
 };
 
 /** Шапка и подвал витрины. */
-export function StoreShell({ store, lang, path, children }: Props) {
+export function StoreShell({ store, lang, path, search, children }: Props) {
   const t = storeTexts[lang];
   const other = lang === "ru" ? "tg" : "ru";
   const contacts = (
@@ -37,6 +40,19 @@ export function StoreShell({ store, lang, path, children }: Props) {
             {languageNames[other]}
           </a>
         </nav>
+        <form className="search" role="search" action={`/${lang}/search`}>
+          <input
+            key={search}
+            type="search"
+            name="q"
+            defaultValue={search}
+            maxLength={MAX_SEARCH}
+            placeholder={t.searchPlaceholder}
+            aria-label={t.search}
+            required
+          />
+          <button>{t.find}</button>
+        </form>
       </header>
       <main>{children}</main>
       <footer>

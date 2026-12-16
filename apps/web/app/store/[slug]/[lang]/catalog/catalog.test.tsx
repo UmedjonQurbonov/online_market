@@ -4,6 +4,7 @@ import type { SearchParams } from "../../../../../lib/listing-query";
 import type { ProductList, PublicCategory } from "../../../../../lib/store-catalog";
 import { startApi, stopApi } from "../../../../../lib/test-api";
 import StoreHomePage from "../page";
+import SearchPage, { generateMetadata as searchMetadata } from "../search/page";
 import CatalogPage, { generateMetadata } from "./page";
 
 afterEach(async () => {
@@ -59,6 +60,7 @@ const list: ProductList = {
   products: [product],
   total: 60,
   pages: 3,
+  similar: false,
   price: { min: "10.00", max: "900.00" },
   filters: [
     {
@@ -168,12 +170,12 @@ test("нет товаров, ничего не нашлось, неверный 
   const none = { products: [], total: 0, pages: 0, filters: [] };
   const empty = await html("3-cement", { list: { ...none, price: null } });
   expect(empty.page).toContain("Здесь пока нет товаров.");
-  expect(empty.page).not.toContain("<form");
+  expect(empty.page).not.toContain('class="filters"');
   await stopApi();
   const search = { price_from: "900" };
   const nothing = await html("3-cement", { list: none, search });
   expect(nothing.page).toContain("ничего не нашлось");
-  expect(nothing.page).toContain("<form");
+  expect(nothing.page).toContain('class="filters"');
   await stopApi();
   const invalid = await html("3-cement", { status: 400, search });
   expect(invalid.page).toContain("Не удалось применить фильтры");
@@ -213,4 +215,48 @@ test("главная показывает разделы и не больше в
   expect(page).toContain('href="/ru/catalog/1-stroymaterialy"');
   expect(page.match(/class="photo"/g)).toHaveLength(8);
   expect(page).toContain("Весь каталог");
+});
+
+async function searchHtml(search: SearchParams, options: Options = {}) {
+  const { props, sent } = await open(undefined, { ...options, search });
+  return { page: renderToStaticMarkup(await SearchPage(props)), sent, props };
+}
+
+test("поиск: текст виден в поле, в ссылках и в форме фильтров", async () => {
+  const { page, sent, props } = await searchHtml({ q: " <b>  цемент ", page: "2" });
+  expect(sent).toMatchObject([
+    { search: "<b> цемент", category: null, sort: "relevance", page: 2 },
+  ]);
+  expect(page).toContain("<h1>Поиск: &lt;b&gt; цемент</h1>");
+  expect(page).toMatch(/type="search"[^>]*value="&lt;b&gt; цемент"/);
+  expect(page).toContain('type="hidden" name="q" value="&lt;b&gt; цемент"');
+  const q = new URLSearchParams({ q: "<b> цемент" });
+  expect(page).toContain(`href="/ru/search?${q}&amp;page=3"`);
+  expect(page).toContain(`href="/ru/search?${q}&amp;sort=price_asc"`);
+  expect(page).toContain(`href="/tg/search?${q}&amp;page=2"`);
+  expect(page).toContain("Самые подходящие");
+  expect(page).not.toContain("Точных совпадений нет");
+  expect(await searchMetadata(props)).toEqual({ title: "<b> цемент - Строй" });
+});
+
+test("похожие товары подписаны", async () => {
+  const { page } = await searchHtml({ q: "цемнт" }, { list: { similar: true } });
+  expect(page).toContain("Точных совпадений нет, вот похожие товары.");
+});
+
+test("поиск ничего не нашёл", async () => {
+  const none = { products: [], total: 0, pages: 0, filters: [], price: null };
+  const { page } = await searchHtml({ q: "x" }, { list: none });
+  expect(page).toContain("Ничего не нашлось.");
+});
+
+test("пустой запрос не отправляется в API", async () => {
+  const { page, sent } = await searchHtml({ q: "  ", sort: "price_asc" });
+  expect(sent).toEqual([]);
+  expect(page).toContain("Введите название товара");
+});
+
+test("каталог не реагирует на текст поиска в адресе", async () => {
+  const { sent } = await html(undefined, { search: { q: "цемент" } });
+  expect(sent).toMatchObject([{ search: null, sort: "new" }]);
 });

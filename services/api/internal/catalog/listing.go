@@ -33,11 +33,15 @@ var ErrInvalidListing = errors.New("catalog: invalid listing query")
 // Sort - порядок товаров на витрине.
 type Sort string
 
+// relevance - сначала самые подходящие, только вместе с поиском.
+const relevance Sort = "relevance"
+
 // listingOrder - ORDER BY каждой сортировки. При равной цене сначала новые.
 var listingOrder = map[Sort]string{
 	"new":        "id DESC",
 	"price_asc":  "price, id DESC",
 	"price_desc": "price DESC, id DESC",
+	relevance:    "place",
 }
 
 // PublicCategory - категория на витрине.
@@ -100,7 +104,8 @@ func (f AttributeFilter) fits(a Attribute) bool {
 
 // ListingQuery - что покупатель выбрал на витрине.
 type ListingQuery struct {
-	Category           int // номер, 0 - весь каталог
+	Search             *string // nil - без поиска
+	Category           int     // номер, 0 - весь каталог
 	Sort               Sort
 	Page               int // с единицы
 	PriceFrom, PriceTo *money.Amount
@@ -134,14 +139,17 @@ type Listing struct {
 	Products []ListingProduct
 	Total    int
 	Pages    int
-	// PriceMin и PriceMax - цены всей категории, nil - товаров в продаже нет.
+	Similar  bool // поиск не нашёл точных совпадений, это похожие товары
+	// PriceMin и PriceMax - цены всей категории или всего найденного без учёта
+	// фильтров, nil - товаров нет.
 	PriceMin, PriceMax *money.Amount
 	Filters            []Filter
 }
 
 // Listing возвращает товары, которые продаются. ErrNotFound - такой категории нет.
 func (s *Service) Listing(ctx context.Context, storeID pgtype.UUID, query ListingQuery) (Listing, error) {
-	if listingOrder[query.Sort] == "" || query.Page < 1 || query.Page > MaxListingPages {
+	if listingOrder[query.Sort] == "" || query.Page < 1 || query.Page > MaxListingPages ||
+		(query.Sort == relevance && query.Search == nil) {
 		return Listing{}, ErrInvalidListing
 	}
 	var found Listing
@@ -170,7 +178,17 @@ func (s *Service) Listing(ctx context.Context, storeID pgtype.UUID, query Listin
 				return err
 			}
 		}
-		sql, args, err := listingSQL(query, branch, schema)
+		var matches []pgtype.UUID // найденное поиском
+		if query.Search != nil {
+			var err error
+			if matches, found.Similar, err = search(ctx, tx, *query.Search); err != nil {
+				return err
+			}
+			if matches == nil {
+				matches = []pgtype.UUID{}
+			}
+		}
+		sql, args, err := listingSQL(query, matches, branch, schema)
 		if err != nil {
 			return err
 		}
@@ -180,7 +198,9 @@ func (s *Service) Listing(ctx context.Context, storeID pgtype.UUID, query Listin
 		if err := found.loadImages(ctx, q); err != nil {
 			return err
 		}
-		prices, err := q.PriceRange(ctx, queries.PriceRangeParams{AllCategories: branch == nil, CategoryIds: branch})
+		prices, err := q.PriceRange(ctx, queries.PriceRangeParams{
+			AllCategories: branch == nil, CategoryIds: branch, AllProducts: matches == nil, ProductIds: matches,
+		})
 		if err != nil {
 			return fmt.Errorf("price range: %w", err)
 		}
@@ -199,11 +219,16 @@ func (s *Service) Listing(ctx context.Context, storeID pgtype.UUID, query Listin
 //
 // Цена, наличие и атрибуты-отличия проверяются у одного варианта: «размер M,
 // белый, в наличии» не находит товар, у которого белый только L.
-func listingSQL(query ListingQuery, branch []pgtype.UUID, schema []Attribute) (string, []any, error) {
+func listingSQL(query ListingQuery, matches, branch []pgtype.UUID, schema []Attribute) (string, []any, error) {
 	var args []any
 	arg := func(value any) string {
 		args = append(args, value)
 		return "$" + strconv.Itoa(len(args))
+	}
+	from, place := "products p", "0"
+	if matches != nil {
+		from = "unnest(" + arg(matches) + "::uuid[]) WITH ORDINALITY AS f (id, place) JOIN products p ON p.id = f.id"
+		place = "min(f.place)"
 	}
 	product, variant := "", "" // условия на p и на v с остатком s
 	if branch != nil {
@@ -250,7 +275,7 @@ func listingSQL(query ListingQuery, branch []pgtype.UUID, schema []Attribute) (s
 		}
 	}
 	return strings.NewReplacer(
-		"/*product*/", product, "/*variant*/", variant, "/*stock*/", variantInStock, "/*order*/", listingOrder[query.Sort],
+		"/*from*/", from, "/*place*/", place, "/*product*/", product, "/*variant*/", variant, "/*stock*/", variantInStock, "/*order*/", listingOrder[query.Sort],
 		"/*limit*/", arg(ListingPage), "/*offset*/", arg((query.Page-1)*ListingPage),
 	).Replace(listingTemplate), args, nil
 }
@@ -269,14 +294,14 @@ const variantInStock = `coalesce(s.on_hand - s.reserved >= p.min_quantity OR (
 // Подробности загружаются только для товаров страницы.
 const listingTemplate = `
 WITH matched AS MATERIALIZED (
-	SELECT p.id, min(v.price_minor) AS price
-	FROM products p
+	SELECT p.id, min(v.price_minor) AS price, /*place*/ AS place
+	FROM /*from*/
 	JOIN product_variants v ON v.tenant_id = p.tenant_id AND v.product_id = p.id
 	LEFT JOIN stock s ON s.tenant_id = v.tenant_id AND s.variant_id = v.id
 	WHERE p.tenant_id = current_tenant_id() AND p.status = 'active'/*product*//*variant*/
 	GROUP BY p.id
 ), page AS (
-	SELECT id, price, row_number() OVER (ORDER BY /*order*/) AS place
+	SELECT id, price, row_number() OVER (ORDER BY /*order*/) AS position
 	FROM matched ORDER BY /*order*/ LIMIT /*limit*/ OFFSET /*offset*/
 )
 SELECT t.total, page.id, p.number, p.name_ru, p.name_tg, p.unit, page.price, d.old_price, d.currency, d.several_prices, d.in_stock
@@ -290,7 +315,7 @@ LEFT JOIN LATERAL (
 	LEFT JOIN stock s ON s.tenant_id = v.tenant_id AND s.variant_id = v.id
 	WHERE v.tenant_id = p.tenant_id AND v.product_id = p.id/*variant*/
 ) d ON true
-ORDER BY page.place`
+ORDER BY page.position`
 
 func (l *Listing) loadProducts(ctx context.Context, tx pgx.Tx, sql string, args []any) error {
 	rows, err := tx.Query(ctx, sql, args...)

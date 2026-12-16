@@ -94,11 +94,14 @@ FROM products p
 JOIN product_variants v ON v.tenant_id = p.tenant_id AND v.product_id = p.id
 WHERE p.tenant_id = current_tenant_id() AND p.status = 'active'
   AND ($1::boolean OR p.category_id = ANY($2::uuid[]))
+  AND ($3::boolean OR p.id = ANY($4::uuid[]))
 `
 
 type PriceRangeParams struct {
 	AllCategories bool
 	CategoryIds   []pgtype.UUID
+	AllProducts   bool
+	ProductIds    []pgtype.UUID
 }
 
 type PriceRangeRow struct {
@@ -108,8 +111,76 @@ type PriceRangeRow struct {
 
 // Нули, если товаров в продаже нет.
 func (q *Queries) PriceRange(ctx context.Context, arg PriceRangeParams) (PriceRangeRow, error) {
-	row := q.db.QueryRow(ctx, priceRange, arg.AllCategories, arg.CategoryIds)
+	row := q.db.QueryRow(ctx, priceRange,
+		arg.AllCategories,
+		arg.CategoryIds,
+		arg.AllProducts,
+		arg.ProductIds,
+	)
 	var i PriceRangeRow
 	err := row.Scan(&i.MinMinor, &i.MaxMinor)
 	return i, err
+}
+
+const searchSimilar = `-- name: SearchSimilar :many
+WITH product_words AS MATERIALIZED (
+    SELECT p.id, w.word
+    FROM products p CROSS JOIN LATERAL unnest(string_to_array(translate(p.search_text, 'ои', 'ае'), ' ')) AS w (word)
+    WHERE p.tenant_id = current_tenant_id() AND p.status = 'active' AND w.word !~ '^[0-9]'
+), close_words AS MATERIALIZED (
+    SELECT d.word, q.number, max(similarity(d.word, q.spelling)) AS score
+    FROM (SELECT DISTINCT word FROM product_words) d
+    CROSS JOIN (
+        SELECT translate(search_letters(unnest($2::text[])), 'ои', 'ае') AS spelling, unnest($3::integer[]) AS number
+    ) q
+    GROUP BY d.word, q.number
+    HAVING max(similarity(d.word, q.spelling)) >= $4::real
+), best_words AS (
+    SELECT p.id, c.number, max(c.score) AS score
+    FROM product_words p JOIN close_words c ON c.word = p.word
+    GROUP BY p.id, c.number
+), matched AS (
+    SELECT id, sum(score) AS total, max(sum(score)) OVER () AS best
+    FROM best_words GROUP BY id
+    HAVING count(*) = $5::integer
+)
+SELECT id FROM matched WHERE total >= best * $1::real ORDER BY total DESC, id DESC
+`
+
+type SearchSimilarParams struct {
+	NearBest      float32
+	Spellings     []string
+	WordNumbers   []int32
+	MinSimilarity float32
+	Words         int32
+}
+
+// Товары, где у каждого слова запроса есть похожее: spellings - написания слов,
+// word_numbers - номер слова у каждого написания. Запрос сравнивается со словами
+// магазина без повторов, а не с каждым товаром: так в несколько раз быстрее.
+// Безударные гласные путают чаще всего, поэтому о и а, и и е здесь равны.
+func (q *Queries) SearchSimilar(ctx context.Context, arg SearchSimilarParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, searchSimilar,
+		arg.NearBest,
+		arg.Spellings,
+		arg.WordNumbers,
+		arg.MinSimilarity,
+		arg.Words,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

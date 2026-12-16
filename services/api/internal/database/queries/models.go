@@ -180,6 +180,8 @@ type Product struct {
 	QuantityStep  pgtype.Numeric
 	CreatedAt     pgtype.Timestamptz
 	Number        int32
+	SearchText    string
+	SearchVector  interface{}
 }
 
 type ProductAttributeValue struct {

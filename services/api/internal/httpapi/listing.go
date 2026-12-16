@@ -47,6 +47,7 @@ func handlePublicCategories(catalogs Catalog) publicHandler {
 }
 
 type listingRequest struct {
+	Search     *string      `json:"search"`
 	Category   *int         `json:"category"`
 	Sort       catalog.Sort `json:"sort"`
 	Page       int          `json:"page"`
@@ -64,7 +65,7 @@ type listingRequest struct {
 
 // query переводит запрос в данные каталога. Любая ошибка - catalog.ErrInvalidListing.
 func (l listingRequest) query() (catalog.ListingQuery, error) {
-	query := catalog.ListingQuery{Sort: l.Sort, Page: l.Page, InStock: l.InStock}
+	query := catalog.ListingQuery{Search: l.Search, Sort: l.Sort, Page: l.Page, InStock: l.InStock}
 	if l.Category != nil {
 		// Ноль означал бы весь каталог.
 		if query.Category = *l.Category; query.Category == 0 {
@@ -147,6 +148,7 @@ type listingResponse struct {
 	Products []listingProduct `json:"products"`
 	Total    int              `json:"total"`
 	Pages    int              `json:"pages"`
+	Similar  bool             `json:"similar"`
 	Price    *priceRange      `json:"price"`
 	Filters  []listingFilter  `json:"filters"`
 }
@@ -175,7 +177,7 @@ func handleListing(catalogs Catalog, photos Photos) publicHandler {
 
 func newListingResponse(l catalog.Listing, photos Photos, storeID pgtype.UUID) listingResponse {
 	response := listingResponse{
-		Products: make([]listingProduct, len(l.Products)), Total: l.Total, Pages: l.Pages, Filters: make([]listingFilter, len(l.Filters)),
+		Products: make([]listingProduct, len(l.Products)), Total: l.Total, Pages: l.Pages, Similar: l.Similar, Filters: make([]listingFilter, len(l.Filters)),
 	}
 	if l.PriceMin != nil && l.PriceMax != nil {
 		response.Price = &priceRange{Min: l.PriceMin.String(), Max: l.PriceMax.String()}

@@ -65,7 +65,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Товары витрины с фильтрами и сортировкой
+         * Товары витрины с поиском, фильтрами и сортировкой
          * @description Ничего не записывает. Товар подходит, если один и тот же его вариант подходит по цене, наличию и всем атрибутам, различающим варианты.
          */
         post: operations["searchProducts"];
@@ -1417,10 +1417,15 @@ export interface components {
             }[];
         };
         SearchProductsRequest: {
+            /** @description Слова из названия на любом языке или начало SKU. Латиница, синонимы и формы слов учитываются. null - без поиска */
+            search?: string | null;
             /** @description Номер категории, товары подкатегорий входят. null - весь каталог */
             category?: number | null;
-            /** @enum {string} */
-            sort: "new" | "price_asc" | "price_desc";
+            /**
+             * @description relevance - сначала самые подходящие, только вместе с search
+             * @enum {string}
+             */
+            sort: "new" | "price_asc" | "price_desc" | "relevance";
             page: number;
             price_from?: string | null;
             price_to?: string | null;
@@ -1462,7 +1467,9 @@ export interface components {
             total: number;
             /** @description Сколько страниц можно открыть, не больше 100 */
             pages: number;
-            /** @description Цены всех товаров категории без учёта фильтров, null - товаров нет */
+            /** @description Поиск не нашёл точных совпадений, это товары с похожими словами */
+            similar: boolean;
+            /** @description Цены всех товаров категории или всего найденного без учёта фильтров, null - товаров нет */
             price: {
                 min: string;
                 max: string;
@@ -1686,7 +1693,7 @@ export interface operations {
                     "application/json": components["schemas"]["PublicProductList"];
                 };
             };
-            /** @description Неверная страница, сортировка, цена, атрибут или значение (invalid_filter), invalid_request */
+            /** @description Неверная страница, сортировка, цена, атрибут, значение или поиск длиннее 100 символов (invalid_filter), invalid_request */
             400: {
                 headers: {
                     [name: string]: unknown;

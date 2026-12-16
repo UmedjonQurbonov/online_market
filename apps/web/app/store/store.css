@@ -244,9 +244,28 @@ legend {
   min-width: 0;
 }
 
+.search {
+  display: flex;
+  flex-basis: 100%;
+  gap: 8px;
+}
+
+.search button {
+  margin: 0;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+}
+
 .range input {
   display: block;
   width: 100%;
+}
+
+.search input,
+.range input {
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 8px;

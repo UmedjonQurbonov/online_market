@@ -15,7 +15,7 @@ const (
 	invalidFilter  = `{"code":"invalid_filter"}`
 	categoriesOfA  = "/public/stores/store-a/categories"
 	unknownOption  = "00000000-0000-7000-8000-000000000000"
-	emptyCatalog   = `{"products":[],"total":0,"pages":0,"price":null,"filters":[]}`
+	emptyCatalog   = `{"products":[],"total":0,"pages":0,"similar":false,"price":null,"filters":[]}`
 	internalFailed = `{"code":"internal"}`
 )
 
@@ -132,7 +132,7 @@ func TestListing(t *testing.T) {
 		"variants": []fields{{"price": "33.33", "old_price": "40"}},
 	})
 	const want = `{"products":[{"number":1,"name_ru":"Плитка","name_tg":"Кошин","unit":"m2","image":null,"price":"33.33","old_price":"40.00",` +
-		`"several_prices":false,"currency":"TJS","in_stock":true}],"total":1,"pages":1,"price":{"min":"33.33","max":"33.33"},"filters":[]}`
+		`"several_prices":false,"currency":"TJS","in_stock":true}],"total":1,"pages":1,"similar":false,"price":{"min":"33.33","max":"33.33"},"filters":[]}`
 	expect(t, post(t, s.router, listingPath, listingBody(nil)), 200, want)
 	expect(t, post(t, s.router, listingPath, listingBody(fields{"category": 1, "attributes": []fields{}})), 200, want)
 }

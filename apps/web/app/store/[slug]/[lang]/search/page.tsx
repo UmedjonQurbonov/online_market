@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import {
+  listingBody,
+  listingSearch,
+  parseListing,
+  parseSearch,
+  type SearchParams,
+} from "../../../../../lib/listing-query";
+import { searchProducts } from "../../../../../lib/store-catalog";
+import { redirectToLastPage, Results } from "../catalog/results";
+import { loadStore, type StoreParams } from "../load";
+import { StoreShell } from "../shell";
+
+type Props = StoreParams & { searchParams: Promise<SearchParams> };
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { store, t } = await loadStore(props);
+  const search = parseSearch(await props.searchParams);
+  return { title: `${search || t.search} - ${store.name}` };
+}
+
+export default async function SearchPage(props: Props) {
+  const { store, lang, t } = await loadStore(props);
+  const params = await props.searchParams;
+  const query = parseListing(params, parseSearch(params));
+  // Пустой запрос не ошибка: поле поиска есть в шапке.
+  const list =
+    query.search && (await searchProducts(store.slug, listingBody(query, null)));
+  if (list === null) notFound();
+  const path = `/${lang}/search`;
+  if (list) redirectToLastPage({ path, query, list });
+  return (
+    <StoreShell
+      store={store}
+      lang={lang}
+      path={`/search${listingSearch(query)}`}
+      search={query.search}
+    >
+      <h1>{query.search ? t.searchFor(query.search) : t.search}</h1>
+      {list ? (
+        <Results path={path} query={query} list={list} lang={lang} />
+      ) : (
+        <p>{t.searchHint}</p>
+      )}
+    </StoreShell>
+  );
+}

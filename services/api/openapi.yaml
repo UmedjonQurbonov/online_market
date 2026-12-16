@@ -90,7 +90,7 @@ paths:
   /public/stores/{slug}/products/search:
     post:
       operationId: searchProducts
-      summary: Товары витрины с фильтрами и сортировкой
+      summary: Товары витрины с поиском, фильтрами и сортировкой
       description: >-
         Ничего не записывает. Товар подходит, если один и тот же его вариант
         подходит по цене, наличию и всем атрибутам, различающим варианты.
@@ -116,7 +116,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PublicProductList"
         "400":
-          description: Неверная страница, сортировка, цена, атрибут или значение (invalid_filter), invalid_request
+          description: Неверная страница, сортировка, цена, атрибут, значение или поиск длиннее 100 символов (invalid_filter), invalid_request
           content:
             application/json:
               schema:
@@ -3506,13 +3506,21 @@ components:
       additionalProperties: false
       required: [sort, page]
       properties:
+        search:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: >-
+            Слова из названия на любом языке или начало SKU. Латиница, синонимы и
+            формы слов учитываются. null - без поиска
         category:
           type: integer
           nullable: true
           description: Номер категории, товары подкатегорий входят. null - весь каталог
         sort:
           type: string
-          enum: [new, price_asc, price_desc]
+          enum: [new, price_asc, price_desc, relevance]
+          description: relevance - сначала самые подходящие, только вместе с search
         page:
           type: integer
           minimum: 1
@@ -3559,7 +3567,7 @@ components:
     PublicProductList:
       type: object
       additionalProperties: false
-      required: [products, total, pages, price, filters]
+      required: [products, total, pages, similar, price, filters]
       properties:
         products:
           type: array
@@ -3604,12 +3612,15 @@ components:
         pages:
           type: integer
           description: Сколько страниц можно открыть, не больше 100
+        similar:
+          type: boolean
+          description: Поиск не нашёл точных совпадений, это товары с похожими словами
         price:
           type: object
           nullable: true
           additionalProperties: false
           required: [min, max]
-          description: Цены всех товаров категории без учёта фильтров, null - товаров нет
+          description: Цены всех товаров категории или всего найденного без учёта фильтров, null - товаров нет
           properties:
             min:
               type: string

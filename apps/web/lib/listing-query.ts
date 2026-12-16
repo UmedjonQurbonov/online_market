@@ -4,11 +4,15 @@ import { parseDecimal } from "./attribute-types";
 export type SearchRequest = components["schemas"]["SearchProductsRequest"];
 type AttributeFilter = NonNullable<SearchRequest["attributes"]>[number];
 
-export const SORTS = [
-  "new",
-  "price_asc",
-  "price_desc",
-] as const satisfies readonly SearchRequest["sort"][];
+type Sort = SearchRequest["sort"];
+
+/** Порядок товаров на выбор, первый - обычный. */
+export function sortsOf({ search }: Pick<ListingQuery, "search">): Sort[] {
+  return [search ? "relevance" : "new", "price_asc", "price_desc"];
+}
+
+/** Длиннее Go API не принимает. */
+export const MAX_SEARCH = 100;
 
 /** Дальше этой страницы Go API не показывает. */
 const MAX_PAGE = 100;
@@ -21,7 +25,9 @@ export type SearchParams = Record<string, string | string[] | undefined>;
 
 /** Что покупатель выбрал в каталоге. Всё это хранится только в адресе. */
 export type ListingQuery = {
-  sort: SearchRequest["sort"];
+  /** Текст поиска. Пусто - это каталог. */
+  search: string;
+  sort: Sort;
   page: number;
   /** Заполненные поля формы фильтров: имя и значение, как их ввели. */
   filters: [name: string, value: string][];
@@ -35,12 +41,20 @@ export function filterField(
   return `${kind}_${attributeId}`;
 }
 
+/** Текст поиска из параметра q. */
+export function parseSearch({ q }: SearchParams): string {
+  const text = [q ?? ""].flat()[0].trim().replace(/\s+/g, " ");
+  return Array.from(text).slice(0, MAX_SEARCH).join("").trim();
+}
+
 /** Неизвестные параметры, например метки рекламы, пропускаются. */
-export function parseListing(params: SearchParams): ListingQuery {
+export function parseListing(params: SearchParams, search = ""): ListingQuery {
   const all = (name: string) => [params[name] ?? []].flat();
   const page = all("page")[0] ?? "";
+  const sorts = sortsOf({ search });
   return {
-    sort: SORTS.find((sort) => sort === all("sort")[0]) ?? "new",
+    search,
+    sort: sorts.find((sort) => sort === all("sort")[0]) ?? sorts[0],
     page: /^[1-9]\d*$/.test(page) ? Math.min(Number(page), MAX_PAGE) : 1,
     filters: Object.keys(params)
       .filter((name) => FILTER.test(name))
@@ -55,16 +69,18 @@ export function parseListing(params: SearchParams): ListingQuery {
 }
 
 /** Часть адреса после пути: "?sort=price_asc&page=2" или пустая строка. */
-export function listingSearch({ sort, page, filters }: ListingQuery): string {
-  const params = new URLSearchParams(filters);
-  if (sort !== "new") params.append("sort", sort);
+export function listingSearch(query: ListingQuery): string {
+  const { search, sort, page, filters } = query;
+  const params = new URLSearchParams(search ? { q: search } : undefined);
+  for (const [name, value] of filters) params.append(name, value);
+  if (sort !== sortsOf(query)[0]) params.append("sort", sort);
   if (page > 1) params.append("page", String(page));
   return params.size > 0 ? `?${params}` : "";
 }
 
 /** Тело запроса к Go API. Значения проверяет он же. */
 export function listingBody(
-  { sort, page, filters }: ListingQuery,
+  { search, sort, page, filters }: ListingQuery,
   category: number | null,
 ): SearchRequest {
   const one = (name: string) =>
@@ -81,6 +97,7 @@ export function listingBody(
     if (kind === "to") filter.to = parseDecimal(value);
   }
   return {
+    search: search || null,
     category,
     sort,
     page,

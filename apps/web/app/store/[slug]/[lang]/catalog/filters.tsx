@@ -6,6 +6,7 @@ import {
   countFilters,
   filterField,
   listingSearch,
+  sortsOf,
   type ListingQuery,
 } from "../../../../../lib/listing-query";
 import { localName, localText } from "../../../../../lib/names";
@@ -62,7 +63,8 @@ export function Filters({ path, query, list, lang }: Props) {
       <summary>{selected > 0 ? t.filtersN(String(selected)) : t.filters}</summary>
       {/* key: поля не управляются React и иначе сохранили бы старый выбор. */}
       <form action={path} key={path + listingSearch(query)}>
-        {query.sort !== "new" && (
+        {query.search && <input type="hidden" name="q" value={query.search} />}
+        {query.sort !== sortsOf(query)[0] && (
           <input type="hidden" name="sort" value={query.sort} />
         )}
         <label className="check">
