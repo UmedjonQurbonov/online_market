@@ -59,7 +59,7 @@ func TestPublicProduct(t *testing.T) {
 	}
 	want := `{"number":1,"category":1,"name_ru":"Плитка","name_tg":"Кошин","description_ru":"Первая\nвторая","description_tg":"Якум",` +
 		`"unit":"m2","min_quantity":"2.88","quantity_step":"1.44","currency":"TJS","images":[` + image(main, 30, 40) + "," + image(first, 10, 20) + `],` +
-		`"attributes":[],"choices":[],"variants":[{"sku":"PL-1","price":"33.33","old_price":"40.00","in_stock":true,"option_ids":[]}]}`
+		`"attributes":[],"choices":[],"variants":[{"id":"` + p.Variants[0].ID + `","sku":"PL-1","price":"33.33","old_price":"40.00","in_stock":true,"option_ids":[]}]}`
 	expect(t, request(t, s.router, "GET", publicProducts+"1"), 200, want)
 }
 

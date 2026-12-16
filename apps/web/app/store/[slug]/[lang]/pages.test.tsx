@@ -6,6 +6,10 @@ import ContactsPage, { generateMetadata } from "./contacts/page";
 import type { StoreParams } from "./load";
 import StoreHomePage from "./page";
 
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined }),
+}));
+
 afterEach(async () => {
   await stopApi();
   vi.unstubAllEnvs();

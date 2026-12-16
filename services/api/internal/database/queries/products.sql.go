@@ -347,7 +347,7 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]L
 }
 
 const listSaleVariants = `-- name: ListSaleVariants :many
-SELECT v.id, v.product_id, p.category_id, p.name_ru, p.name_tg, p.unit, p.min_quantity, p.quantity_step,
+SELECT v.id, v.product_id, p.number, p.category_id, p.name_ru, p.name_tg, p.unit, p.min_quantity, p.quantity_step,
        v.sku, v.price_minor, v.old_price_minor, v.currency_code,
        (coalesce(s.on_hand - s.reserved, 0) + coalesce((
            SELECT sum(r.quantity) FROM stock_reservations r
@@ -363,6 +363,7 @@ WHERE v.tenant_id = current_tenant_id() AND v.id = ANY($1::uuid[]) AND p.status 
 type ListSaleVariantsRow struct {
 	ID            pgtype.UUID
 	ProductID     pgtype.UUID
+	Number        int32
 	CategoryID    pgtype.UUID
 	NameRu        string
 	NameTg        string
@@ -390,6 +391,7 @@ func (q *Queries) ListSaleVariants(ctx context.Context, ids []pgtype.UUID) ([]Li
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProductID,
+			&i.Number,
 			&i.CategoryID,
 			&i.NameRu,
 			&i.NameTg,

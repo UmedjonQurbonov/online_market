@@ -6,7 +6,15 @@ import { startApi, stopApi } from "../../../../../../lib/test-api";
 import ProductPage, { generateMetadata } from "./page";
 import { choiceLinks, chosenVariant } from "./variants";
 
+const CART_ID = "0190aaaa-0000-7000-8000-000000000001";
+const browser = vi.hoisted(() => ({ cart: "" }));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => ({ value: browser.cart }) }),
+}));
+
 afterEach(async () => {
+  browser.cart = "";
   await stopApi();
   vi.unstubAllEnvs();
 });
@@ -20,6 +28,7 @@ const categories = [
 
 const option = (id: string) => ({ id, name_ru: id.toUpperCase(), name_tg: "" });
 const variant = (sku: string, in_stock: boolean, ...option_ids: (string | null)[]) => ({
+  id: sku,
   sku,
   price: "85.50",
   old_price: null,
@@ -64,7 +73,7 @@ const image = (id: string, width: number, height: number) => ({
   urls: { thumb: `/${id}/t.webp`, card: `/${id}/c.webp`, full: `/${id}/f.webp` },
 });
 
-type Options = { lang?: string; search?: SearchParams; segment?: string; status?: number };
+type Options = { lang?: string; search?: SearchParams; segment?: string; status?: number; line?: object };
 
 async function open(changes: Partial<PublicProduct> = {}, options: Options = {}) {
   const asked: (string | undefined)[] = [];
@@ -75,6 +84,7 @@ async function open(changes: Partial<PublicProduct> = {}, options: Options = {})
     };
     if (req.url === "/public/stores/stroy") return reply(200, store);
     if (req.url?.endsWith("/categories")) return reply(200, { categories });
+    if (req.url?.endsWith("/cart")) return reply(200, { lines: [options.line] });
     asked.push(req.url);
     const status = options.status ?? 200;
     reply(status, status === 200 ? { ...product, ...changes } : { code: "x" });
@@ -176,6 +186,33 @@ test.each([
   ["старый", "M-W"],
 ])("вариант по адресу %s - %s", (sku, expected) => {
   expect(chosenVariant(sizesAndColors.variants, sku).sku).toBe(expected);
+});
+
+test("товара нет в корзине: форма с наименьшим количеством", async () => {
+  const page = await html({ min_quantity: "2.88", quantity_step: "1.44" });
+  expect(page).toContain('name="variant" value="A 1"');
+  expect(page).toMatch(/name="quantity"[^>]*value="2,88"|value="2,88"[^>]*name="quantity"/);
+  expect(page).toContain("В корзину</button>");
+  expect(page).not.toContain("Открыть корзину");
+});
+
+test("нет в наличии - купить нельзя", async () => {
+  const page = await html({ variants: [variant("A", false)] });
+  expect(page).not.toContain("В корзину");
+});
+
+test("товар в корзине: количество и чего не хватает", async () => {
+  browser.cart = `${CART_ID}_7`;
+  const line = {
+    variant_id: CART_ID, quantity: "7", problem: "not_enough", available: "5", total: null, old_total: null, product,
+  };
+  const variants = [{ ...variant("A", true), id: CART_ID }];
+  const page = await html({ variants }, { line });
+  expect(page).toContain("В корзине: 7 шт. · ");
+  expect(page).toContain("Изменить количество</button>");
+  expect(page).toContain("В наличии только 5 шт.");
+  expect(page).toContain("Заказать 5 шт.</button>");
+  expect(page).toContain('href="/ru/cart">Корзина: 1');
 });
 
 test("если купить нечего, показывается первый вариант", () => {

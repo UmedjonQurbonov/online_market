@@ -5,7 +5,7 @@ import type { Lang } from "./i18n/lang";
  * номера категории или товара может устареть, правильный адрес знает сама страница.
  */
 const PAGES =
-  /^(\/contacts|\/search|\/catalog|\/(catalog|product)\/[1-9]\d{0,8}(-[\w-]*)?)?$/;
+  /^(\/contacts|\/search|\/cart|\/catalog|\/(catalog|product)\/[1-9]\d{0,8}(-[\w-]*)?)?$/;
 
 export type StoreRoute =
   | { kind: "redirect"; path: string }

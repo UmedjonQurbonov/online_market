@@ -7,6 +7,10 @@ import StoreHomePage from "../page";
 import SearchPage, { generateMetadata as searchMetadata } from "../search/page";
 import CatalogPage, { generateMetadata } from "./page";
 
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined }),
+}));
+
 afterEach(async () => {
   await stopApi();
   vi.unstubAllEnvs();

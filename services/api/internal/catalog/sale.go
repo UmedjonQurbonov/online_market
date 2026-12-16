@@ -22,6 +22,7 @@ type Choice struct {
 // SaleVariant - вариант активного товара глазами покупателя.
 type SaleVariant struct {
 	ID, ProductID  pgtype.UUID
+	ProductNumber  int
 	NameRU, NameTG string
 	SKU            string
 	Choices        []Choice // по порядку атрибутов
@@ -73,7 +74,7 @@ func SaleVariants(ctx context.Context, q *queries.Queries, ids []pgtype.UUID) (m
 	}
 	for _, row := range rows {
 		v := SaleVariant{
-			ID: row.ID, ProductID: row.ProductID, NameRU: row.NameRu, NameTG: row.NameTg, SKU: row.Sku,
+			ID: row.ID, ProductID: row.ProductID, ProductNumber: int(row.Number), NameRU: row.NameRu, NameTG: row.NameTg, SKU: row.Sku,
 			Quantity: quantity.Rule{
 				Unit: quantity.Unit(row.Unit), Min: *decimal.FromNumeric(row.MinQuantity), Step: *decimal.FromNumeric(row.QuantityStep),
 			},

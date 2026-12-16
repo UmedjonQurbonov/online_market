@@ -95,7 +95,7 @@ func TestQuoteCart(t *testing.T) {
 	id := tile.Variants[0].ID
 	// 2.88 × 33.33 = 95.9904, 2.88 × 40 = 115.2.
 	expect(t, post(t, s.router, "/public/stores/store-a/cart", cartBody("delivery", id, "2.880")), 200,
-		`{"lines":[{"variant_id":"`+id+`","quantity":"2.880","problem":null,"available":null,"product":{"id":"`+tile.ID+`","name_ru":"Плитка","name_tg":"Кошин","sku":"PL-1",`+
+		`{"lines":[{"variant_id":"`+id+`","quantity":"2.880","problem":null,"available":null,"product":{"id":"`+tile.ID+`","number":1,"name_ru":"Плитка","name_tg":"Кошин","sku":"PL-1",`+
 			`"choices":[],"image":null,"unit":"m2","min_quantity":"1.44","quantity_step":"1.44","price":"33.33","old_price":"40.00"},"total":"95.99","old_total":"115.20"}],"valid":true,`+
 			`"pickup":{"address_ru":"Рудаки, 1","address_tg":"Рӯдакӣ, 1"},"delivery":{"price":"15.50","terms_ru":"По городу","terms_tg":"Дар шаҳр"},"method":"delivery",`+
 			`"subtotal":"95.99","discount":"19.21","shipping":"15.50","total":"111.49","currency":"TJS"}`)
@@ -196,6 +196,10 @@ func TestQuoteCartChoices(t *testing.T) {
 	}
 	if got.Lines[1].Total != "10.00" || got.Lines[0].Problem != "not_enough" {
 		t.Errorf("lines are mixed up: %s", got.summary())
+	}
+	// В корзине только один вариант товара из трёх.
+	if line := quoteCart(t, s, cartBody("", p.Variants[0].ID, "1")).Lines[0]; fmt.Sprint(line.Product.Choices) != fmt.Sprint(want[1]) {
+		t.Errorf("single variant: %+v", line.Product)
 	}
 
 	// Категорию перенесли, и атрибут ей больше не принадлежит: старое значение

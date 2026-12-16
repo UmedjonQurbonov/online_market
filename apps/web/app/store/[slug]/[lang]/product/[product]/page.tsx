@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { showDecimal } from "../../../../../../lib/attribute-types";
+import { quoteCart } from "../../../../../../lib/cart";
 import { messages, type Lang } from "../../../../../../lib/i18n";
 import { storeTexts } from "../../../../../../lib/i18n/store";
 import type { SearchParams } from "../../../../../../lib/listing-query";
@@ -15,6 +16,8 @@ import {
   productPath,
   type PublicProduct,
 } from "../../../../../../lib/store-catalog";
+import { LineProblem } from "../../cart/problem";
+import { QuantityForm } from "../../cart/quantity-form";
 import { loadStore } from "../../load";
 import { Breadcrumbs } from "../../products";
 import { StoreShell } from "../../shell";
@@ -64,7 +67,7 @@ function attributeText(
 }
 
 export default async function ProductPage(props: Props) {
-  const [{ store, lang, t, product }, categories] = await Promise.all([
+  const [{ store, lang, t, cart, product }, categories] = await Promise.all([
     loadProduct(props),
     props.params.then(({ slug }) => getPublicCategories(slug)),
   ]);
@@ -80,6 +83,10 @@ export default async function ProductPage(props: Props) {
   if (!path.endsWith(`/${(await props.params).product}`)) {
     permanentRedirect(path + search);
   }
+
+  const inCart = cart.find((line) => line.variant === variant.id);
+  const line =
+    inCart && ((await quoteCart(store.slug, [inCart])) ?? notFound()).lines[0];
 
   const name = localName(product, lang);
   const category = categories?.find((c) => c.number === product.category);
@@ -108,6 +115,7 @@ export default async function ProductPage(props: Props) {
     <StoreShell
       store={store}
       lang={lang}
+      cart={cart}
       path={productPath(product, lang === "ru" ? "tg" : "ru") + search}
     >
       <Breadcrumbs
@@ -166,6 +174,33 @@ export default async function ProductPage(props: Props) {
           {product.quantity_step !== "1" && (
             <p>{t.quantityStep(quantity(product.quantity_step))}</p>
           )}
+          {(variant.in_stock || inCart) && (
+            <QuantityForm
+              key={variant.id}
+              variant={variant.id}
+              quantity={inCart?.quantity ?? product.min_quantity}
+              min={product.min_quantity}
+              step={product.quantity_step}
+              lang={lang}
+              texts={{
+                ...t.quantityForm,
+                submit: inCart ? t.changeQuantity : t.addToCart,
+              }}
+            />
+          )}
+          <div role="status">
+            {inCart && line && (
+              <>
+                <p>
+                  {t.inCart(quantity(inCart.quantity))}{" · "}
+                  <Link href={`/${lang}/cart`} prefetch={false}>
+                    {t.openCart}
+                  </Link>
+                </p>
+                <LineProblem line={line} lang={lang} />
+              </>
+            )}
+          </div>
           <p className="muted">{t.sku(variant.sku)}</p>
         </div>
       </div>

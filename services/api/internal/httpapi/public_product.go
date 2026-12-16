@@ -34,6 +34,7 @@ type publicChoice struct {
 }
 
 type publicVariant struct {
+	ID        pgtype.UUID   `json:"id"`
 	SKU       string        `json:"sku"`
 	Price     string        `json:"price"`
 	OldPrice  *string       `json:"old_price"`
@@ -93,7 +94,7 @@ func newPublicProductResponse(p catalog.PublicProduct, number int, photos Photos
 	}
 	for i, v := range p.Variants {
 		response.Variants[i] = publicVariant{
-			SKU: v.SKU, Price: v.Price.String(), OldPrice: amountText(v.OldPrice), InStock: p.InStock[i], OptionIDs: make([]pgtype.UUID, len(p.Choices)),
+			ID: v.ID, SKU: v.SKU, Price: v.Price.String(), OldPrice: amountText(v.OldPrice), InStock: p.InStock[i], OptionIDs: make([]pgtype.UUID, len(p.Choices)),
 		}
 		for j, c := range p.Choices {
 			response.Variants[i].OptionIDs[j] = v.Option(c.ID)

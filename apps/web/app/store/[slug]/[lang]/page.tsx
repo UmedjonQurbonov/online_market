@@ -20,7 +20,7 @@ export async function generateMetadata(props: StoreParams): Promise<Metadata> {
 
 export default async function StoreHomePage(props: StoreParams) {
   const { slug } = await props.params;
-  const [{ store, lang, t }, categories, list] = await Promise.all([
+  const [{ store, lang, t, cart }, categories, list] = await Promise.all([
     loadStore(props),
     getPublicCategories(slug),
     searchProducts(slug, listingBody(parseListing({}), null)),
@@ -29,7 +29,7 @@ export default async function StoreHomePage(props: StoreParams) {
   if (list === "invalid") throw new Error("Search products: HTTP 400");
   const { phone, pickup, delivery } = store;
   return (
-    <StoreShell store={store} lang={lang} path="">
+    <StoreShell store={store} lang={lang} cart={cart} path="">
       <h1>{store.name}</h1>
       <CategoryLinks categories={subcategories(categories, null, lang)} lang={lang} />
       {list.products.length > 0 && (

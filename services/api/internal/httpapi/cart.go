@@ -56,6 +56,7 @@ type choiceResponse struct {
 
 type cartProduct struct {
 	ID           pgtype.UUID      `json:"id"`
+	Number       int              `json:"number"`
 	NameRU       string           `json:"name_ru"`
 	NameTG       string           `json:"name_tg"`
 	SKU          string           `json:"sku"`
@@ -180,7 +181,7 @@ func newCartResponse(q order.Quote, photos Photos, storeID pgtype.UUID) cartResp
 		}
 		if v := line.Variant; v != nil {
 			product := cartProduct{
-				ID: v.ProductID, NameRU: v.NameRU, NameTG: v.NameTG, SKU: v.SKU, Choices: make([]choiceResponse, len(v.Choices)),
+				ID: v.ProductID, Number: v.ProductNumber, NameRU: v.NameRU, NameTG: v.NameTG, SKU: v.SKU, Choices: make([]choiceResponse, len(v.Choices)),
 				Unit: v.Quantity.Unit, MinQuantity: v.Quantity.Min, QuantityStep: v.Quantity.Step,
 				Price: v.Price.String(), OldPrice: amountText(v.OldPrice),
 			}

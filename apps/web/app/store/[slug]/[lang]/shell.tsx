@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { CartLine } from "../../../../lib/cart";
 import { languageNames, type Lang } from "../../../../lib/i18n/lang";
 import { storeTexts } from "../../../../lib/i18n/store";
 import { MAX_SEARCH } from "../../../../lib/listing-query";
@@ -8,6 +9,7 @@ import type { PublicStore } from "../../../../lib/stores";
 type Props = {
   store: PublicStore;
   lang: Lang;
+  cart: CartLine[];
   /** Адрес этой же страницы на другом языке, без самого языка. */
   path: string;
   /** Текст в поле поиска. */
@@ -16,7 +18,7 @@ type Props = {
 };
 
 /** Шапка и подвал витрины. */
-export function StoreShell({ store, lang, path, search, children }: Props) {
+export function StoreShell({ store, lang, cart, path, search, children }: Props) {
   const t = storeTexts[lang];
   const other = lang === "ru" ? "tg" : "ru";
   const contacts = (
@@ -35,6 +37,9 @@ export function StoreShell({ store, lang, path, search, children }: Props) {
             {t.catalog}
           </Link>
           {contacts}
+          <Link href={`/${lang}/cart`} prefetch={false}>
+            {cart.length > 0 ? t.cartN(String(cart.length)) : t.cart}
+          </Link>
           {/* Не Link: вместе с языком меняется <html lang>. */}
           <a href={`/${other}${path}`} lang={other} hrefLang={other}>
             {languageNames[other]}

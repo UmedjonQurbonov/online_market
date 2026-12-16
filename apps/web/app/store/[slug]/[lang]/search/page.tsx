@@ -21,7 +21,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 export default async function SearchPage(props: Props) {
-  const { store, lang, t } = await loadStore(props);
+  const { store, lang, t, cart } = await loadStore(props);
   const params = await props.searchParams;
   const query = parseListing(params, parseSearch(params));
   // Пустой запрос не ошибка: поле поиска есть в шапке.
@@ -34,6 +34,7 @@ export default async function SearchPage(props: Props) {
     <StoreShell
       store={store}
       lang={lang}
+      cart={cart}
       path={`/search${listingSearch(query)}`}
       search={query.search}
     >

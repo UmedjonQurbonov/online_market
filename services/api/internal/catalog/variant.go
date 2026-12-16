@@ -151,8 +151,10 @@ func loadVariantValues(ctx context.Context, q *queries.Queries, products []Produ
 		return fmt.Errorf("list variant values: %w", err)
 	}
 	for _, row := range rows {
-		v := variants[row.VariantID]
-		v.Values = append(v.Values, VariantValue{AttributeID: row.AttributeID, OptionID: row.OptionID})
+		// В корзине бывают не все варианты товара.
+		if v, ok := variants[row.VariantID]; ok {
+			v.Values = append(v.Values, VariantValue{AttributeID: row.AttributeID, OptionID: row.OptionID})
+		}
 	}
 	return nil
 }

@@ -27,7 +27,7 @@ export async function generateMetadata(
 
 /** Весь каталог или категория: страница категории использует её же. */
 export default async function CatalogPage(props: CatalogParams) {
-  const { store, lang, t, categories, category } = await loadCatalog(props);
+  const { store, lang, t, cart, categories, category } = await loadCatalog(props);
   const query = parseListing(await props.searchParams);
   const path = `/${lang}${catalogPath(category, lang)}`;
   const { category: segment } = await props.params;
@@ -46,6 +46,7 @@ export default async function CatalogPage(props: CatalogParams) {
     <StoreShell
       store={store}
       lang={lang}
+      cart={cart}
       path={catalogPath(category, other) + listingSearch(query)}
     >
       {category && (

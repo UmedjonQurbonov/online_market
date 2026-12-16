@@ -3061,11 +3061,14 @@ components:
     CartProduct:
       type: object
       additionalProperties: false
-      required: [id, name_ru, name_tg, sku, choices, image, unit, min_quantity, quantity_step, price, old_price]
+      required: [id, number, name_ru, name_tg, sku, choices, image, unit, min_quantity, quantity_step, price, old_price]
       properties:
         id:
           type: string
           format: uuid
+        number:
+          type: integer
+          description: Номер в адресе товара
         name_ru:
           type: string
         name_tg:
@@ -3717,8 +3720,12 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [sku, price, old_price, in_stock, option_ids]
+            required: [id, sku, price, old_price, in_stock, option_ids]
             properties:
+              id:
+                type: string
+                format: uuid
+                description: Его присылают в корзине
               sku:
                 type: string
               price:

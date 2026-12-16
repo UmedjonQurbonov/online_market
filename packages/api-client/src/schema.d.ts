@@ -1179,6 +1179,8 @@ export interface components {
         CartProduct: {
             /** Format: uuid */
             id: string;
+            /** @description Номер в адресе товара */
+            number: number;
             name_ru: string;
             /** @description Пусто, если перевода нет */
             name_tg: string;
@@ -1514,6 +1516,11 @@ export interface components {
             }[];
             /** @description Хотя бы один, в порядке продавца */
             variants: {
+                /**
+                 * Format: uuid
+                 * @description Его присылают в корзине
+                 */
+                id: string;
                 sku: string;
                 price: string;
                 old_price: string | null;

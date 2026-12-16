@@ -44,7 +44,8 @@ footer a {
 
 nav {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 0 24px;
 }
 
 .store-name {
@@ -293,6 +294,123 @@ s {
 .choice .sold-out {
   border-style: dashed;
   color: var(--muted);
+}
+
+.stepper {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.stepper[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.stepper button {
+  width: 44px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+}
+
+.stepper button:disabled {
+  color: var(--line);
+}
+
+.stepper input {
+  width: 72px;
+  padding: 10px 4px;
+  border: 0;
+  font: inherit;
+  text-align: center;
+}
+
+.stepper input:user-invalid {
+  color: var(--error);
+}
+
+.quantity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0 8px;
+}
+
+.quantity > button {
+  margin: 0;
+}
+
+@media (scripting: none) {
+  .stepper button {
+    display: none;
+  }
+}
+
+/* В корзине количество сохраняется само. */
+@media (scripting: enabled) {
+  .auto > button {
+    display: none;
+  }
+}
+
+.problem {
+  color: var(--error);
+}
+
+button.secondary {
+  margin: 0 0 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--accent);
+  background: none;
+  color: var(--accent);
+}
+
+button.link {
+  margin: 0;
+  padding: 10px 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.cart > li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cart .photo {
+  align-self: start;
+}
+
+.line-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+
+.line-actions .quantity {
+  margin: 0;
+}
+
+.line-total {
+  margin-left: auto;
+}
+
+.cart-total {
+  margin-top: 16px;
+  text-align: right;
+}
+
+.cart-total strong {
+  font-size: 22px;
 }
 
 .attributes {

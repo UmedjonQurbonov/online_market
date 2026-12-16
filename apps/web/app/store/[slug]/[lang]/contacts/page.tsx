@@ -10,11 +10,11 @@ export async function generateMetadata(props: StoreParams): Promise<Metadata> {
 }
 
 export default async function ContactsPage(props: StoreParams) {
-  const { store, lang, t } = await loadStore(props);
+  const { store, lang, t, cart } = await loadStore(props);
   const { phone, pickup, delivery } = store;
   const terms = delivery && localText(delivery.terms_ru, delivery.terms_tg, lang);
   return (
-    <StoreShell store={store} lang={lang} path="/contacts">
+    <StoreShell store={store} lang={lang} cart={cart} path="/contacts">
       <h1>{t.contacts}</h1>
       {!phone && !pickup && !delivery && <p>{t.noContacts}</p>}
       {phone && (

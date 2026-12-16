@@ -130,7 +130,7 @@ INSERT INTO product_attribute_values (
 -- name: ListSaleVariants :many
 -- Варианты, которые покупатель может купить. Просроченный резерв уже не
 -- занимает товар: его освободят перед созданием заказа (ADR-009).
-SELECT v.id, v.product_id, p.category_id, p.name_ru, p.name_tg, p.unit, p.min_quantity, p.quantity_step,
+SELECT v.id, v.product_id, p.number, p.category_id, p.name_ru, p.name_tg, p.unit, p.min_quantity, p.quantity_step,
        v.sku, v.price_minor, v.old_price_minor, v.currency_code,
        (coalesce(s.on_hand - s.reserved, 0) + coalesce((
            SELECT sum(r.quantity) FROM stock_reservations r
