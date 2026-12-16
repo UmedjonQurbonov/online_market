@@ -51,6 +51,7 @@ jobs:
       contents: read
       packages: write
     strategy:
+      fail-fast: false # сбой одного образа не отменяет остальные
       matrix:
         image: [web, api, caddy, backup]
     env:
@@ -63,4 +64,11 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
-          docker push "$IMAGE"
+          # На первую отправку в новый пакет реестр может ответить denied.
+          for attempt in 1 2 3; do
+            if output=$(docker push "$IMAGE" 2>&1); then exit 0; fi
+            echo "$output"
+            echo "::warning title=Push attempt $attempt::$(echo "$output" | tail -n 1)"
+            sleep 20
+          done
+          exit 1
