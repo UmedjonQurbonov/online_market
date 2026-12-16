@@ -30,6 +30,8 @@ const (
 	// ManageOrders - смотреть заказы и менять их статус. Отдельно от ViewStore:
 	// в заказах телефоны и адреса покупателей.
 	ManageOrders Permission = "orders.manage"
+	// ViewStats - смотреть показатели магазина. Данных покупателей в них нет.
+	ViewStats Permission = "stats.view"
 )
 
 // permissions перечисляет роли, которым разрешено действие. Чего здесь нет,
@@ -39,6 +41,7 @@ var permissions = map[Permission][]Role{
 	EditSettings: {Owner, Admin},
 	EditCatalog:  {Owner, Admin, CatalogManager},
 	ManageOrders: {Owner, Admin, Manager},
+	ViewStats:    {Owner, Admin, Manager, Analyst},
 }
 
 // Permissions возвращает все разрешения роли по алфавиту.

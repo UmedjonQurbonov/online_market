@@ -107,6 +107,8 @@ func NewRouter(d Deps) http.Handler {
 			r.Delete(products+"/{productId}/images/{imageId}", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteImage(d.Photos)))
 			r.Post(products+"/{productId}/images/{imageId}/main", inStore(d.StoreAdmin, store.EditCatalog, handleMakeImageMain(d.Photos)))
 
+			r.Get("/admin/stores/{storeId}/overview", inStore(d.StoreAdmin, store.ViewStats, handleGetOverview(d.Orders)))
+
 			const orders = "/admin/stores/{storeId}/orders"
 			r.Get(orders, inStore(d.StoreAdmin, store.ManageOrders, handleListOrders(d.Orders)))
 			r.Get(orders+"/{orderId}", inStore(d.StoreAdmin, store.ManageOrders, handleGetOrder(d.Orders)))

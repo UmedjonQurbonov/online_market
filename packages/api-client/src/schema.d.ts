@@ -655,6 +655,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/stores/{storeId}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Показатели магазина за период
+         * @description Дни считаются по времени Душанбе, сегодня - последний день периода. Данных покупателей в ответе нет.
+         */
+        get: operations["getOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/stores/{storeId}/orders": {
         parameters: {
             query?: never;
@@ -783,7 +803,35 @@ export interface components {
             published: boolean;
             /** @enum {string} */
             role: "owner" | "admin" | "manager" | "catalog_manager" | "analyst";
-            permissions: ("store.view" | "settings.edit" | "catalog.edit" | "orders.manage")[];
+            permissions: ("store.view" | "settings.edit" | "catalog.edit" | "orders.manage" | "stats.view")[];
+        };
+        Overview: {
+            /** @description Сколько заказов в каждом статусе */
+            statuses: {
+                new: number;
+                confirmed: number;
+                ready: number;
+                completed: number;
+                cancelled: number;
+            };
+            /**
+             * @description Сумма заказов с доставкой, без отменённых
+             * @example 1250.00
+             */
+            total: string;
+            /** @description Средний чек. null - заказов, кроме отменённых, не было */
+            average: string | null;
+            /** @enum {string} */
+            currency: "TJS";
+            /** @description До 5 товаров, которые были в наибольшем числе неотменённых заказов */
+            popular: {
+                /** Format: uuid */
+                id: string;
+                name_ru: string;
+                name_tg: string;
+                orders: number;
+                total: string;
+            }[];
         };
         Publication: {
             published: boolean;
@@ -4412,6 +4460,67 @@ export interface operations {
             };
             /** @description Остаток уже изменился (stock_changed) или новый меньше зарезервированного (stock_below_reserved) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOverview: {
+        parameters: {
+            query: {
+                days: 1 | 7 | 30;
+            };
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Показатели */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Другой период (invalid_request) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет либо пользователь в нём не состоит (not_found) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

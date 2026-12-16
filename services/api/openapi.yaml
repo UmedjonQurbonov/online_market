@@ -2166,6 +2166,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/overview:
+    get:
+      operationId: getOverview
+      summary: Показатели магазина за период
+      description: >-
+        Дни считаются по времени Душанбе, сегодня - последний день периода.
+        Данных покупателей в ответе нет.
+      security:
+        - internalKey: []
+          session: []
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: days
+          in: query
+          required: true
+          schema:
+            type: integer
+            enum: [1, 7, 30]
+      responses:
+        "200":
+          description: Показатели
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Overview"
+        "400":
+          description: Другой период (invalid_request)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет либо пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/stores/{storeId}/orders:
     parameters:
       - name: storeId
@@ -2585,7 +2640,58 @@ components:
           type: array
           items:
             type: string
-            enum: [store.view, settings.edit, catalog.edit, orders.manage]
+            enum: [store.view, settings.edit, catalog.edit, orders.manage, stats.view]
+    Overview:
+      type: object
+      additionalProperties: false
+      required: [statuses, total, average, currency, popular]
+      properties:
+        statuses:
+          type: object
+          description: Сколько заказов в каждом статусе
+          additionalProperties: false
+          required: [new, confirmed, ready, completed, cancelled]
+          properties:
+            new:
+              type: integer
+            confirmed:
+              type: integer
+            ready:
+              type: integer
+            completed:
+              type: integer
+            cancelled:
+              type: integer
+        total:
+          type: string
+          description: Сумма заказов с доставкой, без отменённых
+          example: "1250.00"
+        average:
+          type: string
+          nullable: true
+          description: Средний чек. null - заказов, кроме отменённых, не было
+        currency:
+          type: string
+          enum: [TJS]
+        popular:
+          type: array
+          description: До 5 товаров, которые были в наибольшем числе неотменённых заказов
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name_ru, name_tg, orders, total]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name_ru:
+                type: string
+              name_tg:
+                type: string
+              orders:
+                type: integer
+              total:
+                type: string
     Publication:
       type: object
       additionalProperties: false

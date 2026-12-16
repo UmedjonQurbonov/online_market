@@ -17,6 +17,11 @@ export function canSeeOrders(store: MyStore): boolean {
   return store.permissions.includes("orders.manage");
 }
 
+/** Показывать ли раздел «Обзор». Сами показатели защищает Go API. */
+export function canSeeStats(store: MyStore): boolean {
+  return store.permissions.includes("stats.view");
+}
+
 /** Магазины пользователя. Сбой API - исключение, а не пустой список. */
 export async function listMyStores(): Promise<MyStore[]> {
   const { data, error, response } = await serverApi().GET("/admin/stores", {

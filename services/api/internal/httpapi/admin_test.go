@@ -111,11 +111,11 @@ func TestRolesOnStoreSettings(t *testing.T) {
 		t.Run(role, func(t *testing.T) {
 			s.exec(t, "UPDATE stores SET name = slug")
 			token := s.member(t, s.a, role)
-			permissions := `["store.view"]`
+			permissions := `["stats.view","store.view"]`
 			if canEdit {
-				permissions = `["catalog.edit","orders.manage","settings.edit","store.view"]`
+				permissions = `["catalog.edit","orders.manage","settings.edit","stats.view","store.view"]`
 			} else if role == "manager" {
-				permissions = `["orders.manage","store.view"]`
+				permissions = `["orders.manage","stats.view","store.view"]`
 			} else if role == "catalog_manager" {
 				permissions = `["catalog.edit","store.view"]`
 			}

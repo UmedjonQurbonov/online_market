@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { getMessages } from "../../../../lib/language";
-import { canSeeOrders, type MyStore } from "../../../../lib/my-stores";
+import { canSeeOrders, canSeeStats, type MyStore } from "../../../../lib/my-stores";
 
 type Props = {
   store: MyStore;
-  section: "settings" | "categories" | "products" | "orders";
+  section: "overview" | "settings" | "categories" | "products" | "orders";
 };
 
 /** Название магазина и его разделы. */
@@ -20,6 +20,14 @@ export async function StoreHeader({ store, section }: Props) {
         <p className="message">{t.statuses[store.status]}</p>
       )}
       <nav className="sections">
+        {canSeeStats(store) && (
+          <Link
+            href={`/stores/${store.id}/overview`}
+            aria-current={current("overview")}
+          >
+            {t.overview}
+          </Link>
+        )}
         <Link
           href={`/stores/${store.id}`}
           aria-current={current("settings")}

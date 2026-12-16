@@ -178,3 +178,15 @@ func TestSum(t *testing.T) {
 		}
 	}
 }
+
+func TestAverage(t *testing.T) {
+	for _, c := range []struct {
+		sum      int64
+		count    int
+		expected int64
+	}{{0, 3, 0}, {10, 2, 5}, {1, 2, 1}, {1, 3, 0}, {2, 3, 1}, {3, 5, 1}, {2, 5, 0}, {7, 1, 7}} {
+		if got := Average(Amount{Minor: c.sum, Currency: TJS}, c.count); got != (Amount{Minor: c.expected, Currency: TJS}) {
+			t.Errorf("%d / %d = %v, expected %d", c.sum, c.count, got, c.expected)
+		}
+	}
+}

@@ -219,6 +219,17 @@ export const ru = {
     "Вернуть удалённый товар нельзя. Чтобы только скрыть его, выберите статус «В архиве».",
   deleteAttributeValues: (count: number) =>
     `Он заполнен у товаров: ${count}. Эти значения пропадут.`,
+  overview: "Обзор",
+  period: "Период",
+  periods: { 1: "Сегодня", 7: "7 дней", 30: "30 дней" },
+  ordersTotal: "Сумма заказов",
+  averageOrder: "Средний чек",
+  overviewHint:
+    "Сумма и средний чек - с доставкой и без отменённых заказов. Дни считаются по времени Душанбе.",
+  noOrdersInPeriod: "За это время заказов не было.",
+  ordersByStatus: "Заказы по статусам",
+  popularProducts: "Популярные товары",
+  inOrders: (count: number) => `заказов с этим товаром: ${count}`,
   orders: "Заказы",
   order: "Заказ",
   orderN: (n: number) => `Заказ №${n}`,

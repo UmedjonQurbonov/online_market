@@ -107,7 +107,7 @@ func CheckOldPrice(price, old Amount) error {
 }
 
 // LineTotal - стоимость строки заказа. Это единственное место, где сумма
-// округляется: половина дирама - вверх.
+// заказа округляется: половина дирама - вверх.
 func LineTotal(price Amount, q decimal.Decimal) (Amount, error) {
 	if !price.validPrice() {
 		return Amount{}, ErrInvalidPrice
@@ -120,6 +120,17 @@ func LineTotal(price Amount, q decimal.Decimal) (Amount, error) {
 		return Amount{}, ErrZeroTotal
 	}
 	return Amount{Minor: total, Currency: price.Currency}, nil
+}
+
+// Average - средняя из count сумм, которые вместе дают sum. Половина дирама
+// округляется вверх. sum не меньше нуля, count больше нуля.
+func Average(sum Amount, count int) Amount {
+	n := int64(count)
+	average := sum.Minor / n
+	if sum.Minor%n >= n-n/2 {
+		average++
+	}
+	return Amount{Minor: average, Currency: sum.Currency}
 }
 
 // Sum складывает уже округлённые суммы в валюте currency. Без сумм это ноль.
