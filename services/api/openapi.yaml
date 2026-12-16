@@ -135,6 +135,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /public/stores/{slug}/products/{number}:
+    get:
+      operationId: getPublicProduct
+      summary: Страница товара на витрине
+      security:
+        - internalKey: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: number
+          in: path
+          required: true
+          description: Номер товара в адресе
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Товар в продаже
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProduct"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Товара нет, он не продаётся, или нет такого магазина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /public/stores/{slug}/cart:
     post:
       operationId: quoteCart
@@ -3564,6 +3603,139 @@ components:
               to:
                 type: string
                 nullable: true
+    PublicProduct:
+      type: object
+      additionalProperties: false
+      required: [number, category, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step, currency, images, attributes, choices, variants]
+      properties:
+        number:
+          type: integer
+        category:
+          type: integer
+          description: Номер категории
+        name_ru:
+          type: string
+        name_tg:
+          type: string
+          description: Пусто, если перевода нет
+        description_ru:
+          type: string
+          description: Обычный текст с переносами строк, может быть пустым
+        description_tg:
+          type: string
+        unit:
+          type: string
+          enum: [piece, pack, set, pair, kg, g, m, m2, m3, l]
+        min_quantity:
+          type: string
+          description: Наименьшее количество в заказе
+        quantity_step:
+          type: string
+          description: Количество в заказе кратно шагу
+        currency:
+          type: string
+          enum: [TJS]
+        images:
+          type: array
+          description: Первая - главная
+          items:
+            $ref: "#/components/schemas/ProductImage"
+        attributes:
+          type: array
+          description: Заполненные характеристики с признаком "в карточке товара", по порядку
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, name_ru, name_tg, unit_ru, unit_tg, options, number, flag, text_ru, text_tg]
+            properties:
+              type:
+                type: string
+                enum: [text, number, boolean, select, multiselect]
+              name_ru:
+                type: string
+              name_tg:
+                type: string
+              unit_ru:
+                type: string
+              unit_tg:
+                type: string
+              options:
+                description: Выбранные у товара значения
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, name_ru, name_tg]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name_ru:
+                      type: string
+                    name_tg:
+                      type: string
+              number:
+                type: string
+                nullable: true
+              flag:
+                type: boolean
+                nullable: true
+              text_ru:
+                type: string
+              text_tg:
+                type: string
+        choices:
+          type: array
+          description: Чем отличаются варианты, например размер и цвет
+          items:
+            type: object
+            additionalProperties: false
+            required: [name_ru, name_tg, options]
+            properties:
+              name_ru:
+                type: string
+              name_tg:
+                type: string
+              options:
+                description: Только те, что есть у вариантов
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, name_ru, name_tg]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name_ru:
+                      type: string
+                    name_tg:
+                      type: string
+        variants:
+          type: array
+          description: Хотя бы один, в порядке продавца
+          items:
+            type: object
+            additionalProperties: false
+            required: [sku, price, old_price, in_stock, option_ids]
+            properties:
+              sku:
+                type: string
+              price:
+                type: string
+              old_price:
+                type: string
+                nullable: true
+              in_stock:
+                type: boolean
+                description: Можно купить сейчас хотя бы наименьшее количество
+              option_ids:
+                type: array
+                description: Значение каждого отличия в порядке choices, null - не указано
+                items:
+                  type: string
+                  format: uuid
+                  nullable: true
     PublicProductList:
       type: object
       additionalProperties: false

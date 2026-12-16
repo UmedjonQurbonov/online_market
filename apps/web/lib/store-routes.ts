@@ -2,9 +2,10 @@ import type { Lang } from "./i18n/lang";
 
 /**
  * Страницы витрины после языка. Новую страницу добавляйте и сюда. Текст после
- * номера категории может устареть, правильный адрес знает сама страница.
+ * номера категории или товара может устареть, правильный адрес знает сама страница.
  */
-const PAGES = /^(\/contacts|\/search|\/catalog(\/[1-9]\d{0,8}(-[\w-]*)?)?)?$/;
+const PAGES =
+  /^(\/contacts|\/search|\/catalog|\/(catalog|product)\/[1-9]\d{0,8}(-[\w-]*)?)?$/;
 
 export type StoreRoute =
   | { kind: "redirect"; path: string }

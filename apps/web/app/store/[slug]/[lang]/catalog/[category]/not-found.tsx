@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { parseLang } from "../../../../../../lib/i18n/lang";
 import { storeTexts } from "../../../../../../lib/i18n/store";
 
-/** Категории нет. Без JavaScript Next.js отдаёт только код 404. */
+/** Категории или товара нет. Без JavaScript Next.js отдаёт только код 404. */
 export default function CategoryNotFound() {
   const lang = parseLang(useParams().lang);
   const t = storeTexts[lang];

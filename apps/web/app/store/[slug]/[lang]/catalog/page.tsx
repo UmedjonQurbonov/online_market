@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import {
   listingBody,
@@ -13,7 +12,7 @@ import {
   searchProducts,
   subcategories,
 } from "../../../../../lib/store-catalog";
-import { CategoryLinks } from "../products";
+import { Breadcrumbs, CategoryLinks } from "../products";
 import { StoreShell } from "../shell";
 import { loadCatalog, type CatalogParams } from "./load";
 import { redirectToLastPage, Results } from "./results";
@@ -50,17 +49,7 @@ export default async function CatalogPage(props: CatalogParams) {
       path={catalogPath(category, other) + listingSearch(query)}
     >
       {category && (
-        <nav className="breadcrumbs">
-          {[null, ...parentsOf(categories, category)].map((item) => (
-            <Link
-              key={item?.number ?? 0}
-              href={`/${lang}${catalogPath(item, lang)}`}
-              prefetch={false}
-            >
-              {item ? localName(item, lang) : t.catalog}
-            </Link>
-          ))}
-        </nav>
+        <Breadcrumbs categories={parentsOf(categories, category)} lang={lang} />
       )}
       <h1>{category ? localName(category, lang) : t.catalog}</h1>
       <CategoryLinks

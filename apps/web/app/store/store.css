@@ -109,7 +109,7 @@ button,
 }
 
 .muted,
-.products s {
+s {
   color: var(--muted);
 }
 
@@ -173,9 +173,22 @@ button,
 }
 
 .products li {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Нажать можно на всю карточку. */
+.products a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.products a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .photo {
@@ -194,6 +207,120 @@ button,
 
 .catalog {
   margin-top: 16px;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.strip,
+.thumbs {
+  display: flex;
+  overflow-x: auto;
+}
+
+.strip {
+  position: relative;
+  gap: 8px;
+  border-radius: 8px;
+  scroll-snap-type: x mandatory;
+}
+
+.strip li {
+  flex: none;
+  width: 100%;
+  scroll-snap-align: start;
+}
+
+.thumbs {
+  gap: 8px;
+  margin-top: 8px;
+  padding: 4px;
+}
+
+.thumbs a {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.price strong {
+  font-size: 22px;
+}
+
+.choice {
+  display: block;
+  margin: 16px 0;
+}
+
+.choice ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.choice a {
+  display: block;
+  min-width: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+
+.choice a[aria-current] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+
+.choice .sold-out {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.attributes {
+  max-width: 640px;
+  margin: 0;
+}
+
+.attributes div {
+  display: flex;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.attributes dt,
+.attributes dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.attributes dt {
+  color: var(--muted);
+}
+
+.description {
+  max-width: 640px;
+  white-space: pre-line;
 }
 
 .filters summary {
@@ -277,6 +404,13 @@ legend {
 }
 
 @media (min-width: 800px) {
+  .product {
+    display: grid;
+    grid-template-columns: minmax(0, 500px) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+
   .catalog {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);

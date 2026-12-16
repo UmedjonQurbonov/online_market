@@ -403,4 +403,5 @@ func TestListingDatabaseError(t *testing.T) {
 	router := NewRouter(Deps{Stores: foundStore{}, Catalog: brokenCatalog{}, InternalKey: testInternalKey})
 	expect(t, post(t, router, listingPath, listingBody(nil)), 500, internalFailed)
 	expect(t, request(t, router, "GET", categoriesOfA), 500, internalFailed)
+	expect(t, request(t, router, "GET", publicProducts+"1"), 500, internalFailed)
 }

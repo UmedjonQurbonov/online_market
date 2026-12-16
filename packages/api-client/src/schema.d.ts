@@ -75,6 +75,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/stores/{slug}/products/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Страница товара на витрине */
+        get: operations["getPublicProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/stores/{slug}/cart": {
         parameters: {
             query?: never;
@@ -1443,6 +1460,69 @@ export interface components {
                 to?: string | null;
             }[];
         };
+        PublicProduct: {
+            number: number;
+            /** @description Номер категории */
+            category: number;
+            name_ru: string;
+            /** @description Пусто, если перевода нет */
+            name_tg: string;
+            /** @description Обычный текст с переносами строк, может быть пустым */
+            description_ru: string;
+            description_tg: string;
+            /** @enum {string} */
+            unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
+            /** @description Наименьшее количество в заказе */
+            min_quantity: string;
+            /** @description Количество в заказе кратно шагу */
+            quantity_step: string;
+            /** @enum {string} */
+            currency: "TJS";
+            /** @description Первая - главная */
+            images: components["schemas"]["ProductImage"][];
+            /** @description Заполненные характеристики с признаком "в карточке товара", по порядку */
+            attributes: {
+                /** @enum {string} */
+                type: "text" | "number" | "boolean" | "select" | "multiselect";
+                name_ru: string;
+                name_tg: string;
+                unit_ru: string;
+                unit_tg: string;
+                /** @description Выбранные у товара значения */
+                options: {
+                    /** Format: uuid */
+                    id: string;
+                    name_ru: string;
+                    name_tg: string;
+                }[];
+                number: string | null;
+                flag: boolean | null;
+                text_ru: string;
+                text_tg: string;
+            }[];
+            /** @description Чем отличаются варианты, например размер и цвет */
+            choices: {
+                name_ru: string;
+                name_tg: string;
+                /** @description Только те, что есть у вариантов */
+                options: {
+                    /** Format: uuid */
+                    id: string;
+                    name_ru: string;
+                    name_tg: string;
+                }[];
+            }[];
+            /** @description Хотя бы один, в порядке продавца */
+            variants: {
+                sku: string;
+                price: string;
+                old_price: string | null;
+                /** @description Можно купить сейчас хотя бы наименьшее количество */
+                in_stock: boolean;
+                /** @description Значение каждого отличия в порядке choices, null - не указано */
+                option_ids: (string | null)[];
+            }[];
+        };
         PublicProductList: {
             /** @description До 24 товаров */
             products: {
@@ -1704,6 +1784,49 @@ export interface operations {
             };
             401: components["responses"]["InvalidInternalKey"];
             /** @description Нет такой категории или магазина */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPublicProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                /** @description Номер товара в адресе */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Товар в продаже */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProduct"];
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Товара нет, он не продаётся, или нет такого магазина */
             404: {
                 headers: {
                     [name: string]: unknown;

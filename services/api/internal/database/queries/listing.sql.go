@@ -122,6 +122,18 @@ func (q *Queries) PriceRange(ctx context.Context, arg PriceRangeParams) (PriceRa
 	return i, err
 }
 
+const saleProductID = `-- name: SaleProductID :one
+SELECT id FROM products WHERE tenant_id = current_tenant_id() AND number = $1 AND status = 'active'
+`
+
+// Товар в продаже по номеру из адреса.
+func (q *Queries) SaleProductID(ctx context.Context, number int32) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, saleProductID, number)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const searchSimilar = `-- name: SearchSimilar :many
 WITH product_words AS MATERIALIZED (
     SELECT p.id, w.word

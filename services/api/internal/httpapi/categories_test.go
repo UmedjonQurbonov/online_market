@@ -248,6 +248,10 @@ func (brokenCatalog) DeleteAttribute(context.Context, pgtype.UUID, pgtype.UUID, 
 	return errors.New("secret details")
 }
 
+func (brokenCatalog) PublicProduct(context.Context, pgtype.UUID, int32) (catalog.PublicProduct, error) {
+	return catalog.PublicProduct{}, errors.New("connection refused")
+}
+
 func (brokenCatalog) PublicCategories(context.Context, pgtype.UUID) ([]catalog.PublicCategory, error) {
 	return nil, errors.New("secret details")
 }

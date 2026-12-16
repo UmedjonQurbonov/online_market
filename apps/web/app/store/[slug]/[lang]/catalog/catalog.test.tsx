@@ -109,7 +109,7 @@ async function html(segment?: string, options?: Options) {
 test("весь каталог: товары и только верхние разделы", async () => {
   const { page, sent } = await html();
   expect(sent).toMatchObject([{ category: null, sort: "new", page: 1 }]);
-  expect(page).toContain("Цемент &lt;М500&gt;");
+  expect(page).toContain('href="/ru/product/7-cement-m500">Цемент &lt;М500&gt;');
   expect(page).toContain("от 85,50 сом.</strong> / кг");
   expect(page).toContain("<s>99,00 сом.</s>");
   expect(page).toContain('src="/c.webp"');

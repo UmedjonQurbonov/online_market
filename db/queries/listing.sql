@@ -50,3 +50,7 @@ WITH product_words AS MATERIALIZED (
     HAVING count(*) = @words::integer
 )
 SELECT id FROM matched WHERE total >= best * @near_best::real ORDER BY total DESC, id DESC;
+
+-- name: SaleProductID :one
+-- Товар в продаже по номеру из адреса.
+SELECT id FROM products WHERE tenant_id = current_tenant_id() AND number = @number AND status = 'active';

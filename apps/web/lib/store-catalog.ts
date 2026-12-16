@@ -8,6 +8,7 @@ import { numberedSlug } from "./slug";
 
 export type PublicCategory =
   components["schemas"]["PublicCategoryList"]["categories"][number];
+export type PublicProduct = components["schemas"]["PublicProduct"];
 export type ProductList = components["schemas"]["PublicProductList"];
 
 /** Все категории опубликованного магазина. */
@@ -40,6 +41,27 @@ export async function searchProducts(
   if (error && response.status === 400) return "invalid";
   if (!data) throw new Error(`Search products: HTTP ${response.status}`);
   return data;
+}
+
+/** Товар в продаже. null - его нет, он снят с продажи или магазин закрыт. */
+export const getPublicProduct = cache(
+  async (slug: string, number: number): Promise<PublicProduct | null> => {
+    const { data, response } = await serverApi().GET(
+      "/public/stores/{slug}/products/{number}",
+      { params: { path: { slug, number } }, ...requestOptions() },
+    );
+    if (response.status === 404) return null;
+    if (!data) throw new Error(`Get public product: HTTP ${response.status}`);
+    return data;
+  },
+);
+
+/** Адрес товара после языка. */
+export function productPath(
+  product: { number: number; name_ru: string; name_tg: string },
+  lang: Lang,
+): string {
+  return `/product/${numberedSlug(product.number, localName(product, lang))}`;
 }
 
 /** Адрес категории после языка. null - весь каталог. */

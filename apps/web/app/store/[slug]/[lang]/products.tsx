@@ -5,12 +5,12 @@ import { localName } from "../../../../lib/names";
 import { showPrice } from "../../../../lib/product-types";
 import {
   catalogPath,
+  productPath,
   type ProductList,
   type PublicCategory,
 } from "../../../../lib/store-catalog";
 
 /** Карточки товаров. */
-// TODO(stage-7): ссылки на страницы товаров (7.6).
 export function ProductGrid({
   products,
   lang,
@@ -32,7 +32,9 @@ export function ProductGrid({
                 <img src={product.image.card} alt="" loading="lazy" />
               )}
             </span>
-            <span>{localName(product, lang)}</span>
+            <Link href={`/${lang}${productPath(product, lang)}`} prefetch={false}>
+              {localName(product, lang)}
+            </Link>
             <span>
               <strong>
                 {product.several_prices ? t.priceFrom(price) : price}
@@ -50,6 +52,29 @@ export function ProductGrid({
         );
       })}
     </ul>
+  );
+}
+
+/** Путь от каталога до страницы. categories - начиная с верхней. */
+export function Breadcrumbs({
+  categories,
+  lang,
+}: {
+  categories: PublicCategory[];
+  lang: Lang;
+}) {
+  return (
+    <nav className="breadcrumbs">
+      {[null, ...categories].map((category) => (
+        <Link
+          key={category?.number ?? 0}
+          href={`/${lang}${catalogPath(category, lang)}`}
+          prefetch={false}
+        >
+          {category ? localName(category, lang) : storeTexts[lang].catalog}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

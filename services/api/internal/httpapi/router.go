@@ -49,6 +49,7 @@ func NewRouter(d Deps) http.Handler {
 		r.Get("/public/stores/{slug}", inPublicStore(d.Stores, handlePublicStore(d.StoreAdmin)))
 		r.Get("/public/stores/{slug}/categories", inPublicStore(d.Stores, handlePublicCategories(d.Catalog)))
 		r.Post("/public/stores/{slug}/products/search", inPublicStore(d.Stores, handleListing(d.Catalog, d.Photos)))
+		r.Get("/public/stores/{slug}/products/{number}", inPublicStore(d.Stores, handlePublicProduct(d.Catalog, d.Photos)))
 		r.Post("/public/stores/{slug}/cart", inPublicStore(d.Stores, handleQuoteCart(d.Orders, d.Photos)))
 		r.Post("/public/stores/{slug}/orders", inPublicStore(d.Stores, handleCreateOrder(d.Orders, d.Photos)))
 		// Не через inPublicStore: страница статуса работает и у заблокированного магазина.
