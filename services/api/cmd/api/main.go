@@ -103,8 +103,16 @@ func run() error {
 	// Одновременно обрабатываются 2 фото: каждое занимает до ~170 МБ памяти (ADR-008).
 	images := photos.NewService(db, storage, imageproc.NewProcessor(2))
 
+	var bot *telegram.Client
+	if cfg.TelegramToken != "" {
+		bot = telegram.NewClient(cfg.TelegramToken, cfg.TelegramAPI)
+	}
+	notices := telegram.NewService(db, bot, cfg.AdminURL)
+
 	sender := otp.SMS(sms.Fake{Out: os.Stdout}) // только в разработке, см. config.Load
 	switch {
+	case cfg.TelegramCodes:
+		sender = notices
 	case cfg.WhatsApp != nil:
 		sender = whatsapp.NewClient(*cfg.WhatsApp, whatsapp.APIURL)
 	case cfg.Oson != nil:
@@ -117,11 +125,9 @@ func run() error {
 		PerDay:         cfg.OTPMaxPerDay,
 	})
 
-	var bot *telegram.Client
-	if cfg.TelegramToken != "" {
-		bot = telegram.NewClient(cfg.TelegramToken, cfg.TelegramAPI)
+	if cfg.TelegramCodes {
+		notices.EnableCodes(codes)
 	}
-	notices := telegram.NewService(db, bot, cfg.AdminURL)
 
 	events := outbox.NewWorker(db, map[outbox.Kind]outbox.Handler{
 		outbox.OrderCreated:   notices.HandleOrderCreated,

@@ -123,6 +123,37 @@ func (q *Queries) RecordOTPSend(ctx context.Context, arg RecordOTPSendParams) er
 	return err
 }
 
+const replaceActiveOTP = `-- name: ReplaceActiveOTP :execrows
+UPDATE otp_codes
+SET code_hmac = $1, expires_at = now() + $2::interval
+WHERE phone = $3
+  AND consumed_at IS NULL
+  AND expires_at > now()
+  AND attempts < $4
+`
+
+type ReplaceActiveOTPParams struct {
+	CodeHmac    []byte
+	Ttl         pgtype.Interval
+	Phone       string
+	MaxAttempts int32
+}
+
+// Новый код вместо действующего. Попытки не обнуляются: иначе повтор отправки
+// позволял бы подбирать дальше. 0 строк - действующего кода нет.
+func (q *Queries) ReplaceActiveOTP(ctx context.Context, arg ReplaceActiveOTPParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replaceActiveOTP,
+		arg.CodeHmac,
+		arg.Ttl,
+		arg.Phone,
+		arg.MaxAttempts,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const saveOTP = `-- name: SaveOTP :exec
 INSERT INTO otp_codes (phone, code_hmac, expires_at)
 VALUES ($1, $2, now() + $3::interval)

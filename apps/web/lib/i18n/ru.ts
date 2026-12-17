@@ -4,9 +4,14 @@ export const ru = {
   getCode: "Получить код",
   number: "Номер",
   change: "Изменить",
-  code: "Код из SMS",
-  codeWhatsApp: "Код из WhatsApp",
+  codeFrom: {
+    sms: "Код из SMS",
+    whatsapp: "Код из WhatsApp",
+    telegram: "Код из Telegram",
+  },
   whatsAppHint: "Код придёт в WhatsApp. Нужен WhatsApp на этом номере.",
+  telegramCodeHint:
+    "Код придёт в Telegram. В первый раз откройте нашего бота, нажмите «Старт» и поделитесь номером.",
   enter: "Войти",
   resend: "Отправить код ещё раз",
   loginErrors: {

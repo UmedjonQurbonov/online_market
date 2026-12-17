@@ -18,6 +18,7 @@ type Telegram interface {
 	Connection(ctx context.Context, userID, storeID pgtype.UUID) (telegram.Connection, error)
 	Connect(ctx context.Context, userID, storeID pgtype.UUID, lang string) (string, error)
 	Disconnect(ctx context.Context, userID, storeID pgtype.UUID) error
+	BotURL(ctx context.Context) (string, error)
 }
 
 type telegramResponse struct {
@@ -49,6 +50,18 @@ type telegramLinkRequest struct {
 
 type telegramLinkResponse struct {
 	URL string `json:"url"`
+}
+
+// handleLoginBot отдаёт ссылку на бота, который присылает коды входа.
+func handleLoginBot(t Telegram) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		url, err := t.BotURL(r.Context())
+		if err != nil {
+			writeTelegramError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, telegramLinkResponse{URL: url})
+	}
 }
 
 func handleConnectTelegram(t Telegram) storeHandler {

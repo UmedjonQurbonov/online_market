@@ -24,3 +24,28 @@ test.each([
   const page = renderToStaticMarkup(await LoginPage());
   expect(page.includes("Код придёт в WhatsApp")).toBe(shown);
 });
+
+test("при telegram страница ведёт в бота, а без ответа Telegram остаётся рабочей", async () => {
+  vi.stubEnv("SMS_PROVIDER", "telegram");
+  const url = "https://t.me/market_bot?start=login";
+  await startApi((req, res) => {
+    if (req.url === "/auth/telegram") {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ url }));
+    } else {
+      res.writeHead(401).end();
+    }
+  });
+  const page = renderToStaticMarkup(await LoginPage());
+  expect(page).toContain("Код придёт в Telegram");
+  expect(page).toContain(`href="${url}"`);
+
+  await stopApi();
+  await startApi((_, res) => res.writeHead(503).end());
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const offline = renderToStaticMarkup(await LoginPage());
+  expect(errors).toHaveBeenCalled();
+  errors.mockRestore();
+  expect(offline).toContain("Код придёт в Telegram");
+  expect(offline).not.toContain("t.me");
+});

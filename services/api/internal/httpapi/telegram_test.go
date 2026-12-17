@@ -27,6 +27,7 @@ type fakeBot struct {
 	mu      sync.Mutex
 	updates []string // сообщения боту, номер - место в списке
 	sent    []string // "чат текст"
+	buttons []string // reply_markup тех же сообщений, в порядке отправки
 	// failures - ответы вместо отправки, по одному на вызов sendMessage.
 	failures []string
 }
@@ -39,9 +40,10 @@ func (b *fakeBot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Offset int    `json:"offset"`
-		ChatID int64  `json:"chat_id"`
-		Text   string `json:"text"`
+		Offset int             `json:"offset"`
+		ChatID int64           `json:"chat_id"`
+		Text   string          `json:"text"`
+		Markup json.RawMessage `json:"reply_markup"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	b.mu.Lock()
@@ -65,6 +67,7 @@ func (b *fakeBot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		b.sent = append(b.sent, fmt.Sprint(body.ChatID)+" "+body.Text)
+		b.buttons = append(b.buttons, string(body.Markup))
 		fmt.Fprint(w, `{"ok":true,"result":{}}`)
 	}
 }
@@ -378,6 +381,7 @@ func TestTelegramUnavailable(t *testing.T) {
 			Telegram: telegram.NewService(s.db.App, client, ""), InternalKey: testInternalKey})
 		expect(t, s.call(t, owner, "GET", telegramPath(s.a), ""), 200, strings.Replace(disconnected, "true", fmt.Sprint(name == "down"), 1))
 		expect(t, s.call(t, owner, "POST", telegramPath(s.a), `{"lang":"ru"}`), 503, `{"code":"telegram_unavailable"}`)
+		expect(t, authorized(t, s.router, "GET", "/auth/telegram", "", ""), 503, `{"code":"telegram_unavailable"}`)
 	}
 	finish, err := telegram.NewService(s.db.App, nil, "").HandleOrderCreated(t.Context(), outbox.Event{Payload: []byte(`{}`)})
 	if finish != nil || err != nil {

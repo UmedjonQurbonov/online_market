@@ -247,6 +247,17 @@ func settingsOf(values map[string]string, name, value string) map[string]string 
 	return changed
 }
 
+func TestTelegramCodes(t *testing.T) {
+	values := s3(map[string]string{"SMS_PROVIDER": "telegram", "TELEGRAM_BOT_TOKEN": "123456:AbCdEfGhIjKlMnOpQrStUvWx-_", "ADMIN_URL": "https://app.test"})
+	if cfg, err := Load(settings(values)); err != nil || !cfg.TelegramCodes || cfg.Oson != nil || cfg.WhatsApp != nil {
+		t.Errorf("config = %+v, %v", cfg, err)
+	}
+	_, err := Load(settings(settingsOf(values, "TELEGRAM_BOT_TOKEN", "")))
+	if err == nil || !strings.Contains(err.Error(), "TELEGRAM_BOT_TOKEN") {
+		t.Errorf("no token: %v", err)
+	}
+}
+
 func TestWhatsApp(t *testing.T) {
 	cfg, err := Load(settings(s3(whatsApp)))
 	want := whatsapp.Settings{PhoneID: "1055", Token: "wa-secret", Template: "login_code"}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { codesInWhatsApp } from "../../../../lib/code-channel";
+import { codeChannel } from "../../../../lib/code-channel";
 import { getMessages } from "../../../../lib/language";
 import { getSession } from "../../../../lib/session";
 import { Icon } from "../../../icons";
@@ -33,7 +33,7 @@ export default async function PlatformLoginPage() {
         <LoginForm
           login={platformLogin}
           page="/platform/login"
-          whatsApp={codesInWhatsApp()}
+          channel={await codeChannel()}
           withAppCode
         />
       </section>

@@ -232,6 +232,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ссылка на бота, который присылает коды входа
+         * @description Коды приходят в Telegram, если SMS_PROVIDER=telegram. Человек один раз открывает бота и делится номером.
+         */
+        get: operations["getLoginBot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/otp/verify": {
         parameters: {
             query?: never;
@@ -890,6 +910,10 @@ export interface components {
             name: string;
             /** Format: date-time */
             connected_at: string | null;
+        };
+        LoginBot: {
+            /** @description Общая для всех ссылка на бота */
+            url: string;
         };
         TelegramLink: {
             /** @description Это секрет. Кто откроет ссылку первым, тот и будет получать уведомления */
@@ -2539,6 +2563,45 @@ export interface operations {
                 };
             };
             /** @description Код не отправлен, провайдер не принял сообщение или исчерпан дневной лимит платформы (sms_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLoginBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ссылка на бота */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginBot"];
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Коды приходят не в Telegram, или он не отвечает (telegram_unavailable) */
             503: {
                 headers: {
                     [name: string]: unknown;

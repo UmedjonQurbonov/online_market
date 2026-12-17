@@ -62,3 +62,13 @@ DELETE FROM otp_sends WHERE created_at <= now() - @period::interval;
 
 -- name: DeleteExpiredOTPs :exec
 DELETE FROM otp_codes WHERE expires_at <= now();
+
+-- name: ReplaceActiveOTP :execrows
+-- Новый код вместо действующего. Попытки не обнуляются: иначе повтор отправки
+-- позволял бы подбирать дальше. 0 строк - действующего кода нет.
+UPDATE otp_codes
+SET code_hmac = @code_hmac, expires_at = now() + @ttl::interval
+WHERE phone = @phone
+  AND consumed_at IS NULL
+  AND expires_at > now()
+  AND attempts < @max_attempts;

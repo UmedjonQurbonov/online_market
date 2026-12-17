@@ -7,10 +7,15 @@ export const tg: Messages = {
   getCode: "Гирифтани рамз",
   number: "Рақам",
   change: "Иваз кардан",
-  code: "Рамз аз SMS",
-  codeWhatsApp: "Рамз аз WhatsApp",
+  codeFrom: {
+    sms: "Рамз аз SMS",
+    whatsapp: "Рамз аз WhatsApp",
+    telegram: "Рамз аз Telegram",
+  },
   whatsAppHint:
     "Рамз ба WhatsApp бо забони русӣ меояд. Дар ин рақам бояд WhatsApp бошад.",
+  telegramCodeHint:
+    "Рамз ба Telegram меояд. Бори аввал боти моро кушоед, «Старт»-ро пахш кунед ва рақаматонро фиристед.",
   enter: "Даромадан",
   resend: "Рамзро аз нав фиристодан",
   loginErrors: {

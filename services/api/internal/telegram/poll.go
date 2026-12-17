@@ -80,7 +80,14 @@ func (s *Service) receive(ctx context.Context, u update) error {
 	if u.Message == nil || u.Message.Chat.Type != "private" {
 		return nil
 	}
-	answer := help
+	if u.Message.Contact != nil && s.codes != nil {
+		return s.acceptContact(ctx, u.Message.Chat.ID, u.Message.From.ID, *u.Message.Contact)
+	}
+	answer, buttons := help, markup(nil)
+	// Недействующей ссылке из админки отвечает help, остальным - просьба о номере.
+	if s.codes != nil && (u.Message.Text == "/start "+loginStart || !strings.HasPrefix(u.Message.Text, "/start ")) {
+		answer, buttons = sharePhone, phoneButton()
+	}
 	if token, ok := strings.CutPrefix(u.Message.Text, "/start "); ok {
 		from := u.Message.From
 		connected, err := s.accept(ctx, strings.TrimSpace(token), u.Message.Chat.ID, displayName(from.FirstName, from.LastName, from.Username))
@@ -91,10 +98,16 @@ func (s *Service) receive(ctx context.Context, u update) error {
 			answer = connected
 		}
 	}
-	if err := s.bot.send(ctx, u.Message.Chat.ID, answer); err != nil {
-		slog.Warn("telegram: answer", "error", err) // подключение уже записано
-	}
+	s.answer(ctx, u.Message.Chat.ID, answer, buttons)
 	return nil
+}
+
+// answer отвечает в чат. Сбой не мешает принимать следующие сообщения: всё
+// важное к этому моменту записано.
+func (s *Service) answer(ctx context.Context, chatID int64, text string, buttons markup) {
+	if err := s.bot.send(ctx, chatID, text, buttons); err != nil {
+		slog.Warn("telegram: answer", "error", err)
+	}
 }
 
 // accept гасит токен и подключает чат. Возвращает ответ бота или пустую строку,

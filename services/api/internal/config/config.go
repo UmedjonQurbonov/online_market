@@ -35,10 +35,13 @@ type Config struct {
 	Oson *sms.OsonSettings
 	// WhatsApp - отправка кодов через WhatsApp вместо SMS. nil - не используется.
 	WhatsApp *whatsapp.Settings
+	// TelegramCodes - отправка кодов через бота вместо SMS.
+	TelegramCodes bool
 	// SMSMinBalance - остаток на счёте OsonSMS в сомони, ниже которого API
 	// сообщает об ошибке: без SMS никто не войдёт.
 	SMSMinBalance int32
-	// TelegramToken - токен бота для уведомлений о заказах. Пусто - они выключены.
+	// TelegramToken - токен бота: уведомления о заказах и, если включены, коды
+	// входа. Пусто - бота нет.
 	TelegramToken string
 	// TelegramAPI - адрес Bot API, другой только в разработке.
 	TelegramAPI string
@@ -180,8 +183,13 @@ func smsSettings(cfg *Config, getenv func(string) string, production bool) error
 			return errors.New("WHATSAPP_TEMPLATE is not set")
 		}
 		cfg.WhatsApp = &settings
+	case "telegram":
+		if getenv("TELEGRAM_BOT_TOKEN") == "" {
+			return errors.New("SMS_PROVIDER=telegram needs TELEGRAM_BOT_TOKEN (see @BotFather)")
+		}
+		cfg.TelegramCodes = true
 	default:
-		return fmt.Errorf("SMS_PROVIDER must be fake, oson or whatsapp, got %q", provider)
+		return fmt.Errorf("SMS_PROVIDER must be fake, oson, whatsapp or telegram, got %q", provider)
 	}
 	var err error
 	cfg.SMSMinBalance, err = limit(getenv, "SMS_MIN_BALANCE", 50)

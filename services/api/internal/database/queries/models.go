@@ -316,6 +316,12 @@ type TelegramLink struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type TelegramPhone struct {
+	Phone     string
+	ChatID    int64
+	CreatedAt pgtype.Timestamptz
+}
+
 type TelegramToken struct {
 	TokenHash []byte
 	TenantID  pgtype.UUID

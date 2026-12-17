@@ -58,6 +58,7 @@ func NewRouter(d Deps) http.Handler {
 		r.Get("/files/stores/{storeId}/products/{productId}/{imageId}/{file}", handleFile(d.Files, productFile))
 		r.Get("/files/stores/{storeId}/logo/{imageId}/{file}", handleFile(d.Files, logoFile))
 		r.Post("/auth/otp", handleSendOTP(d.OTP))
+		r.Get("/auth/telegram", handleLoginBot(d.Telegram))
 		r.Post("/auth/otp/verify", handleVerifyOTP(d.OTP, d.Sessions))
 		r.Post("/platform/login", handlePlatformLogin(d.Platform))
 

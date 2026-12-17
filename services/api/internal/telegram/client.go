@@ -1,5 +1,5 @@
-// Package telegram присылает сотрудникам уведомления о заказах и подключает к
-// ним через бота (ADR-012).
+// Package telegram присылает сотрудникам уведомления о заказах (ADR-012) и коды
+// входа (ADR-014). К тому и другому подключает через бота.
 package telegram
 
 import (
@@ -73,10 +73,21 @@ func (c *Client) username(ctx context.Context) (string, error) {
 }
 
 // send отправляет текст без разметки: имя магазина не нужно экранировать.
-func (c *Client) send(ctx context.Context, chatID int64, text string) error {
-	return c.call(ctx, callTimeout, "sendMessage", map[string]any{
+// Кнопок может не быть (nil).
+func (c *Client) send(ctx context.Context, chatID int64, text string, buttons markup) error {
+	params := map[string]any{
 		"chat_id": chatID, "text": text, "link_preview_options": map[string]bool{"is_disabled": true},
-	}, nil)
+	}
+	if buttons != nil {
+		params["reply_markup"] = buttons
+	}
+	return c.call(ctx, callTimeout, "sendMessage", params, nil)
+}
+
+// contact - номер, которым поделились кнопкой или из записной книжки.
+type contact struct {
+	Phone  string `json:"phone_number"`
+	UserID int64  `json:"user_id"` // чей это номер
 }
 
 type update struct {
@@ -87,7 +98,9 @@ type update struct {
 			ID   int64  `json:"id"`
 			Type string `json:"type"`
 		} `json:"chat"`
-		From struct {
+		Contact *contact `json:"contact"`
+		From    struct {
+			ID        int64  `json:"id"`
 			FirstName string `json:"first_name"`
 			LastName  string `json:"last_name"`
 			Username  string `json:"username"`

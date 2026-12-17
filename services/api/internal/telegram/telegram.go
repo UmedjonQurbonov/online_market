@@ -34,8 +34,9 @@ var (
 	ErrInvalidLang = errors.New("telegram: invalid language")
 )
 
-// Database - доступ к магазинам и поиск токена подключения.
+// Database - доступ к магазинам, подключённым номерам и поиск токена подключения.
 type Database interface {
+	WithPlatformTx(ctx context.Context, fn func(q *queries.Queries) error) error
 	WithTenantTx(ctx context.Context, tenantID pgtype.UUID, fn func(tx pgx.Tx) error) error
 	FindTelegramToken(ctx context.Context, tokenHash [sha256.Size]byte) (pgtype.UUID, error)
 }
@@ -46,6 +47,7 @@ type Service struct {
 	bot      *Client // nil: бот не настроен, уведомления выключены
 	adminURL string  // адрес админки без / в конце
 	name     atomic.Pointer[string]
+	codes    Codes // nil: коды входа приходят не в Telegram
 }
 
 // NewService создаёт сервис.
@@ -88,27 +90,35 @@ func (s *Service) Connect(ctx context.Context, userID, storeID pgtype.UUID, lang
 	if s.bot == nil {
 		return "", ErrUnavailable
 	}
-	name := s.name.Load()
-	if name == nil {
-		found, err := s.bot.username(ctx)
-		if err != nil {
-			slog.Warn("telegram: get bot name", "error", err)
-			return "", ErrUnavailable
-		}
-		name = &found
-		s.name.Store(name)
+	name, err := s.username(ctx)
+	if err != nil {
+		return "", err
 	}
 	raw := make([]byte, sha256.Size)
 	rand.Read(raw) // не возвращает ошибку: при сбое программа завершается
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	hash := sha256.Sum256([]byte(token))
-	err := s.inStore(ctx, storeID, func(q *queries.Queries) error {
+	err = s.inStore(ctx, storeID, func(q *queries.Queries) error {
 		return q.CreateTelegramToken(ctx, queries.CreateTelegramTokenParams{TokenHash: hash[:], UserID: userID, Lang: lang})
 	})
 	if err != nil {
 		return "", fmt.Errorf("create telegram token: %w", err)
 	}
-	return "https://t.me/" + *name + "?start=" + token, nil
+	return "https://t.me/" + name + "?start=" + token, nil
+}
+
+// username возвращает имя бота. Telegram спрашивает один раз.
+func (s *Service) username(ctx context.Context) (string, error) {
+	if name := s.name.Load(); name != nil {
+		return *name, nil
+	}
+	found, err := s.bot.username(ctx)
+	if err != nil {
+		slog.Warn("telegram: get bot name", "error", err)
+		return "", ErrUnavailable
+	}
+	s.name.Store(&found)
+	return found, nil
 }
 
 // Disconnect отключает уведомления. Повторный вызов ничего не меняет.
@@ -186,7 +196,7 @@ func (s *Service) HandleOrderMessage(ctx context.Context, event outbox.Event) (o
 		return nil, nil
 	}
 	url := fmt.Sprintf("%s/stores/%s/orders/%s", s.adminURL, event.StoreID, payload.OrderID)
-	err = s.bot.send(ctx, link.ChatID, orderText(texts[link.Lang], notice, url))
+	err = s.bot.send(ctx, link.ChatID, orderText(texts[link.Lang], notice, url), nil)
 	var failure *apiError
 	if !errors.As(err, &failure) {
 		return nil, err

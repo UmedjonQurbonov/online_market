@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import type { CodeChannel } from "../../../lib/code-channel";
 import { formatWait } from "../../../lib/i18n";
 import { useMessages } from "../../../lib/i18n/provider";
 import type { LoginState } from "../../../lib/login";
@@ -9,13 +10,17 @@ type Props = {
   login: (previous: LoginState, form: FormData) => Promise<LoginState>;
   /** Адрес страницы входа, чтобы начать заново. */
   page: string;
-  /** Коды приходят в WhatsApp, а не в SMS. */
-  whatsApp: boolean;
+  channel: CodeChannel;
   /** Вход супер-админа: нужен ещё и код приложения-аутентификатора. */
   withAppCode?: boolean;
 };
 
-export function LoginForm({ login, page, whatsApp, withAppCode = false }: Props) {
+export function LoginForm({
+  login,
+  page,
+  channel,
+  withAppCode = false,
+}: Props) {
   const t = useMessages();
   const [state, action, pending] = useActionState(login, {
     step: "phone",
@@ -28,6 +33,20 @@ export function LoginForm({ login, page, whatsApp, withAppCode = false }: Props)
           ? t.invalidTwoCodes
           : t.loginErrors[state.error])}
       {state.waitSeconds && t.waitForCode(formatWait(t, state.waitSeconds))}
+    </p>
+  );
+
+  const hint = channel.kind !== "sms" && (
+    <p id="code-hint" className="hint">
+      {channel.kind === "whatsapp" ? t.whatsAppHint : t.telegramCodeHint}
+      {channel.kind === "telegram" && channel.botUrl && (
+        <>
+          {" "}
+          <a href={channel.botUrl} target="_blank" rel="noreferrer">
+            {t.telegramOpen}
+          </a>
+        </>
+      )}
     </p>
   );
 
@@ -46,13 +65,9 @@ export function LoginForm({ login, page, whatsApp, withAppCode = false }: Props)
           maxLength={30}
           required
           autoFocus
-          aria-describedby={whatsApp ? "phone-hint" : undefined}
+          aria-describedby={hint ? "code-hint" : undefined}
         />
-        {whatsApp && (
-          <p id="phone-hint" className="hint">
-            {t.whatsAppHint}
-          </p>
-        )}
+        {hint}
         {message}
         <button name="intent" value="send" disabled={pending}>
           {t.getCode}
@@ -68,7 +83,7 @@ export function LoginForm({ login, page, whatsApp, withAppCode = false }: Props)
       <p>
         {t.number}: <b>{state.phone}</b>. <a href={page}>{t.change}</a>
       </p>
-      <label htmlFor="code">{whatsApp ? t.codeWhatsApp : t.code}</label>
+      <label htmlFor="code">{t.codeFrom[channel.kind]}</label>
       <input
         id="code"
         name="code"
@@ -77,7 +92,10 @@ export function LoginForm({ login, page, whatsApp, withAppCode = false }: Props)
         maxLength={10}
         required
         autoFocus
+        aria-describedby={channel.kind === "telegram" ? "code-hint" : undefined}
       />
+      {/* Бот пришлёт код, как только человек поделится номером. */}
+      {channel.kind === "telegram" && hint}
       {withAppCode && (
         <>
           <label htmlFor="totp">{t.appCode}</label>

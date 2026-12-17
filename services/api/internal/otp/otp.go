@@ -94,11 +94,10 @@ func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix, 
 	if texts[lang] == "" {
 		return fmt.Errorf("otp: unknown language %q", lang)
 	}
-	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	code, err := newCode()
 	if err != nil {
-		return fmt.Errorf("generate otp: %w", err)
+		return err
 	}
-	code := fmt.Sprintf("%06d", n)
 	err = s.store.WithPlatformTx(ctx, func(q *queries.Queries) error {
 		// Между проверкой лимитов и записью не вмешается другая отправка.
 		if err := q.LockOTPSends(ctx); err != nil {
@@ -113,6 +112,42 @@ func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix, 
 		return err
 	}
 	// Код уходит после фиксации: провайдер не должен задерживать другие отправки.
+	return s.deliver(ctx, phone, code, lang)
+}
+
+// Resend отправляет новый код вместо действующего, если его запрашивали. Нужен
+// каналу, который узнал адрес человека уже после запроса (ADR-014). В лимиты не
+// входит: запрос уже учтён, а попытки ввода не обнуляются.
+func (s *Service) Resend(ctx context.Context, phone string) error {
+	code, err := newCode()
+	if err != nil {
+		return err
+	}
+	var replaced int64
+	err = s.store.WithPlatformTx(ctx, func(q *queries.Queries) (err error) {
+		replaced, err = q.ReplaceActiveOTP(ctx, queries.ReplaceActiveOTPParams{
+			Phone: phone, CodeHmac: s.hash(phone, code), Ttl: interval(TTL), MaxAttempts: MaxAttempts,
+		})
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("replace otp: %w", err)
+	}
+	if replaced == 0 {
+		return nil
+	}
+	return s.deliver(ctx, phone, code, Russian)
+}
+
+func newCode() (string, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		return "", fmt.Errorf("generate otp: %w", err)
+	}
+	return fmt.Sprintf("%06d", n), nil
+}
+
+func (s *Service) deliver(ctx context.Context, phone, code string, lang Lang) error {
 	if err := s.sender.SendCode(ctx, phone, code, lang); err != nil {
 		// Ошибка провайдера может содержать адрес запроса с номером и кодом,
 		// поэтому в лог идёт только её текст без них.
