@@ -67,6 +67,8 @@ test.each([
   ["/ru/search/a", "", "ru"],
   ["/ru/cart/a", "", "ru"],
   ["/ru/product", "", "ru"],
+  ["/product", "", "ru"],
+  ["/product/cement", "", "ru"],
   ["/ru/product/cement", "", "ru"],
   ["/ru/catalog/12-a/b", "", "ru"],
   ["/ru/catalog/12-..%2fcontacts", "", "ru"],
@@ -86,6 +88,8 @@ test.each([
   ["/", "", "/ru"],
   ["/", "lang=tg", "/tg"],
   ["/", "lang=//evil.test", "/ru"],
+  ["/product/7", "", "/ru/product/7"],
+  ["/product/7", "lang=tg", "/tg/product/7"],
   ["/?utm=a", "lang=tg", "/tg?utm=a"],
 ])("главная %s с cookie %j ведёт на %s", (path, cookie, expected) => {
   const response = visit("Stroy.market.test:3000", path, cookie);

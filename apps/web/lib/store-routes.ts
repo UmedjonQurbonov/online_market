@@ -18,9 +18,14 @@ export type StoreRoute =
  *
  * Неизвестные адреса отсеиваются здесь, а не в Next.js: его собственная
  * страница 404 без JavaScript пуста и не знает языка.
+ *
+ * Адрес товара без языка напечатан в QR-кодах (lib/qr.ts), он меняться не должен.
  */
 export function storeRoute(pathname: string, lastLang: Lang): StoreRoute {
   if (pathname === "/") return { kind: "redirect", path: `/${lastLang}` };
+  if (/^\/product\/[1-9]\d{0,8}$/.test(pathname)) {
+    return { kind: "redirect", path: `/${lastLang}${pathname}` };
+  }
   if (/^\/order\/[^/]+$/.test(pathname)) return { kind: "page", path: pathname };
   const match = /^\/(ru|tg)(\/.*)?$/.exec(pathname);
   const lang = match ? (match[1] as Lang) : lastLang;

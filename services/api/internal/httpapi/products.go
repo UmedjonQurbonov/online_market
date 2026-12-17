@@ -79,6 +79,7 @@ type productListResponse struct {
 type productResponse struct {
 	productSummary
 	Version       int             `json:"version"`
+	Number        int             `json:"number"`
 	DescriptionRU string          `json:"description_ru"`
 	DescriptionTG string          `json:"description_tg"`
 	MinQuantity   decimal.Decimal `json:"min_quantity"`
@@ -94,7 +95,7 @@ func newProductResponse(p catalog.Product, photos Photos, storeID pgtype.UUID) p
 		values[i] = v
 	}
 	return productResponse{
-		productSummary: newProductSummary(p, photos, storeID), Version: p.Version, DescriptionRU: p.DescriptionRU, DescriptionTG: p.DescriptionTG,
+		productSummary: newProductSummary(p, photos, storeID), Version: p.Version, Number: p.Number, DescriptionRU: p.DescriptionRU, DescriptionTG: p.DescriptionTG,
 		MinQuantity: p.Quantity.Min, QuantityStep: p.Quantity.Step, Values: values,
 		Images: newImageResponses(photos, storeID, p.ID, p.Images),
 	}

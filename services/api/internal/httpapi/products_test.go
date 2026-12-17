@@ -98,7 +98,7 @@ func TestProductFlow(t *testing.T) {
 	created := decodeProduct(t, rec, 201)
 	want := `{"id":"` + created.ID + `","category_id":"` + category + `","status":"draft","name_ru":"Плитка","name_tg":"Кошин","unit":"m2",` +
 		`"variants":[{"id":"` + created.Variants[0].ID + `","sku":"PL-1","price":"89.90","old_price":"100.00","currency":"TJS","values":[],"on_hand":"0","reserved":"0"}],"translated":false,"main_image":null`
-	full := want + `,"version":1,"description_ru":"Первая\nвторая","description_tg":"","min_quantity":"1.44","quantity_step":"1.44","values":[],"images":[]}`
+	full := want + `,"version":1,"number":1,"description_ru":"Первая\nвторая","description_tg":"","min_quantity":"1.44","quantity_step":"1.44","values":[],"images":[]}`
 	expect(t, rec, 201, full)
 	expect(t, s.call(t, token, "GET", path+"/"+created.ID, ""), 200, full)
 	expect(t, s.call(t, token, "GET", path, ""), 200, `{"products":[`+want+`}],"next_cursor":null}`)

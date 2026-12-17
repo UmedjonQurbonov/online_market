@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBranding } from "../../../../lib/branding";
 import { checkoutFields, getCheckoutSettings } from "../../../../lib/checkout-settings";
@@ -41,6 +42,9 @@ export default async function StoreSettingsPage({ params }: Props) {
         <StoreHeader store={store} section="settings" />
         <p>
           {store.slug}.{process.env.PLATFORM_DOMAIN} · {t.roles[store.role]}
+        </p>
+        <p>
+          <Link href={`/stores/${store.id}/qr`}>{t.qr}</Link>
         </p>
         {publication ? (
           <>

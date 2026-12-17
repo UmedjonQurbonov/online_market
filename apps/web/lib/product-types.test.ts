@@ -13,6 +13,7 @@ import {
 const product: Product = {
   id: "p1",
   version: 3,
+  number: 7,
   category_id: "c1",
   status: "active",
   name_ru: "Плитка",

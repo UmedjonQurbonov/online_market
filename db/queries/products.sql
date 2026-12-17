@@ -24,7 +24,7 @@ ORDER BY id DESC
 LIMIT @max_rows;
 
 -- name: GetProduct :one
-SELECT id, category_id, version, status, name_ru, name_tg, description_ru, description_tg,
+SELECT id, number, category_id, version, status, name_ru, name_tg, description_ru, description_tg,
        unit, min_quantity, quantity_step
 FROM products
 WHERE tenant_id = current_tenant_id() AND id = @id;

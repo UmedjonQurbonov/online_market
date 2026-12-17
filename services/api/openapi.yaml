@@ -3078,7 +3078,7 @@ components:
     Product:
       type: object
       additionalProperties: false
-      required: [translated, id, category_id, version, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step, variants, values, images, main_image]
+      required: [translated, id, category_id, version, number, status, name_ru, name_tg, description_ru, description_tg, unit, min_quantity, quantity_step, variants, values, images, main_image]
       properties:
         translated:
           type: boolean
@@ -3105,6 +3105,9 @@ components:
         version:
           type: integer
           description: Передаётся обратно при сохранении
+        number:
+          type: integer
+          description: Номер в адресе витрины, не меняется
         description_ru:
           type: string
           description: До 5000 символов, переносы строк разрешены

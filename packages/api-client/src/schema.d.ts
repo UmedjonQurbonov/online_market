@@ -1017,6 +1017,8 @@ export interface components {
             unit: "piece" | "pack" | "set" | "pair" | "kg" | "g" | "m" | "m2" | "m3" | "l";
             /** @description Передаётся обратно при сохранении */
             version: number;
+            /** @description Номер в адресе витрины, не меняется */
+            number: number;
             /** @description До 5000 символов, переносы строк разрешены */
             description_ru: string;
             description_tg: string;

@@ -99,6 +99,7 @@ type ProductInput struct {
 type Product struct {
 	ID      pgtype.UUID
 	Version int
+	Number  int // номер в адресе витрины, в списке не заполняется
 	ProductInput
 	// Translated - есть таджикское название и, если есть описание, таджикское описание.
 	Translated bool
@@ -235,7 +236,7 @@ func (s *Service) CreateProduct(ctx context.Context, userID, storeID pgtype.UUID
 		if err != nil {
 			return fmt.Errorf("create product: %w", err)
 		}
-		created.ID, created.Version, created.Translated = row.ID, int(row.Version), translated(input)
+		created.ID, created.Version, created.Number, created.Translated = row.ID, int(row.Version), int(number), translated(input)
 		if err := saveParts(ctx, q, &created, nil); err != nil {
 			return err
 		}
@@ -270,6 +271,7 @@ func (s *Service) UpdateProduct(ctx context.Context, userID, storeID, id pgtype.
 		if old.Version != version {
 			return ErrProductChanged
 		}
+		updated.Number = old.Number
 		updated.Images = old.Images
 		if err := checkStock(ctx, q, old, &updated); err != nil {
 			return err
@@ -547,7 +549,7 @@ func loadProduct(ctx context.Context, q *queries.Queries, id pgtype.UUID) (Produ
 	if err != nil {
 		return Product{}, fmt.Errorf("get product: %w", err)
 	}
-	one := []Product{{ID: row.ID, Version: int(row.Version), ProductInput: ProductInput{
+	one := []Product{{ID: row.ID, Version: int(row.Version), Number: int(row.Number), ProductInput: ProductInput{
 		CategoryID: row.CategoryID, Status: ProductStatus(row.Status), NameRU: row.NameRu, NameTG: row.NameTg,
 		DescriptionRU: row.DescriptionRu, DescriptionTG: row.DescriptionTg,
 		Quantity: quantity.Rule{

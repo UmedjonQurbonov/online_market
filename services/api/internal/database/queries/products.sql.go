@@ -148,7 +148,7 @@ func (q *Queries) FreeVariantSKUs(ctx context.Context, arg FreeVariantSKUsParams
 }
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, category_id, version, status, name_ru, name_tg, description_ru, description_tg,
+SELECT id, number, category_id, version, status, name_ru, name_tg, description_ru, description_tg,
        unit, min_quantity, quantity_step
 FROM products
 WHERE tenant_id = current_tenant_id() AND id = $1
@@ -156,6 +156,7 @@ WHERE tenant_id = current_tenant_id() AND id = $1
 
 type GetProductRow struct {
 	ID            pgtype.UUID
+	Number        int32
 	CategoryID    pgtype.UUID
 	Version       int32
 	Status        string
@@ -173,6 +174,7 @@ func (q *Queries) GetProduct(ctx context.Context, id pgtype.UUID) (GetProductRow
 	var i GetProductRow
 	err := row.Scan(
 		&i.ID,
+		&i.Number,
 		&i.CategoryID,
 		&i.Version,
 		&i.Status,

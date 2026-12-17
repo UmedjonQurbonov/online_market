@@ -57,6 +57,11 @@ export async function ProductEditor({ storeId, productId, categoryId }: Props) {
       <main className="narrow">
         <Link href={list}>{t.products}</Link>
         <h1>{product ? localName(product, lang) : t.newProduct}</h1>
+        {product && (
+          <p>
+            <Link href={`/stores/${store.id}/qr?product=${product.id}`}>{t.qr}</Link>
+          </p>
+        )}
         {tree.length === 0 ? (
           <p>
             {t.needCategory}{" "}

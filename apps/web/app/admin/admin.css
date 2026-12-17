@@ -603,3 +603,39 @@ input[type="color"]:not([type="hidden"]) {
   color: var(--on-accent);
   font-weight: 600;
 }
+
+/* Карточка с QR-кодом. На бумагу попадает только она. */
+.qr {
+  max-width: 320px;
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: #000;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.qr img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media print {
+  body:has(.qr) * {
+    visibility: hidden;
+  }
+
+  .qr,
+  .qr * {
+    visibility: visible !important;
+  }
+
+  .qr {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 8cm;
+    margin: 0;
+  }
+}
