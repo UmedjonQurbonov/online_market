@@ -109,17 +109,19 @@ func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix, 
 	return nil
 }
 
-// save записывает отправку и код, заодно удаляя устаревшие записи.
-//
-// TODO(stage-9): перенести очистку в worker. Сейчас последние записи хранятся
-// до следующей отправки.
-func (s *Service) save(ctx context.Context, q *queries.Queries, phone string, network netip.Prefix, code string) error {
+// DeleteExpired удаляет истёкшие коды и отправки, которые уже не влияют на лимиты.
+func DeleteExpired(ctx context.Context, q *queries.Queries) error {
 	if err := q.DeleteOldOTPSends(ctx, interval(day)); err != nil {
 		return fmt.Errorf("delete old otp sends: %w", err)
 	}
 	if err := q.DeleteExpiredOTPs(ctx); err != nil {
 		return fmt.Errorf("delete expired otps: %w", err)
 	}
+	return nil
+}
+
+// save записывает отправку и код.
+func (s *Service) save(ctx context.Context, q *queries.Queries, phone string, network netip.Prefix, code string) error {
 	if err := q.RecordOTPSend(ctx, queries.RecordOTPSendParams{Phone: phone, IpNetwork: network}); err != nil {
 		return fmt.Errorf("record otp send: %w", err)
 	}

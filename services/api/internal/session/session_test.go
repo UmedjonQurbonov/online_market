@@ -148,18 +148,6 @@ func TestSessionLifetime(t *testing.T) {
 	expectEnded(t, s, created.Token)
 }
 
-func TestInactiveSessionsAreDeleted(t *testing.T) {
-	s, db := setup(t)
-	create(t, s, phoneA)
-	exec(t, db, "UPDATE sessions SET expires_at = now()")
-	create(t, s, phoneA)
-	exec(t, db, "UPDATE sessions SET last_seen_at = now() - interval '30 days' WHERE expires_at > now()")
-	create(t, s, phoneB)
-	if n := count(t, db, "SELECT count(*) FROM sessions"); n != 1 {
-		t.Errorf("%d sessions, want 1", n)
-	}
-}
-
 func TestTokenIsNotStored(t *testing.T) {
 	s, db := setup(t)
 	created := create(t, s, phoneA)

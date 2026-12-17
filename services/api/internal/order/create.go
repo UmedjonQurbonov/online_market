@@ -191,11 +191,6 @@ func (s *Service) Create(ctx context.Context, storeID pgtype.UUID, request Reque
 		if err := q.CreateOrderLink(ctx, queries.CreateOrderLinkParams{TokenHash: tokenHash[:], OrderID: id}); err != nil {
 			return fmt.Errorf("create order link: %w", err)
 		}
-		// TODO(stage-9): очистку всех магазинов перенести в worker. Сейчас сети
-		// последних заказов хранятся до следующего заказа в магазине.
-		if err := q.DeleteOldOrderIPs(ctx); err != nil {
-			return fmt.Errorf("delete old order ips: %w", err)
-		}
 		if err := q.RecordOrderIP(ctx, request.Network); err != nil {
 			return fmt.Errorf("record order ip: %w", err)
 		}

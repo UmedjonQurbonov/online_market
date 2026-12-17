@@ -10,10 +10,12 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/cleanup"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/config"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/errtrack"
@@ -22,6 +24,7 @@ import (
 	imageproc "github.com/UmedjonQurbonov/online_market/services/api/internal/images"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/order"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/outbox"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/photos"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/platform"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
@@ -109,6 +112,13 @@ func run() error {
 		PerDay:         cfg.OTPMaxPerDay,
 	})
 
+	events := outbox.NewWorker(db, map[outbox.Kind]outbox.Handler{
+		photos.FilesDelete: images.HandleFilesDelete,
+	})
+	var background sync.WaitGroup
+	background.Go(func() { events.Run(ctx) })
+	background.Go(func() { cleanup.Run(ctx, db) })
+
 	server := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpapi.NewRouter(httpapi.Deps{
@@ -151,6 +161,14 @@ func run() error {
 	}
 	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serve: %w", err)
+	}
+	// Начатые события нужно закончить: иначе сообщение может уйти дважды.
+	finished := make(chan struct{})
+	go func() { background.Wait(); close(finished) }()
+	select {
+	case <-finished:
+	case <-shutdownCtx.Done():
+		slog.Warn("background work is interrupted")
 	}
 	return nil
 }

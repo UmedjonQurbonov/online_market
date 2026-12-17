@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/images"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/outbox"
 )
 
 // MaxPerProduct - наибольшее число фотографий у товара.
@@ -91,7 +93,7 @@ func (s *Service) Add(ctx context.Context, userID, storeID, productID pgtype.UUI
 		return Image{}, err
 	}
 	image := Image{ID: newID(), Width: int32(variants[len(variants)-1].Width), Height: int32(variants[len(variants)-1].Height)}
-	cleanup, err := s.write(ctx, variants, func(size images.Size) string { return Key(storeID, productID, image.ID, size) })
+	cleanup, err := s.write(ctx, storeID, variants, func(size images.Size) string { return Key(storeID, productID, image.ID, size) })
 	if err != nil {
 		return Image{}, err
 	}
@@ -121,9 +123,9 @@ func (s *Service) Add(ctx context.Context, userID, storeID, productID pgtype.UUI
 
 // write записывает все размеры в хранилище. cleanup удаляет их, если строка в
 // базе не появилась: эти файлы никто не видит.
-func (s *Service) write(ctx context.Context, variants []images.Variant, key func(size images.Size) string) (cleanup func(), err error) {
+func (s *Service) write(ctx context.Context, storeID pgtype.UUID, variants []images.Variant, key func(size images.Size) string) (cleanup func(), err error) {
 	written := make([]string, 0, len(variants))
-	cleanup = func() { s.removeFiles(context.WithoutCancel(ctx), written) }
+	cleanup = func() { s.removeFiles(context.WithoutCancel(ctx), storeID, written) }
 	for _, v := range variants {
 		k := key(v.Size)
 		if err := s.storage.Put(ctx, k, bytes.NewReader(v.Data), v.Size.ContentType()); err != nil {
@@ -228,10 +230,10 @@ func List(ctx context.Context, q *queries.Queries, productID pgtype.UUID) ([]Ima
 }
 
 // RemoveFiles удаляет файлы фотографий, строк которых уже нет в базе.
-// Ошибки пишутся в лог: ссылок на эти файлы нет, их никто не увидит.
+// Ссылок на эти файлы нет, их никто не увидит.
 func (s *Service) RemoveFiles(ctx context.Context, storeID, productID pgtype.UUID, imageIDs []pgtype.UUID) {
 	for _, id := range imageIDs {
-		s.removeFiles(ctx, keys(func(size images.Size) string { return Key(storeID, productID, id, size) }))
+		s.removeFiles(ctx, storeID, keys(func(size images.Size) string { return Key(storeID, productID, id, size) }))
 	}
 }
 
@@ -244,13 +246,47 @@ func keys(key func(size images.Size) string) []string {
 	return list
 }
 
-func (s *Service) removeFiles(ctx context.Context, keys []string) {
+// removeFiles удаляет файлы. Если хранилище недоступно, оставляет событие:
+// обработчик повторит удаление позже.
+func (s *Service) removeFiles(ctx context.Context, storeID pgtype.UUID, keys []string) {
+	left, failure := s.deleteKeys(ctx, keys)
+	if failure == nil {
+		return
+	}
+	slog.Warn("image files will be deleted later", "files", len(left), "error", failure)
+	err := s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
+		return outbox.Add(ctx, queries.New(tx), FilesDelete, filesPayload{Keys: left})
+	})
+	if err != nil {
+		slog.Error("delete image files", "keys", left, "error", err)
+	}
+}
+
+// deleteKeys удаляет файлы и возвращает те, которые удалить не удалось.
+func (s *Service) deleteKeys(ctx context.Context, keys []string) (left []string, failure error) {
 	for _, key := range keys {
 		if err := s.storage.Delete(ctx, key); err != nil {
-			// TODO(stage-9): фоновая задача удаляет файлы без строки в базе.
-			slog.Error("delete image file", "key", key, "error", err)
+			left, failure = append(left, key), err
 		}
 	}
+	return left, failure
+}
+
+// FilesDelete - событие: файлы остались в хранилище, хотя строки в базе уже нет.
+const FilesDelete outbox.Kind = "files.delete"
+
+type filesPayload struct {
+	Keys []string `json:"keys"`
+}
+
+// HandleFilesDelete повторяет удаление. Уже удалённый файл - не ошибка.
+func (s *Service) HandleFilesDelete(ctx context.Context, event outbox.Event) (outbox.Finish, error) {
+	var payload filesPayload
+	if err := json.Unmarshal(event.Payload, &payload); err != nil {
+		return nil, fmt.Errorf("decode payload: %w", err)
+	}
+	_, err := s.deleteKeys(ctx, payload.Keys)
+	return nil, err
 }
 
 // newID - случайный UUID версии 4: адрес фото черновика нельзя подобрать.

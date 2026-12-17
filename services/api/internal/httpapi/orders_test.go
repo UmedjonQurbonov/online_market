@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/cleanup"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/order"
 )
 
@@ -348,13 +349,6 @@ func TestOrderLimits(t *testing.T) {
 	limited(try("910000009", "2001:db8::ffff"))
 	expectStatus(t, try("910000009", "2001:db8:0:1::1"), 201)
 
-	// Адреса старше суток удаляются при следующем заказе.
-	s.exec(t, "UPDATE order_ips SET created_at = now() - interval '1 day'")
-	expectStatus(t, try("910000008", "2001:db8::1"), 201)
-	if got := s.count(t, "order_ips"); got != 1 {
-		t.Errorf("%d addresses", got)
-	}
-
 	req := orderRequest(ordersPath, guest(1), key(99), orderBody(id, fields{"phone": "910000007"}))
 	req.Header.Del(clientIPHeader)
 	expect(t, do(t, s.router, req), 500, `{"code":"internal"}`)
@@ -373,6 +367,29 @@ func TestOrderReleasesExpired(t *testing.T) {
 	}
 	if got := s.row(t, "SELECT status FROM orders WHERE number = 1001"); got != `[{"status":"new"}]` {
 		t.Errorf("expired order: %s", got)
+	}
+}
+
+// Фоновая очистка делает то же, не дожидаясь следующего заказа.
+func TestCleanupReleasesExpired(t *testing.T) {
+	s, token, category := openShop(t)
+	id := sell(t, s, token, category, "3", nil).Variants[0].ID
+	s.placeOrder(t, 1, id, "1", "75.00", nil)
+	s.exec(t, "UPDATE stock_reservations SET expires_at = now()")
+	s.placeOrder(t, 2, id, "1", "75.00", nil) // освобождает первый резерв сам
+	s.exec(t, "UPDATE stock_reservations SET expires_at = now() WHERE status = 'active'")
+	kept := s.placeOrder(t, 3, id, "1", "75.00", nil)
+	expectStatus(t, s.setStatus(t, token, kept, "new", "confirmed"), 200) // бессрочный
+	s.placeOrder(t, 4, id, "1", "75.00", nil)
+	s.exec(t, "UPDATE stock_reservations SET expires_at = now() WHERE expires_at IS NOT NULL AND status = 'active'")
+	if got := s.level(t, id); got != "3.000/2.000" {
+		t.Errorf("before: %s", got)
+	}
+	for range 2 {
+		cleanup.ReleaseReservations(t.Context(), s.db.App)
+		if got := s.level(t, id); got != "3.000/1.000" {
+			t.Errorf("after: %s", got)
+		}
 	}
 }
 

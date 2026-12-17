@@ -60,6 +60,7 @@ services:
   api:
     <<: *service
     image: ${IMAGE_PREFIX}/api:${VERSION}
+    stop_grace_period: 15s # API до 10 секунд заканчивает запросы и события
     environment:
       APP_ENV: production
       API_ADDR: 0.0.0.0:8090

@@ -32,7 +32,7 @@ func (s *Service) SetLogo(ctx context.Context, userID, storeID pgtype.UUID, data
 	}
 	full := variants[len(variants)-1]
 	logo := &store.Logo{ID: newID(), Width: int32(full.Width), Height: int32(full.Height)}
-	cleanup, err := s.write(ctx, variants, func(size images.Size) string { return LogoKey(storeID, logo.ID, size) })
+	cleanup, err := s.write(ctx, storeID, variants, func(size images.Size) string { return LogoKey(storeID, logo.ID, size) })
 	if err != nil {
 		return store.Branding{}, err
 	}
@@ -62,7 +62,7 @@ func (s *Service) replaceLogo(ctx context.Context, userID, storeID pgtype.UUID, 
 		return store.Branding{}, err
 	}
 	if old.Logo != nil {
-		s.removeFiles(context.WithoutCancel(ctx), keys(func(size images.Size) string { return LogoKey(storeID, old.Logo.ID, size) }))
+		s.removeFiles(context.WithoutCancel(ctx), storeID, keys(func(size images.Size) string { return LogoKey(storeID, old.Logo.ID, size) }))
 	}
 	return updated, nil
 }

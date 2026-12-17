@@ -102,9 +102,6 @@ func (s *Service) CreatePreview(ctx context.Context, storeID pgtype.UUID) (strin
 	hash := sha256.Sum256([]byte(token))
 	err := s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
 		q := queries.New(tx)
-		if err := q.DeleteExpiredPreviews(ctx); err != nil {
-			return fmt.Errorf("delete expired previews: %w", err)
-		}
 		if err := q.CreatePreview(ctx, hash[:]); err != nil {
 			return fmt.Errorf("create preview: %w", err)
 		}

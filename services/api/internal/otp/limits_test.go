@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -179,23 +178,4 @@ func TestFailedSendCounts(t *testing.T) {
 		t.Fatalf("Send = %v, want %v", err, otp.ErrNotSent)
 	}
 	expectWait(t, s.Send(t.Context(), phoneA, network, otp.Russian), time.Minute)
-}
-
-func TestOldRecordsAreDeleted(t *testing.T) {
-	db := testdb.New(t)
-	s := otp.NewService(db.App, &counter{}, secret, wideLimits)
-	expectSent(t, s.Send(t.Context(), phoneA, network, otp.Russian))
-	shift(t, db, 24*time.Hour)
-	exec(t, db, "UPDATE otp_codes SET expires_at = now()")
-	expectSent(t, s.Send(t.Context(), phoneB, network, otp.Russian))
-
-	var phones string
-	err := db.Owner.QueryRow(t.Context(), `
-		SELECT (SELECT string_agg(phone, ',') FROM otp_sends) || ' ' || (SELECT string_agg(phone, ',') FROM otp_codes)`).Scan(&phones)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := strings.Join([]string{phoneB, phoneB}, " "); phones != want {
-		t.Errorf("stored phones = %q, want %q", phones, want)
-	}
 }

@@ -27,6 +27,51 @@ func (q *Queries) AddEvent(ctx context.Context, arg AddEventParams) error {
 	return err
 }
 
+const claimEvent = `-- name: ClaimEvent :one
+UPDATE outbox SET attempts = attempts + 1, next_attempt_at = now() + $1::interval
+WHERE tenant_id = current_tenant_id() AND id = $2 AND status = 'pending' AND next_attempt_at <= now()
+RETURNING kind, payload, attempts, created_at, (created_at < now() - $3::interval)::boolean AS last_attempt
+`
+
+type ClaimEventParams struct {
+	Lease  pgtype.Interval
+	ID     pgtype.UUID
+	GiveUp pgtype.Interval
+}
+
+type ClaimEventRow struct {
+	Kind        string
+	Payload     []byte
+	Attempts    int32
+	CreatedAt   pgtype.Timestamptz
+	LastAttempt bool
+}
+
+// Занимает событие на время обработки. Нет строки - его уже взял другой
+// обработчик. Номер попытки подтверждает, что событие всё ещё наше.
+func (q *Queries) ClaimEvent(ctx context.Context, arg ClaimEventParams) (ClaimEventRow, error) {
+	row := q.db.QueryRow(ctx, claimEvent, arg.Lease, arg.ID, arg.GiveUp)
+	var i ClaimEventRow
+	err := row.Scan(
+		&i.Kind,
+		&i.Payload,
+		&i.Attempts,
+		&i.CreatedAt,
+		&i.LastAttempt,
+	)
+	return i, err
+}
+
+const deleteOldEvents = `-- name: DeleteOldEvents :exec
+DELETE FROM outbox
+WHERE tenant_id = current_tenant_id() AND status <> 'pending' AND created_at < now() - interval '30 days'
+`
+
+func (q *Queries) DeleteOldEvents(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteOldEvents)
+	return err
+}
+
 const dueEvents = `-- name: DueEvents :many
 SELECT id, tenant_id FROM outbox
 WHERE status = 'pending' AND next_attempt_at <= now() AND kind = ANY($1::text[])
@@ -66,6 +111,25 @@ func (q *Queries) DueEvents(ctx context.Context, arg DueEventsParams) ([]DueEven
 	return items, nil
 }
 
+const finishEvent = `-- name: FinishEvent :execrows
+UPDATE outbox SET status = $1
+WHERE tenant_id = current_tenant_id() AND id = $2 AND status = 'pending' AND attempts = $3
+`
+
+type FinishEventParams struct {
+	Status   string
+	ID       pgtype.UUID
+	Attempts int32
+}
+
+func (q *Queries) FinishEvent(ctx context.Context, arg FinishEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishEvent, arg.Status, arg.ID, arg.Attempts)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const listStoreIDs = `-- name: ListStoreIDs :many
 SELECT id FROM stores ORDER BY id
 `
@@ -89,4 +153,33 @@ func (q *Queries) ListStoreIDs(ctx context.Context) ([]pgtype.UUID, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const oldestPending = `-- name: OldestPending :one
+SELECT coalesce(extract(epoch FROM now() - min(created_at)), 0)::bigint AS seconds
+FROM outbox WHERE status = 'pending' AND kind = ANY($1::text[])
+`
+
+// Выполняется в WithWorkerTx. Сколько секунд ждёт самое старое событие, 0 - очередь пуста.
+func (q *Queries) OldestPending(ctx context.Context, kinds []string) (int64, error) {
+	row := q.db.QueryRow(ctx, oldestPending, kinds)
+	var seconds int64
+	err := row.Scan(&seconds)
+	return seconds, err
+}
+
+const retryEvent = `-- name: RetryEvent :exec
+UPDATE outbox SET next_attempt_at = now() + $1::interval
+WHERE tenant_id = current_tenant_id() AND id = $2 AND status = 'pending' AND attempts = $3
+`
+
+type RetryEventParams struct {
+	Delay    pgtype.Interval
+	ID       pgtype.UUID
+	Attempts int32
+}
+
+func (q *Queries) RetryEvent(ctx context.Context, arg RetryEventParams) error {
+	_, err := q.db.Exec(ctx, retryEvent, arg.Delay, arg.ID, arg.Attempts)
+	return err
 }

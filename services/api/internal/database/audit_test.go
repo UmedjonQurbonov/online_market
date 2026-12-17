@@ -47,4 +47,20 @@ func TestAuditLogIsAppendOnly(t *testing.T) {
 		t.Errorf("tenant entry without context: %v", err)
 	}
 	expectTexts(t, db.Owner, entries, "store-a", "-")
+
+	// Удалить можно только записи старше года, и срок API не выбирает.
+	if _, err := db.Owner.Exec(ctx, "UPDATE audit_log SET created_at = now() - interval '366 days' WHERE tenant_id IS NULL"); err != nil {
+		t.Fatal(err)
+	}
+	err = db.App.WithPlatformTx(ctx, func(q *queries.Queries) error {
+		deleted, err := q.DeleteOldAudit(ctx)
+		if deleted != 1 {
+			t.Errorf("%d entries deleted", deleted)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectTexts(t, db.Owner, entries, "store-a")
 }

@@ -136,7 +136,7 @@ func TestPreview(t *testing.T) {
 	expect(t, visit(t, s, "GET", path, "", token), 404, notFound)
 	s.exec(t, "UPDATE stores SET status = 'active' WHERE slug = 'store-a'")
 
-	// Ссылка живёт час, новая удаляет истёкшие и не трогает действующие.
+	// Ссылка живёт час, новая прежние не отменяет.
 	if got := s.row(t, "SELECT expires_at - now() BETWEEN interval '59 min' AND interval '1 hour' AS ok FROM store_previews"); got != `[{"ok":true}]` {
 		t.Errorf("lifetime: %s", got)
 	}
@@ -144,7 +144,7 @@ func TestPreview(t *testing.T) {
 	expect(t, visit(t, s, "GET", path, "", token), 404, notFound)
 	openPreview(t, s, owner, s.a)
 	openPreview(t, s, owner, s.a)
-	if n := s.count(t, "store_previews"); n != 2 {
+	if n := s.count(t, "store_previews WHERE expires_at > now()"); n != 2 {
 		t.Errorf("%d previews", n)
 	}
 }

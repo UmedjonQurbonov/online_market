@@ -33,3 +33,15 @@ func (q *Queries) AppendAudit(ctx context.Context, arg AppendAuditParams) error 
 	)
 	return err
 }
+
+const deleteOldAudit = `-- name: DeleteOldAudit :one
+SELECT delete_old_audit()::bigint AS deleted
+`
+
+// Удаляет записи старше года, срок задан в функции.
+func (q *Queries) DeleteOldAudit(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, deleteOldAudit)
+	var deleted int64
+	err := row.Scan(&deleted)
+	return deleted, err
+}

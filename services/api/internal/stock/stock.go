@@ -262,7 +262,6 @@ func Keep(ctx context.Context, q *queries.Queries, key string, lines []KeepLine)
 
 // ReleaseExpired освобождает резервы магазина, срок которых истёк к now, и
 // возвращает их число.
-// TODO(stage-9): вызывать из worker для всех магазинов.
 func (s *Service) ReleaseExpired(ctx context.Context, storeID pgtype.UUID, now time.Time) (int, error) {
 	var count int
 	err := s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
@@ -273,7 +272,8 @@ func (s *Service) ReleaseExpired(ctx context.Context, storeID pgtype.UUID, now t
 	return count, err
 }
 
-// ReleaseExpired - то же в транзакции вызывающего кода: перед созданием заказа.
+// ReleaseExpired - то же в транзакции вызывающего кода: перед созданием заказа
+// и в фоновой очистке.
 func ReleaseExpired(ctx context.Context, q *queries.Queries, now time.Time) (int, error) {
 	rows, err := q.ExpireReservations(ctx, pgtype.Timestamptz{Time: now, Valid: true})
 	if err != nil {

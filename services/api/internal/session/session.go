@@ -82,12 +82,6 @@ func (s *Service) Create(ctx context.Context, phone string) (New, error) {
 		if err != nil {
 			return err
 		}
-		// TODO(stage-9): перенести очистку в worker.
-		if err := q.DeleteInactiveSessions(ctx, queries.DeleteInactiveSessionsParams{
-			Kind: s.kind.name, Idle: interval(s.kind.idle),
-		}); err != nil {
-			return fmt.Errorf("delete inactive sessions: %w", err)
-		}
 		expiresAt, err := q.CreateSession(ctx, queries.CreateSessionParams{
 			TokenHash: hash(created.Token), Kind: s.kind.name, UserID: userID, MaxAge: interval(s.kind.maxAge),
 		})
@@ -101,6 +95,16 @@ func (s *Service) Create(ctx context.Context, phone string) (New, error) {
 		return New{}, err
 	}
 	return created, nil
+}
+
+// DeleteInactive удаляет сессии всех видов, которые уже не действуют.
+func DeleteInactive(ctx context.Context, q *queries.Queries) error {
+	for _, kind := range []Kind{User, Platform} {
+		if err := q.DeleteInactiveSessions(ctx, queries.DeleteInactiveSessionsParams{Kind: kind.name, Idle: interval(kind.idle)}); err != nil {
+			return fmt.Errorf("delete inactive sessions: %w", err)
+		}
+	}
+	return nil
 }
 
 func findOrCreateUser(ctx context.Context, q *queries.Queries, phone string) (pgtype.UUID, error) {
