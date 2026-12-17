@@ -41,6 +41,9 @@ const (
 	CheckoutUpdate  Action = "checkout.update"
 	BrandingUpdate  Action = "branding.update"
 	OrderStatus     Action = "order.status"
+
+	TelegramConnect    Action = "telegram.connect"
+	TelegramDisconnect Action = "telegram.disconnect"
 )
 
 // Change - прежнее и новое значение поля. У созданного

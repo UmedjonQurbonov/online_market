@@ -10,6 +10,7 @@ import (
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/telegram"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
 )
 
@@ -41,7 +42,7 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Config{Addr: defaultAddr, DatabaseURL: "postgres://db", InternalKey: keyA, OTPSecret: keyB, SMSMinBalance: 50, OTPMaxPerIPHour: 20, OTPMaxPerDay: 500, OrdersMaxPerIPHour: 20, PlatformAdmins: map[string]totp.Key{},
-		FilesDir: "var/files", FilesPublicURL: "/files/"}
+		FilesDir: "var/files", FilesPublicURL: "/files/", TelegramAPI: telegram.APIURL, AdminURL: "http://app.localhost:3000"}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("config = %+v, want %+v", cfg, want)
 	}
@@ -206,6 +207,28 @@ func TestExampleSettings(t *testing.T) {
 	for _, name := range []string{"API_INTERNAL_KEY", "OTP_SECRET"} {
 		if !strings.HasPrefix(example[name], devPrefix) {
 			t.Errorf("%s in .env.example must start with %q", name, devPrefix)
+		}
+	}
+}
+
+func TestTelegram(t *testing.T) {
+	const token = "123456:AbCdEfGhIjKlMnOpQrStUvWx-_"
+	cfg, err := Load(settings(map[string]string{"TELEGRAM_BOT_TOKEN": token, "TELEGRAM_API_URL": "http://127.0.0.1:9", "ADMIN_URL": "http://app.test/"}))
+	if err != nil || cfg.TelegramToken != token || cfg.TelegramAPI != "http://127.0.0.1:9" || cfg.AdminURL != "http://app.test" {
+		t.Errorf("config = %+v, %v", cfg, err)
+	}
+	production := func(changes map[string]string) func(string) string {
+		values := s3(map[string]string{"TELEGRAM_BOT_TOKEN": token, "ADMIN_URL": "https://app.test", "SMS_PROVIDER": "oson", "OSON_LOGIN": "l", "OSON_TOKEN": "t", "OSON_SENDER": "s"})
+		maps.Copy(values, changes)
+		return settings(values)
+	}
+	if cfg, err := Load(production(nil)); err != nil || cfg.TelegramAPI != telegram.APIURL {
+		t.Errorf("production: %+v, %v", cfg, err)
+	}
+	for name, value := range map[string]string{"TELEGRAM_BOT_TOKEN": "secret-without-colon", "TELEGRAM_API_URL": "http://127.0.0.1:9", "ADMIN_URL": ""} {
+		_, err := Load(production(map[string]string{name: value}))
+		if err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("%s: error = %v", name, err)
 		}
 	}
 }

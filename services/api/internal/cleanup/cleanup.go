@@ -76,7 +76,7 @@ func DeleteOldRecords(ctx context.Context, db Database) {
 		report(ctx, name, db.WithPlatformTx(ctx, remove))
 	}
 	eachStore(ctx, db, "store records", func(q *queries.Queries) error {
-		for _, remove := range []func(context.Context) error{q.DeleteOldOrderIPs, q.DeleteExpiredPreviews, q.DeleteOldEvents} {
+		for _, remove := range []func(context.Context) error{q.DeleteOldOrderIPs, q.DeleteExpiredPreviews, q.DeleteExpiredTelegramTokens, q.DeleteOldEvents} {
 			if err := remove(ctx); err != nil {
 				return err
 			}

@@ -58,6 +58,9 @@ export default async function OrdersPage({ params, searchParams }: Props) {
       <AdminHeader session={session} />
       <main className="narrow">
         <StoreHeader store={store} section="orders" />
+        <p>
+          <Link href={`${path}/telegram`}>{t.telegramTitle}</Link>
+        </p>
         <form className="filters" role="search">
           <label htmlFor="q">{t.searchOrders}</label>
           <input id="q" name="q" type="search" defaultValue={query.q} />

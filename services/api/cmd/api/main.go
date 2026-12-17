@@ -31,6 +31,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/stock"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/telegram"
 )
 
 const (
@@ -112,12 +113,21 @@ func run() error {
 		PerDay:         cfg.OTPMaxPerDay,
 	})
 
+	var bot *telegram.Client
+	if cfg.TelegramToken != "" {
+		bot = telegram.NewClient(cfg.TelegramToken, cfg.TelegramAPI)
+	}
+	notices := telegram.NewService(db, bot, cfg.AdminURL)
+
 	events := outbox.NewWorker(db, map[outbox.Kind]outbox.Handler{
-		photos.FilesDelete: images.HandleFilesDelete,
+		outbox.OrderCreated:   notices.HandleOrderCreated,
+		telegram.OrderMessage: notices.HandleOrderMessage,
+		photos.FilesDelete:    images.HandleFilesDelete,
 	})
 	var background sync.WaitGroup
 	background.Go(func() { events.Run(ctx) })
 	background.Go(func() { cleanup.Run(ctx, db) })
+	background.Go(func() { notices.Run(ctx) })
 
 	server := &http.Server{
 		Addr: cfg.Addr,
@@ -131,6 +141,7 @@ func run() error {
 			Stock:       stock.NewService(db),
 			Orders:      order.NewService(db, cfg.OrdersMaxPerIPHour),
 			Photos:      images,
+			Telegram:    notices,
 			Files:       opener,
 			Platform:    platform.NewService(cfg.PlatformAdmins, codes, session.NewService(db, session.Platform), db),
 			InternalKey: cfg.InternalKey,

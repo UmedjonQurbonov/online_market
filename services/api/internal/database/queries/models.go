@@ -307,6 +307,23 @@ type StorePreview struct {
 	ExpiresAt pgtype.Timestamptz
 }
 
+type TelegramLink struct {
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	ChatID    int64
+	Name      string
+	Lang      string
+	CreatedAt pgtype.Timestamptz
+}
+
+type TelegramToken struct {
+	TokenHash []byte
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	Lang      string
+	ExpiresAt pgtype.Timestamptz
+}
+
 type User struct {
 	ID        pgtype.UUID
 	CreatedAt pgtype.Timestamptz

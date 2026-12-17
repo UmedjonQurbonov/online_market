@@ -32,6 +32,7 @@ type Deps struct {
 	Stock       Stock
 	Orders      Orders
 	Photos      Photos
+	Telegram    Telegram
 	Files       FileOpener // nil, если файлы отдаёт само хранилище
 	Platform    Platform
 	InternalKey string
@@ -112,6 +113,11 @@ func NewRouter(d Deps) http.Handler {
 			r.Get(orders, inStore(d.StoreAdmin, store.ManageOrders, handleListOrders(d.Orders)))
 			r.Get(orders+"/{orderId}", inStore(d.StoreAdmin, store.ManageOrders, handleGetOrder(d.Orders)))
 			r.Post(orders+"/{orderId}/status", inStore(d.StoreAdmin, store.ManageOrders, handleSetOrderStatus(d.Orders)))
+
+			const telegram = "/admin/stores/{storeId}/telegram"
+			r.Get(telegram, inStore(d.StoreAdmin, store.ManageOrders, handleGetTelegram(d.Telegram)))
+			r.Post(telegram, inStore(d.StoreAdmin, store.ManageOrders, handleConnectTelegram(d.Telegram)))
+			r.Delete(telegram, inStore(d.StoreAdmin, store.ManageOrders, handleDisconnectTelegram(d.Telegram)))
 		})
 
 		r.Group(func(r chi.Router) {
@@ -234,6 +240,7 @@ const (
 	codeOrderChanged         = "order_changed"
 	codeLinkExpired          = "link_expired"
 	codeNotEnoughStock       = "not_enough_stock"
+	codeTelegramUnavailable  = "telegram_unavailable"
 )
 
 type errorResponse struct {

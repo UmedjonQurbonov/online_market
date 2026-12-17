@@ -4,12 +4,14 @@ package config
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/files"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/phone"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/telegram"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
 )
 
@@ -33,6 +35,12 @@ type Config struct {
 	// SMSMinBalance - остаток на счёте OsonSMS в сомони, ниже которого API
 	// сообщает об ошибке: без SMS никто не войдёт.
 	SMSMinBalance int32
+	// TelegramToken - токен бота для уведомлений о заказах. Пусто - они выключены.
+	TelegramToken string
+	// TelegramAPI - адрес Bot API, другой только в разработке.
+	TelegramAPI string
+	// AdminURL - адрес админки для ссылок в уведомлениях, без / в конце.
+	AdminURL string
 	// Лимиты отправки SMS с кодами.
 	OTPMaxPerIPHour int32
 	OTPMaxPerDay    int32
@@ -105,7 +113,38 @@ func Load(getenv func(string) string) (Config, error) {
 	if err := smsSettings(&cfg, getenv, production); err != nil {
 		return Config{}, err
 	}
+	if err := telegramSettings(&cfg, getenv, production); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// telegramToken - "номер бота:ключ".
+var telegramToken = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]{20,}$`)
+
+// telegramSettings читает настройки бота. Без токена уведомления выключены.
+func telegramSettings(cfg *Config, getenv func(string) string, production bool) error {
+	cfg.TelegramToken, cfg.TelegramAPI = getenv("TELEGRAM_BOT_TOKEN"), telegram.APIURL
+	cfg.AdminURL = strings.TrimSuffix(getenv("ADMIN_URL"), "/")
+	if cfg.AdminURL == "" && !production {
+		cfg.AdminURL = "http://app.localhost:3000"
+	}
+	if cfg.TelegramToken == "" {
+		return nil
+	}
+	if !telegramToken.MatchString(cfg.TelegramToken) {
+		return errors.New("TELEGRAM_BOT_TOKEN must look like 123456:ABC... (see @BotFather)")
+	}
+	if api := getenv("TELEGRAM_API_URL"); api != "" {
+		if production {
+			return errors.New("TELEGRAM_API_URL is for local work only: the bot token would go to another server")
+		}
+		cfg.TelegramAPI = api
+	}
+	if !isURL(cfg.AdminURL, production) {
+		return fmt.Errorf("ADMIN_URL must start with https://, got %q", cfg.AdminURL)
+	}
+	return nil
 }
 
 // smsSettings читает настройки провайдера SMS. fake печатает коды входа в лог,

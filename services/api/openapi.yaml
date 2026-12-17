@@ -959,6 +959,135 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/telegram:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getTelegram
+      summary: Подключены ли уведомления о заказах у текущего сотрудника
+      security:
+        - internalKey: []
+          session: []
+      responses:
+        "200":
+          description: Подключение
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Telegram"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: connectTelegram
+      summary: Одноразовая ссылка на бота, действует 15 минут
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lang]
+              properties:
+                lang:
+                  type: string
+                  description: Язык уведомлений
+                  enum: [ru, tg]
+      responses:
+        "201":
+          description: Ссылка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramLink"
+        "400":
+          description: "Тело запроса или язык неверны (invalid_request)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "Бот не настроен или Telegram не отвечает (telegram_unavailable)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: disconnectTelegram
+      summary: Отключить уведомления текущего сотрудника
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Отключены или не были подключены
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/stores/{storeId}/branding:
     parameters:
       - name: storeId
@@ -2609,6 +2738,7 @@ components:
             - consent_required
             - invalid_reason
             - link_expired
+            - telegram_unavailable
         attribute_id:
           type: string
           format: uuid
@@ -2713,6 +2843,31 @@ components:
         token:
           type: string
           description: Это секрет, действует 1 час
+    Telegram:
+      type: object
+      additionalProperties: false
+      required: [available, connected, name, connected_at]
+      properties:
+        available:
+          type: boolean
+          description: Настроен ли бот на платформе
+        connected:
+          type: boolean
+        name:
+          type: string
+          description: Имя в Telegram. Пусто, если не подключён
+        connected_at:
+          type: string
+          format: date-time
+          nullable: true
+    TelegramLink:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: Это секрет. Кто откроет ссылку первым, тот и будет получать уведомления
     StoreList:
       type: object
       additionalProperties: false

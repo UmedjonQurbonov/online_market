@@ -134,6 +134,20 @@ func (db *DB) FindOrderLink(ctx context.Context, tokenHash [sha256.Size]byte) (l
 	return link, err
 }
 
+// FindTelegramToken ищет магазин по SHA-256 токена подключения Telegram до
+// установки контекста. Возвращает pgx.ErrNoRows, если токен не действует. Гасит
+// токен вызывающий код в WithTenantTx.
+func (db *DB) FindTelegramToken(ctx context.Context, tokenHash [sha256.Size]byte) (storeID pgtype.UUID, err error) {
+	err = pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config('app.telegram_token_hash', $1, true)", hex.EncodeToString(tokenHash[:])); err != nil {
+			return fmt.Errorf("set telegram token: %w", err)
+		}
+		storeID, err = queries.New(tx).GetTelegramToken(ctx)
+		return err
+	})
+	return storeID, err
+}
+
 // WithPlatformTx выполняет fn в транзакции без контекста магазина. Она для
 // общих таблиц платформы: данные магазинов RLS в ней не показывает.
 func (db *DB) WithPlatformTx(ctx context.Context, fn func(q *queries.Queries) error) error {

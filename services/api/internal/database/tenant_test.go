@@ -281,6 +281,9 @@ func unprotectedTables(t *testing.T, owner *pgxpool.Pool) []string {
 				-- предпросмотр магазина читается так же: TestPreviewTokenContext, ADR-010
 				AND (tablename, policyname, cmd, qual) IS DISTINCT FROM
 					('store_previews', 'store_previews_token_read', 'SELECT', '(token_hash = current_preview_token_hash())')
+				-- токен подключения Telegram читается так же: TestTelegramTokenContext, ADR-012
+				AND (tablename, policyname, cmd, qual) IS DISTINCT FROM
+					('telegram_tokens', 'telegram_tokens_token_read', 'SELECT', '(token_hash = current_telegram_token_hash())')
 				-- очередь событий читает фоновый обработчик: TestWorkerContext, ADR-012
 				AND (tablename, policyname, cmd, qual) IS DISTINCT FROM
 					('outbox', 'outbox_worker_read', 'SELECT', 'is_worker()')
