@@ -68,7 +68,7 @@ func (b *fakeBot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		b.sent = append(b.sent, fmt.Sprint(body.ChatID)+" "+body.Text)
 		b.buttons = append(b.buttons, string(body.Markup))
-		fmt.Fprint(w, `{"ok":true,"result":{}}`)
+		fmt.Fprintf(w, `{"ok":true,"result":{"chat":{"first_name":"Фирдавс","username":"user%d"}}}`, body.ChatID)
 	}
 }
 
@@ -287,6 +287,35 @@ func TestTelegramLink(t *testing.T) {
 		t.Errorf("links: %s", got)
 	}
 	expect(t, s.call(t, owner, "POST", telegramPath(s.a), `{"lang":"en"}`), 400, `{"code":"invalid_request"}`)
+}
+
+// Номер уже подтверждён в боте: подключение сразу, без ссылки. Заблокированный
+// бот - снова ссылка, сбой Telegram - отказ без подключения.
+func TestTelegramKnownChat(t *testing.T) {
+	s, owner, category := openShop(t)
+	variant := sell(t, s, owner, category, "10", nil).Variants[0].ID
+	bot := openBot(t, s)
+	s.exec(t, `INSERT INTO telegram_phones (phone, chat_id)
+		SELECT i.external_id, 77 FROM auth_identities i JOIN store_members m ON m.user_id = i.user_id
+		WHERE i.type = 'phone' AND m.tenant_id = $1 AND m.role = 'owner'`, s.a)
+
+	bot.fail(`{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}`)
+	s.startCommand(t, owner, s.a, "ru")
+	bot.fail(`{"ok":false,"error_code":500,"description":"Internal"}`)
+	expect(t, s.call(t, owner, "POST", telegramPath(s.a), `{"lang":"ru"}`), 503, `{"code":"telegram_unavailable"}`)
+	expect(t, s.call(t, owner, "GET", telegramPath(s.a), ""), 200, disconnected)
+
+	expect(t, s.call(t, owner, "POST", telegramPath(s.a), `{"lang":"ru"}`), 201, `{"url":""}`)
+	if got := bot.wait(t, 1); !strings.HasPrefix(got[0], "77 Готово. Сюда будут приходить новые заказы магазина «store-a».") {
+		t.Errorf("greeting = %q", got)
+	}
+	if got := s.connectedAs(t, owner); got != "Фирдавс (@user77)" {
+		t.Errorf("name = %q", got)
+	}
+	s.placeOrder(t, 1, variant, "1", "75.00", nil)
+	if got := bot.wait(t, 1); !strings.HasPrefix(got[0], "77 Новый заказ №1001") {
+		t.Errorf("message = %q", got)
+	}
 }
 
 // Telegram недоступен: заказ создан, сообщение приходит со второй попытки. Если

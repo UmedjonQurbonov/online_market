@@ -1077,7 +1077,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     post:
       operationId: connectTelegram
-      summary: Одноразовая ссылка на бота, действует 15 минут
+      summary: Подключить уведомления сразу, если номер подтверждён в боте, иначе получить ссылку на бота на 15 минут
       security:
         - internalKey: []
           session: []
@@ -3010,7 +3010,7 @@ components:
       properties:
         url:
           type: string
-          description: Это секрет. Кто откроет ссылку первым, тот и будет получать уведомления
+          description: Пустая - уведомления уже подключены. Ссылка - это секрет. Кто откроет её первым, тот и будет получать уведомления
     StoreList:
       type: object
       additionalProperties: false

@@ -8,7 +8,10 @@ import { field, send, type StoreError } from "../../../lib/store-request";
 
 export type TelegramState = { error?: StoreError; url?: string };
 
-/** Создаёт одноразовую ссылку на бота. Язык уведомлений - как у админки. */
+/**
+ * Подключает уведомления. Если бот ещё не знает сотрудника, возвращает
+ * одноразовую ссылку на бота. Язык уведомлений - как у админки.
+ */
 export async function connectTelegram(
   _previous: TelegramState,
   form: FormData,
@@ -23,7 +26,10 @@ export async function connectTelegram(
       ...requestOptions(),
     }),
   );
-  return result.error ? { error: result.error } : { url: result.data.url };
+  if (result.error) return { error: result.error };
+  if (result.data.url) return { url: result.data.url };
+  refresh();
+  return {};
 }
 
 export async function disconnectTelegram(

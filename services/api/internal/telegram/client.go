@@ -77,13 +77,27 @@ func (c *Client) username(ctx context.Context) (string, error) {
 // send отправляет текст без разметки: имя магазина не нужно экранировать.
 // Кнопок может не быть (nil).
 func (c *Client) send(ctx context.Context, chatID int64, text string, buttons markup) error {
+	_, err := c.sendNamed(ctx, chatID, text, buttons)
+	return err
+}
+
+// sendNamed отправляет то же и возвращает имя получателя.
+func (c *Client) sendNamed(ctx context.Context, chatID int64, text string, buttons markup) (string, error) {
 	params := map[string]any{
 		"chat_id": chatID, "text": text, "link_preview_options": map[string]bool{"is_disabled": true},
 	}
 	if buttons != nil {
 		params["reply_markup"] = buttons
 	}
-	return c.call(ctx, callTimeout, "sendMessage", params, nil)
+	var sent struct {
+		Chat struct {
+			FirstName string `json:"first_name"`
+			LastName  string `json:"last_name"`
+			Username  string `json:"username"`
+		} `json:"chat"`
+	}
+	err := c.call(ctx, callTimeout, "sendMessage", params, &sent)
+	return displayName(sent.Chat.FirstName, sent.Chat.LastName, sent.Chat.Username), err
 }
 
 // contact - номер, которым поделились кнопкой или из записной книжки.

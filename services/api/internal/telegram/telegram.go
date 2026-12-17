@@ -81,14 +81,19 @@ func (s *Service) Connection(ctx context.Context, userID, storeID pgtype.UUID) (
 	return connection, err
 }
 
-// Connect возвращает одноразовую ссылку на бота. Она действует 15 минут, lang -
-// язык уведомлений.
+// Connect подключает сотрудника к уведомлениям на языке lang. Если его номер уже
+// подтверждён в боте, чат известен: подключает сразу и возвращает пустую строку.
+// Иначе возвращает одноразовую ссылку на бота, она действует 15 минут.
 func (s *Service) Connect(ctx context.Context, userID, storeID pgtype.UUID, lang string) (string, error) {
 	if texts[lang] == nil {
 		return "", ErrInvalidLang
 	}
 	if s.bot == nil {
 		return "", ErrUnavailable
+	}
+	connected, err := s.connectKnownChat(ctx, userID, storeID, lang)
+	if connected || err != nil {
+		return "", err
 	}
 	name, err := s.username(ctx)
 	if err != nil {
@@ -105,6 +110,54 @@ func (s *Service) Connect(ctx context.Context, userID, storeID pgtype.UUID, lang
 		return "", fmt.Errorf("create telegram token: %w", err)
 	}
 	return "https://t.me/" + name + "?start=" + token, nil
+}
+
+// connectKnownChat подключает чат, который подтвердил номер сотрудника. false -
+// такого чата нет или бот в нём заблокирован.
+func (s *Service) connectKnownChat(ctx context.Context, userID, storeID pgtype.UUID, lang string) (bool, error) {
+	var chatID int64
+	err := s.db.WithPlatformTx(ctx, func(q *queries.Queries) error {
+		number, err := q.GetUserPhone(ctx, userID)
+		if err != nil {
+			return err
+		}
+		chatID, err = q.GetTelegramPhoneChat(ctx, number)
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("get telegram chat: %w", err)
+	}
+	var storeName string
+	err = s.inStore(ctx, storeID, func(q *queries.Queries) (err error) {
+		storeName, err = q.GetStoreName(ctx)
+		return err
+	})
+	if err != nil {
+		return false, fmt.Errorf("get store name: %w", err)
+	}
+	// Сначала сообщение: оно показывает, что чат доступен.
+	name, err := s.bot.sendNamed(ctx, chatID, fmt.Sprintf(texts[lang].connected, storeName), nil)
+	var failure *apiError
+	if errors.As(err, &failure) && failure.unreachable() {
+		return false, nil
+	}
+	if err != nil {
+		slog.Warn("telegram: connect known chat", "error", err)
+		return false, ErrUnavailable
+	}
+	err = s.inStore(ctx, storeID, func(q *queries.Queries) error {
+		if err := q.SaveTelegramLink(ctx, queries.SaveTelegramLinkParams{UserID: userID, ChatID: chatID, Name: name, Lang: lang}); err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{UserID: userID, Action: audit.TelegramConnect})
+	})
+	if err != nil {
+		return false, fmt.Errorf("save telegram link: %w", err)
+	}
+	return true, nil
 }
 
 // username возвращает имя бота. Telegram спрашивает один раз.

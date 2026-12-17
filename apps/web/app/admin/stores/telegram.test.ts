@@ -48,6 +48,12 @@ test("ссылка создаётся на языке админки", async () 
   expect(received).toEqual(['POST /admin/stores/s1/telegram csrf {"lang":"tg"}']);
 });
 
+test("известный боту сотрудник подключается без ссылки", async () => {
+  await apiResponds(201, { url: "" });
+  expect(await connectTelegram({}, form())).toEqual({});
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
 test("отказ убирает прежнюю ссылку", async () => {
   await apiResponds(503, { code: "telegram_unavailable" });
   expect(await connectTelegram({ url: "old" }, form())).toEqual({ error: "telegram_unavailable" });
