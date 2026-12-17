@@ -142,6 +142,18 @@ func (db *DB) WithPlatformTx(ctx context.Context, fn func(q *queries.Queries) er
 	})
 }
 
+// WithWorkerTx выполняет fn в транзакции фонового обработчика. Она только читает
+// очередь событий и список всех магазинов, данные магазинов в ней не видны: их
+// обработчик читает и меняет в WithTenantTx (ADR-012).
+func (db *DB) WithWorkerTx(ctx context.Context, fn func(q *queries.Queries) error) error {
+	return pgx.BeginTxFunc(ctx, db.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config('app.worker', 'on', true)"); err != nil {
+			return fmt.Errorf("set app.worker: %w", err)
+		}
+		return fn(queries.New(tx))
+	})
+}
+
 // UseOTP учитывает попытку и гасит верный код. Возвращает pgx.ErrNoRows, если
 // действующего кода нет.
 func (db *DB) UseOTP(ctx context.Context, phone string, codeHMAC []byte, maxAttempts int32) (bool, error) {

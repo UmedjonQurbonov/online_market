@@ -155,6 +155,17 @@ type OtpSend struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Outbox struct {
+	ID            pgtype.UUID
+	TenantID      pgtype.UUID
+	Kind          string
+	Payload       []byte
+	Status        string
+	Attempts      int32
+	NextAttemptAt pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+}
+
 type Plan struct {
 	Code              string
 	MaxActiveProducts pgtype.Int4

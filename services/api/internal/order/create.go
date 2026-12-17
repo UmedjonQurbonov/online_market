@@ -19,6 +19,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/decimal"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/money"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/outbox"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/phone"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/stock"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/store"
@@ -197,6 +198,9 @@ func (s *Service) Create(ctx context.Context, storeID pgtype.UUID, request Reque
 		}
 		if err := q.RecordOrderIP(ctx, request.Network); err != nil {
 			return fmt.Errorf("record order ip: %w", err)
+		}
+		if err := outbox.Add(ctx, q, outbox.OrderCreated, outbox.OrderPayload{OrderID: id}); err != nil {
+			return err
 		}
 		created.Number, created.Total = number, quote.Total
 		return nil
