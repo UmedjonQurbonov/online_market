@@ -94,6 +94,8 @@ small {
 }
 
 .hidden {
+  /* Ради скрытого слова «Тоҷикӣ» браузер загружал бы ещё один файл шрифта. */
+  font-family: sans-serif;
   position: absolute;
   width: 1px;
   height: 1px;
