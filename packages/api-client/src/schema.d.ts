@@ -1404,7 +1404,7 @@ export interface components {
             phone: string;
             /** @description 6 цифр из SMS, WhatsApp или Telegram */
             code: string;
-            /** @description От 8 до 128 знаков, хотя бы одна буква и одна цифра, не из самых частых и без номера телефона */
+            /** @description От 8 до 128 знаков, хотя бы одна буква и одна цифра, не из самых частых */
             password: string;
         };
         PlatformLoginRequest: {

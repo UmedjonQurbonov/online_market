@@ -35,9 +35,9 @@ var common = map[string]bool{
 	"йцукен12": true, "йцукен123": true, "пароль12": true, "пароль123": true, "парол123": true,
 }
 
-// acceptable проверяет новый пароль: длина, хотя бы одна буква и одна цифра, не
-// из частых и без номера phone (E.164). Те же правила видны на странице.
-func acceptable(password, phone string) bool {
+// acceptable проверяет новый пароль: длина, хотя бы одна буква и одна цифра и
+// не из частых. Первые три правила видны на странице.
+func acceptable(password string) bool {
 	if !utf8.ValidString(password) {
 		return false
 	}
@@ -47,8 +47,7 @@ func acceptable(password, phone string) bool {
 	if !strings.ContainsFunc(password, unicode.IsLetter) || !strings.ContainsFunc(password, unicode.IsDigit) {
 		return false
 	}
-	national := phone[len(phone)-9:]
-	return !common[strings.ToLower(password)] && !strings.Contains(password, national)
+	return !common[strings.ToLower(password)]
 }
 
 func newHash(password string) string {

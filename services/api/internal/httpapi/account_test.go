@@ -135,11 +135,13 @@ func TestPassword(t *testing.T) {
 func TestWeakPasswords(t *testing.T) {
 	d := newDoor(t)
 	code := d.code(t, userPhone)
-	for _, password := range []string{"", "семь7зн", "только буквы", "0192837465", "!!!!----", "QWERTY123", "Пароль123", "918123456", "my918123456", strings.Repeat("a1", 65)} {
+	for _, password := range []string{"", "семь7зн", "только буквы", "0192837465", "!!!!----", "QWERTY123", "Пароль123", "918123456", strings.Repeat("a1", 65)} {
 		expect(t, d.setPassword(t, userPhone, code, password), 400, `{"code":"weak_password"}`)
 	}
 	// Буквы любого алфавита, ровно 8 знаков.
 	tokenOf(t, d.setPassword(t, userPhone, code, "ҷавоҳир7"))
+	// Номер телефона с буквой подходит: так решил владелец платформы.
+	tokenOf(t, d.setPassword(t, userPhone, d.code(t, userPhone), "a918123456"))
 	code = d.code(t, userPhone)
 	// Самый длинный пароль из кириллицы помещается в запрос.
 	longest := strings.Repeat("я7", account.MaxPassword/2)

@@ -127,7 +127,7 @@ func (s *Service) Login(ctx context.Context, phone, password string, network net
 // первом входе и пользователя. Прежние сессии завершаются: пароль меняют и
 // тогда, когда его узнал кто-то другой. Неподходящий пароль не тратит код.
 func (s *Service) SetPassword(ctx context.Context, phone, code, password string) (session.New, error) {
-	if !acceptable(password, phone) {
+	if !acceptable(password) {
 		return session.New{}, ErrWeakPassword
 	}
 	if err := s.codes.Verify(ctx, phone, code); err != nil {
