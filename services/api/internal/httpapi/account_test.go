@@ -87,7 +87,7 @@ func TestPassword(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	d := newDoor(t)
-	const first, second = "Зимний сад 7", "другой пароль"
+	const first, second = "Зимний сад 7", "другой пароль 2"
 	expect(t, d.login(t, "192.0.2.1", userPhone, first), 400, invalidCredentials) // номера ещё нет
 
 	code := d.code(t, userPhone)
@@ -135,18 +135,21 @@ func TestPassword(t *testing.T) {
 func TestWeakPasswords(t *testing.T) {
 	d := newDoor(t)
 	code := d.code(t, userPhone)
-	for _, password := range []string{"", "1234567", "семь зн", "12345678", "QWERTY123", "Password", "aaaaaaaaaa", "ЯЯЯЯЯЯЯЯяя", "918123456", "+992918123456", "my918123456", strings.Repeat("ab", 65)} {
+	for _, password := range []string{"", "семь7зн", "только буквы", "0192837465", "!!!!----", "QWERTY123", "Пароль123", "918123456", "my918123456", strings.Repeat("a1", 65)} {
 		expect(t, d.setPassword(t, userPhone, code, password), 400, `{"code":"weak_password"}`)
 	}
+	// Буквы любого алфавита, ровно 8 знаков.
+	tokenOf(t, d.setPassword(t, userPhone, code, "ҷавоҳир7"))
+	code = d.code(t, userPhone)
 	// Самый длинный пароль из кириллицы помещается в запрос.
-	longest := strings.Repeat("яж", account.MaxPassword/2)
+	longest := strings.Repeat("я7", account.MaxPassword/2)
 	tokenOf(t, d.setPassword(t, userPhone, code, longest))
 	tokenOf(t, d.login(t, "192.0.2.1", userPhone, longest))
 }
 
 func TestLoginLimits(t *testing.T) {
 	d := newDoor(t)
-	const password = "верный пароль"
+	const password = "верный пароль 1"
 	tokenOf(t, d.setPassword(t, userPhone, d.code(t, userPhone), password))
 
 	// Верный вход обнуляет счётчик этой сети.

@@ -1657,3 +1657,67 @@ footer nav a {
     grid-column: 1 / -1;
   }
 }
+
+/*
+ * Плавность. Цвета магазин выбирает сам, поэтому при наведении меняются тень,
+ * рамка и размер, а не цвет: текст остаётся читаемым. Наведение - только там,
+ * где есть мышь. Тем, кто отключил анимацию в системе, её нет.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button,
+  input,
+  textarea,
+  summary,
+  .button,
+  .method,
+  .products li,
+  .photo img {
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  button:active:not(:disabled),
+  .button:active {
+    transform: scale(0.98);
+  }
+
+  @media (hover: hover) {
+    .products li:hover,
+    .tile:hover {
+      transform: translateY(-2px);
+    }
+
+    .products li:hover .photo img {
+      transform: scale(1.04);
+    }
+  }
+}
+
+@media (hover: hover) {
+  .products li:hover,
+  .tile:hover {
+    border-color: var(--field-line);
+    box-shadow: 0 6px 18px rgb(17 24 39 / 10%);
+  }
+
+  .button:not(:disabled):hover {
+    box-shadow: 0 4px 12px rgb(17 24 39 / 18%);
+  }
+
+  .icon-button:hover,
+  .languages a:hover,
+  .stepper button:not(:disabled):hover {
+    box-shadow: inset 0 0 0 1px var(--field-line);
+  }
+
+  .categories a:hover,
+  .choice a:not([aria-current]):hover,
+  .method:hover,
+  .thumbs a:hover {
+    border-color: var(--link);
+  }
+}

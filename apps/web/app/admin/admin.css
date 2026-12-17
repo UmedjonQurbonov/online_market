@@ -201,6 +201,54 @@ main.login {
   font-weight: 400;
 }
 
+/* +992 стоит перед полем: вводить его не нужно. */
+.phone-field {
+  position: relative;
+  display: block;
+}
+
+.phone-field > span {
+  position: absolute;
+  left: 13px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 42px;
+  pointer-events: none;
+}
+
+.phone-field input:not([type="hidden"]) {
+  padding-left: 60px;
+}
+
+/* Правила нового пароля: выполненное отмечается сразу. */
+.rules {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 14px;
+  list-style: none;
+}
+
+.rules li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rules .icon {
+  opacity: 0.35;
+}
+
+.rules [data-done="true"] {
+  color: var(--success);
+}
+
+.rules [data-done="true"] .icon {
+  opacity: 1;
+}
+
 .login-other {
   margin: 18px 0 0;
   text-align: center;
@@ -1154,6 +1202,90 @@ input[type="color"]:not([type="hidden"]) {
   display: block;
   width: 100%;
   height: auto;
+}
+
+/*
+ * Плавность. Наведение - только там, где есть мышь: на телефоне эффект
+ * застревал бы после касания. Тем, кто отключил анимацию в системе, её нет.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  .button,
+  .stores li,
+  .table td,
+  .rules li,
+  .rules .icon {
+    transition:
+      background-color 0.18s ease,
+      border-color 0.18s ease,
+      box-shadow 0.18s ease,
+      color 0.18s ease,
+      opacity 0.18s ease,
+      transform 0.18s ease;
+  }
+
+  button:active:not(:disabled),
+  .button:active {
+    transform: scale(0.98);
+  }
+
+  .login .panel {
+    animation: rise 0.35s ease-out;
+  }
+
+  .login .message:not(:empty),
+  .saved:not(:empty) {
+    animation: rise 0.25s ease-out;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (hover: hover) {
+  button:not(.secondary, .danger, :disabled):hover,
+  .button:not(.secondary):hover {
+    border-color: #173fb0;
+    background: #173fb0;
+    box-shadow: 0 4px 12px rgb(30 79 216 / 25%);
+  }
+
+  button.secondary:not(:disabled):hover,
+  .button.secondary:hover,
+  .tabs a:not([aria-current]):hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  button.danger:not(:disabled):hover {
+    border-color: #8f1212;
+    background: #8f1212;
+  }
+
+  .languages button:hover {
+    background: #fff;
+    box-shadow: none;
+    color: var(--ink);
+  }
+
+  input:not([type="hidden"], :disabled):hover,
+  select:hover,
+  textarea:hover {
+    border-color: var(--accent);
+  }
+
+  .table tbody tr:hover td {
+    background: var(--page);
+  }
 }
 
 @media print {

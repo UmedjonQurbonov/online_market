@@ -75,7 +75,7 @@ func TestTelegramCodes(t *testing.T) {
 	}
 	verify := func(code string, status int) {
 		t.Helper()
-		if rec := post(t, router, "/auth/password", `{"phone":"918123456","code":"`+code+`","password":"три слона"}`); rec.Code != status {
+		if rec := post(t, router, "/auth/password", `{"phone":"918123456","code":"`+code+`","password":"3 слона идут"}`); rec.Code != status {
 			t.Errorf("verify = %d %s, want %d", rec.Code, rec.Body, status)
 		}
 	}

@@ -6,6 +6,7 @@ import { formatWait } from "../../../lib/i18n";
 import { useMessages } from "../../../lib/i18n/provider";
 import type { LoginState } from "../../../lib/login";
 import { PasswordField } from "./password-field";
+import { PhoneField } from "./phone-field";
 
 type Props = {
   login: (previous: LoginState, form: FormData) => Promise<LoginState>;
@@ -54,18 +55,10 @@ export function CodeForm({ login, page, channel, also }: Props) {
     return (
       <form key="phone" action={action}>
         <input type="hidden" name="step" value="phone" />
-        <label htmlFor="phone">{t.phone}</label>
-        <input
-          id="phone"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          placeholder="+992 900 00 00 00"
-          defaultValue={state.phone}
-          maxLength={30}
-          required
-          autoFocus
-          aria-describedby={hint ? "code-hint" : undefined}
+        <PhoneField
+          value={state.phone}
+          autoComplete="tel-national"
+          hintId={hint ? "code-hint" : undefined}
         />
         {hint}
         {message}
@@ -81,7 +74,7 @@ export function CodeForm({ login, page, channel, also }: Props) {
       <input type="hidden" name="step" value="code" />
       <input type="hidden" name="phone" value={state.phone} />
       <p>
-        {t.number}: <b>{state.phone}</b>. <a href={page}>{t.change}</a>
+        {t.number}: <b>+992 {state.phone}</b>. <a href={page}>{t.change}</a>
       </p>
       <label htmlFor="code">{t.codeFrom[channel.kind]}</label>
       <input

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
@@ -24,17 +25,18 @@ const (
 	keyBytes   = 32
 )
 
-// common - пароли длиной от MinPassword, с которых начинают подбор.
+// common - пароли, с которых начинают подбор. Остальные частые пароли не
+// проходят и так: в них нет букв или цифр.
 var common = map[string]bool{
-	"12345678": true, "123456789": true, "1234567890": true, "87654321": true, "0123456789": true,
-	"987654321": true, "12344321": true, "11223344": true, "12341234": true, "123123123": true,
-	"password": true, "password1": true, "password123": true, "qwertyui": true, "qwertyuiop": true,
-	"qwerty123": true, "qwerty12": true, "1q2w3e4r": true, "1qaz2wsx": true, "q1w2e3r4": true,
-	"йцукенгш": true, "йцукен123": true, "iloveyou": true, "admin123": true, "tajikistan": true,
-	"dushanbe": true, "таджикистан": true, "тоҷикистон": true, "onlinemarket": true,
+	"password1": true, "password12": true, "password123": true, "passw0rd": true, "p@ssw0rd": true,
+	"qwerty12": true, "qwerty123": true, "qwerty1234": true, "qwerty12345": true, "123456qwerty": true,
+	"1q2w3e4r": true, "1q2w3e4r5t": true, "q1w2e3r4": true, "q1w2e3r4t5": true, "1qaz2wsx": true,
+	"abcd1234": true, "abc12345": true, "a1234567": true, "a12345678": true, "admin123": true,
+	"йцукен12": true, "йцукен123": true, "пароль12": true, "пароль123": true, "парол123": true,
 }
 
-// acceptable проверяет новый пароль. phone - номер в формате E.164.
+// acceptable проверяет новый пароль: длина, хотя бы одна буква и одна цифра, не
+// из частых и без номера phone (E.164). Те же правила видны на странице.
 func acceptable(password, phone string) bool {
 	if !utf8.ValidString(password) {
 		return false
@@ -42,11 +44,11 @@ func acceptable(password, phone string) bool {
 	if n := utf8.RuneCountInString(password); n < MinPassword || n > MaxPassword {
 		return false
 	}
-	lower := strings.ToLower(password)
-	first, _ := utf8.DecodeRuneInString(lower)
-	repeated := strings.Trim(lower, string(first)) == ""
+	if !strings.ContainsFunc(password, unicode.IsLetter) || !strings.ContainsFunc(password, unicode.IsDigit) {
+		return false
+	}
 	national := phone[len(phone)-9:]
-	return !common[lower] && !repeated && !strings.Contains(password, national)
+	return !common[strings.ToLower(password)] && !strings.Contains(password, national)
 }
 
 func newHash(password string) string {

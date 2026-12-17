@@ -58,9 +58,9 @@ func TestOTPFlow(t *testing.T) {
 	if sms.code == wrong {
 		wrong = "000001"
 	}
-	expect(t, post(t, router, "/auth/password", `{"phone":"918123456","code":"`+wrong+`","password":"три слона"}`), 400, `{"code":"invalid_code"}`)
+	expect(t, post(t, router, "/auth/password", `{"phone":"918123456","code":"`+wrong+`","password":"3 слона идут"}`), 400, `{"code":"invalid_code"}`)
 	// Номер можно записать иначе, чем при запросе кода.
-	right := `{"phone":"+992918123456","code":"` + sms.code + `","password":"три слона"}`
+	right := `{"phone":"+992918123456","code":"` + sms.code + `","password":"3 слона идут"}`
 	rec := post(t, router, "/auth/password", right)
 	var created newSessionResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil || rec.Code != 200 {
@@ -142,8 +142,8 @@ func (brokenAccounts) SetPassword(context.Context, string, string, string) (sess
 func TestOTPInternalError(t *testing.T) {
 	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: brokenOTP{}, Accounts: brokenAccounts{}, InternalKey: testInternalKey})
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 500, `{"code":"internal"}`)
-	expect(t, post(t, router, "/auth/password", `{"phone":"918123456","code":"123456","password":"три слона"}`), 500, `{"code":"internal"}`)
-	expect(t, post(t, router, "/auth/login", `{"phone":"918123456","password":"три слона"}`), 500, `{"code":"internal"}`)
+	expect(t, post(t, router, "/auth/password", `{"phone":"918123456","code":"123456","password":"3 слона идут"}`), 500, `{"code":"internal"}`)
+	expect(t, post(t, router, "/auth/login", `{"phone":"918123456","password":"3 слона идут"}`), 500, `{"code":"internal"}`)
 }
 
 type limitedOTP struct {

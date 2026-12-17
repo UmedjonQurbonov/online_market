@@ -193,7 +193,7 @@ func TestParallelAppCode(t *testing.T) {
 func TestSessionKindsAreSeparate(t *testing.T) {
 	o := newOffice(t)
 	platformToken := tokenOf(t, o.login(t, adminPhone, o.askCode(t, adminPhone), o.appCode(0))).Token
-	userToken := tokenOf(t, post(t, o.router, "/auth/password", `{"phone":"`+adminPhone+`","code":"`+o.askCode(t, adminPhone)+`","password":"три слона"}`)).Token
+	userToken := tokenOf(t, post(t, o.router, "/auth/password", `{"phone":"`+adminPhone+`","code":"`+o.askCode(t, adminPhone)+`","password":"3 слона идут"}`)).Token
 
 	expect(t, authorized(t, o.router, http.MethodGet, "/platform/session", userToken, ""), 401, unauthenticated)
 	expect(t, authorized(t, o.router, http.MethodDelete, "/platform/session", userToken, session.CSRFToken(userToken)), 401, unauthenticated)

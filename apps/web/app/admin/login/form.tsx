@@ -5,6 +5,7 @@ import { formatWait } from "../../../lib/i18n";
 import { useMessages } from "../../../lib/i18n/provider";
 import type { PasswordLoginState } from "../../../lib/login";
 import { PasswordField } from "./password-field";
+import { PhoneField } from "./phone-field";
 
 type Props = {
   login: (
@@ -18,18 +19,7 @@ export function LoginForm({ login }: Props) {
   const [state, action, pending] = useActionState(login, { phone: "" });
   return (
     <form action={action}>
-      <label htmlFor="phone">{t.phone}</label>
-      <input
-        id="phone"
-        name="phone"
-        type="tel"
-        autoComplete="username"
-        placeholder="+992 900 00 00 00"
-        defaultValue={state.phone}
-        maxLength={30}
-        required
-        autoFocus
-      />
+      <PhoneField value={state.phone} autoComplete="username" />
       <PasswordField />
       <p className="message" role="alert">
         {state.error && t.loginErrors[state.error]}

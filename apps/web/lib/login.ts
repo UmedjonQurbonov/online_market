@@ -3,6 +3,7 @@ import { requestOptions, serverApi } from "./api";
 import { clientIpHeader } from "./client-ip";
 import type { Messages } from "./i18n/ru";
 import { getLang } from "./language";
+import { withoutCountryCode } from "./phone";
 import { reportError } from "./report-error";
 import { saveSession, type SessionKind } from "./session";
 
@@ -34,7 +35,7 @@ const HOME: Record<SessionKind, string> = { user: "/", platform: "/platform" };
 export async function logInWithPassword(
   form: FormData,
 ): Promise<PasswordLoginState> {
-  const phone = field(form, "phone");
+  const phone = withoutCountryCode(field(form, "phone"));
   try {
     const { data, error, response } = await serverApi().POST("/auth/login", {
       body: { phone, password: password(form) },
@@ -61,7 +62,7 @@ export async function confirmPhone(
   kind: SessionKind,
   form: FormData,
 ): Promise<LoginState> {
-  const phone = field(form, "phone");
+  const phone = withoutCountryCode(field(form, "phone"));
   const step = form.get("step") === "code" ? "code" : "phone";
   let next: LoginState | null;
   try {
