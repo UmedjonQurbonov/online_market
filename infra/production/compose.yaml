@@ -40,6 +40,7 @@ services:
     image: ${IMAGE_PREFIX}/web:${VERSION}
     environment:
       API_URL: http://api:8090
+      SMS_PROVIDER: ${SMS_PROVIDER:-oson} # только для текста на странице входа
       API_INTERNAL_KEY: ${API_INTERNAL_KEY:?}
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -71,7 +72,10 @@ services:
       OTP_MAX_PER_DAY: ${OTP_MAX_PER_DAY:-}
       ORDERS_MAX_PER_IP_HOUR: ${ORDERS_MAX_PER_IP_HOUR:-}
       PLATFORM_ADMINS: ${PLATFORM_ADMINS:-}
-      SMS_PROVIDER: oson
+      SMS_PROVIDER: ${SMS_PROVIDER:-oson}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_TEMPLATE: ${WHATSAPP_TEMPLATE:-}
       OSON_LOGIN: ${OSON_LOGIN:-}
       OSON_TOKEN: ${OSON_TOKEN:-}
       OSON_SENDER: ${OSON_SENDER:-}

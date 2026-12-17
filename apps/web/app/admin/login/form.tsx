@@ -9,11 +9,13 @@ type Props = {
   login: (previous: LoginState, form: FormData) => Promise<LoginState>;
   /** Адрес страницы входа, чтобы начать заново. */
   page: string;
+  /** Коды приходят в WhatsApp, а не в SMS. */
+  whatsApp: boolean;
   /** Вход супер-админа: нужен ещё и код приложения-аутентификатора. */
   withAppCode?: boolean;
 };
 
-export function LoginForm({ login, page, withAppCode = false }: Props) {
+export function LoginForm({ login, page, whatsApp, withAppCode = false }: Props) {
   const t = useMessages();
   const [state, action, pending] = useActionState(login, {
     step: "phone",
@@ -44,7 +46,13 @@ export function LoginForm({ login, page, withAppCode = false }: Props) {
           maxLength={30}
           required
           autoFocus
+          aria-describedby={whatsApp ? "phone-hint" : undefined}
         />
+        {whatsApp && (
+          <p id="phone-hint" className="hint">
+            {t.whatsAppHint}
+          </p>
+        )}
         {message}
         <button name="intent" value="send" disabled={pending}>
           {t.getCode}
@@ -60,7 +68,7 @@ export function LoginForm({ login, page, withAppCode = false }: Props) {
       <p>
         {t.number}: <b>{state.phone}</b>. <a href={page}>{t.change}</a>
       </p>
-      <label htmlFor="code">{t.code}</label>
+      <label htmlFor="code">{whatsApp ? t.codeWhatsApp : t.code}</label>
       <input
         id="code"
         name="code"

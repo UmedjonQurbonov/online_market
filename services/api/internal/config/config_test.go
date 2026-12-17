@@ -12,6 +12,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/telegram"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/whatsapp"
 )
 
 const (
@@ -149,6 +150,10 @@ func TestLoadRejects(t *testing.T) {
 		{"fake sms, env not set", s3(map[string]string{"APP_ENV": ""}), "SMS_PROVIDER=fake"},
 		{"no sms login", production(map[string]string{"OSON_LOGIN": ""}), "OSON_LOGIN"},
 		{"no sms token", production(map[string]string{"OSON_TOKEN": ""}), "OSON_TOKEN"},
+		{"no whatsapp phone id", settingsOf(whatsApp, "WHATSAPP_PHONE_ID", ""), "WHATSAPP_PHONE_ID"},
+		{"phone number instead of id", settingsOf(whatsApp, "WHATSAPP_PHONE_ID", "+992900000001"), "WHATSAPP_PHONE_ID"},
+		{"no whatsapp token", settingsOf(whatsApp, "WHATSAPP_TOKEN", ""), "WHATSAPP_TOKEN"},
+		{"no whatsapp template", settingsOf(whatsApp, "WHATSAPP_TEMPLATE", ""), "WHATSAPP_TEMPLATE"},
 		{"no sms sender", production(map[string]string{"OSON_SENDER": ""}), "OSON_SENDER"},
 		{"zero sms balance", production(map[string]string{"SMS_MIN_BALANCE": "0"}), "SMS_MIN_BALANCE"},
 		{"dev internal key in production", map[string]string{"APP_ENV": "production", "API_INTERNAL_KEY": "dev-" + keyA}, "API_INTERNAL_KEY"},
@@ -230,5 +235,22 @@ func TestTelegram(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), "secret") {
 			t.Errorf("%s: error = %v", name, err)
 		}
+	}
+}
+
+var whatsApp = map[string]string{"SMS_PROVIDER": "whatsapp", "WHATSAPP_PHONE_ID": "1055", "WHATSAPP_TOKEN": "wa-secret", "WHATSAPP_TEMPLATE": "login_code"}
+
+// settingsOf возвращает копию values с одним изменением.
+func settingsOf(values map[string]string, name, value string) map[string]string {
+	changed := maps.Clone(values)
+	changed[name] = value
+	return changed
+}
+
+func TestWhatsApp(t *testing.T) {
+	cfg, err := Load(settings(s3(whatsApp)))
+	want := whatsapp.Settings{PhoneID: "1055", Token: "wa-secret", Template: "login_code"}
+	if err != nil || cfg.WhatsApp == nil || *cfg.WhatsApp != want || cfg.Oson != nil {
+		t.Errorf("config = %+v, %v", cfg, err)
 	}
 }

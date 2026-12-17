@@ -38,7 +38,7 @@ var network = netip.MustParsePrefix("192.0.2.1/32")
 func setup(t *testing.T) (*otp.Service, inbox, testdb.DB) {
 	t.Helper()
 	db, in := testdb.New(t), inbox{}
-	return otp.NewService(db.App, in, secret, wideLimits), in, db
+	return otp.NewService(db.App, otp.SMS(in), secret, wideLimits), in, db
 }
 
 // send отправляет код, даже если предыдущий отправлен только что.
@@ -209,7 +209,7 @@ func TestCodeIsStoredOnlyAsHMAC(t *testing.T) {
 		t.Errorf("stored value is not an HMAC: %x", stored)
 	}
 	// С другим секретом тот же код не подходит.
-	other := otp.NewService(db.App, in, secret+"x", wideLimits)
+	other := otp.NewService(db.App, otp.SMS(in), secret+"x", wideLimits)
 	verify(t, other, phoneA, in[phoneA], otp.ErrInvalidCode)
 }
 
@@ -223,7 +223,7 @@ func (p *leakyProvider) Send(_ context.Context, phone, text string) error {
 
 func TestProviderErrorHidesCodeAndPhone(t *testing.T) {
 	provider := &leakyProvider{}
-	s := otp.NewService(testdb.New(t).App, provider, secret, wideLimits)
+	s := otp.NewService(testdb.New(t).App, otp.SMS(provider), secret, wideLimits)
 	err := s.Send(t.Context(), phoneA, network, otp.Russian)
 	if !errors.Is(err, otp.ErrNotSent) {
 		t.Fatalf("Send = %v, want %v", err, otp.ErrNotSent)

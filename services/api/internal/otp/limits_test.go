@@ -58,7 +58,7 @@ func expectSent(t *testing.T, err error) {
 
 func TestPhoneLimits(t *testing.T) {
 	db, sms := testdb.New(t), &counter{}
-	s := otp.NewService(db.App, sms, secret, wideLimits)
+	s := otp.NewService(db.App, otp.SMS(sms), secret, wideLimits)
 	ctx := t.Context()
 
 	// Пауза 60 секунд. Смена IP её не обходит, другому номеру она не мешает.
@@ -92,7 +92,7 @@ func TestPhoneLimits(t *testing.T) {
 
 func TestPhoneDailyLimit(t *testing.T) {
 	db := testdb.New(t)
-	s := otp.NewService(db.App, &counter{}, secret, wideLimits)
+	s := otp.NewService(db.App, otp.SMS(&counter{}), secret, wideLimits)
 	for i := range otp.MaxPerPhoneDay {
 		expectSent(t, s.Send(t.Context(), phoneA, ip(i), otp.Russian))
 		shift(t, db, time.Hour)
@@ -105,7 +105,7 @@ func TestPhoneDailyLimit(t *testing.T) {
 
 func TestNetworkLimit(t *testing.T) {
 	db, sms := testdb.New(t), &counter{}
-	s := otp.NewService(db.App, sms, secret, otp.Limits{PerNetworkHour: 3, PerDay: 100})
+	s := otp.NewService(db.App, otp.SMS(sms), secret, otp.Limits{PerNetworkHour: 3, PerDay: 100})
 	for i := range 3 {
 		expectSent(t, s.Send(t.Context(), number(i), ip(1), otp.Russian))
 	}
@@ -117,7 +117,7 @@ func TestNetworkLimit(t *testing.T) {
 
 func TestPlatformLimit(t *testing.T) {
 	db, sms := testdb.New(t), &counter{}
-	s := otp.NewService(db.App, sms, secret, otp.Limits{PerNetworkHour: 100, PerDay: 3})
+	s := otp.NewService(db.App, otp.SMS(sms), secret, otp.Limits{PerNetworkHour: 100, PerDay: 3})
 	for i := range 3 {
 		expectSent(t, s.Send(t.Context(), number(i), ip(i), otp.Russian))
 	}
@@ -143,7 +143,7 @@ func TestParallelSends(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sms := &counter{}
-			s := otp.NewService(testdb.New(t).App, sms, secret, tc.limits)
+			s := otp.NewService(testdb.New(t).App, otp.SMS(sms), secret, tc.limits)
 			var wg sync.WaitGroup
 			for i := range 40 {
 				wg.Go(func() {
@@ -165,7 +165,7 @@ func TestParallelSends(t *testing.T) {
 // Отказ не отменяет действующий код.
 func TestLimitKeepsCurrentCode(t *testing.T) {
 	db, in := testdb.New(t), inbox{}
-	s := otp.NewService(db.App, in, secret, wideLimits)
+	s := otp.NewService(db.App, otp.SMS(in), secret, wideLimits)
 	expectSent(t, s.Send(t.Context(), phoneA, network, otp.Russian))
 	expectWait(t, s.Send(t.Context(), phoneA, network, otp.Russian), time.Minute)
 	verify(t, s, phoneA, in[phoneA], nil)
@@ -173,7 +173,7 @@ func TestLimitKeepsCurrentCode(t *testing.T) {
 
 func TestFailedSendCounts(t *testing.T) {
 	sms := &counter{err: errors.New("timeout")}
-	s := otp.NewService(testdb.New(t).App, sms, secret, wideLimits)
+	s := otp.NewService(testdb.New(t).App, otp.SMS(sms), secret, wideLimits)
 	if err := s.Send(t.Context(), phoneA, network, otp.Russian); !errors.Is(err, otp.ErrNotSent) {
 		t.Fatalf("Send = %v, want %v", err, otp.ErrNotSent)
 	}

@@ -788,7 +788,7 @@ export interface paths {
         put?: never;
         /**
          * Войти супер-админом
-         * @description Нужны код из SMS (его отправляет /auth/otp) и код из приложения-аутентификатора. Ответ не показывает, какая проверка не прошла и есть ли номер в списке супер-админов.
+         * @description Нужны код из SMS или WhatsApp (его отправляет /auth/otp) и код из приложения-аутентификатора. Ответ не показывает, какая проверка не прошла и есть ли номер в списке супер-админов.
          */
         post: operations["platformLogin"];
         delete?: never;
@@ -1347,19 +1347,19 @@ export interface components {
             /** @description Номер Таджикистана в любой обычной записи */
             phone: string;
             /**
-             * @description Язык SMS, по умолчанию ru
+             * @description Язык SMS, по умолчанию ru. В WhatsApp код всегда приходит на русском
              * @enum {string}
              */
             lang?: "ru" | "tg";
         };
         VerifyOtpRequest: {
             phone: string;
-            /** @description 6 цифр из SMS */
+            /** @description 6 цифр из SMS или WhatsApp */
             code: string;
         };
         PlatformLoginRequest: {
             phone: string;
-            /** @description 6 цифр из SMS */
+            /** @description 6 цифр из SMS или WhatsApp */
             code: string;
             /** @description 6 цифр из приложения-аутентификатора */
             totp: string;
@@ -2531,7 +2531,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Провайдер не принял SMS или исчерпан дневной лимит платформы (sms_unavailable) */
+            /** @description Код не отправлен, провайдер не принял сообщение или исчерпан дневной лимит платформы (sms_unavailable) */
             503: {
                 headers: {
                     [name: string]: unknown;

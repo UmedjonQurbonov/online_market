@@ -8,6 +8,9 @@ export const tg: Messages = {
   number: "Рақам",
   change: "Иваз кардан",
   code: "Рамз аз SMS",
+  codeWhatsApp: "Рамз аз WhatsApp",
+  whatsAppHint:
+    "Рамз ба WhatsApp бо забони русӣ меояд. Дар ин рақам бояд WhatsApp бошад.",
   enter: "Даромадан",
   resend: "Рамзро аз нав фиристодан",
   loginErrors: {
@@ -16,7 +19,7 @@ export const tg: Messages = {
       "Танҳо бо рақами Тоҷикистон (+992) ворид шудан мумкин аст.",
     invalid_code:
       "Рамз нодуруст аст ё муҳлаташ гузаштааст. Онро санҷед ё рамзи нав гиред.",
-    sms_unavailable: "SMS фиристода нашуд. Баъдтар кӯшиш кунед.",
+    sms_unavailable: "Рамз фиристода нашуд. Баъдтар кӯшиш кунед.",
     unavailable:
       "Хизматрасонӣ муваққатан дастнорас аст. Бори дигар кӯшиш кунед.",
   },

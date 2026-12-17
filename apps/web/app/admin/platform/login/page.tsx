@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { codesInWhatsApp } from "../../../../lib/code-channel";
 import { getMessages } from "../../../../lib/language";
 import { getSession } from "../../../../lib/session";
 import { LanguageSwitch } from "../../language-switch";
@@ -19,7 +20,12 @@ export default async function PlatformLoginPage() {
     <main className="login">
       <LanguageSwitch />
       <h1>{t.platformLoginTitle}</h1>
-      <LoginForm login={platformLogin} page="/platform/login" withAppCode />
+      <LoginForm
+        login={platformLogin}
+        page="/platform/login"
+        whatsApp={codesInWhatsApp()}
+        withAppCode
+      />
     </main>
   );
 }

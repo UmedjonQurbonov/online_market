@@ -13,6 +13,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/sms"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/telegram"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/totp"
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/whatsapp"
 )
 
 const (
@@ -30,8 +31,10 @@ type Config struct {
 	DatabaseURL string
 	InternalKey string
 	OTPSecret   string
-	// Oson - отправка SMS через OsonSMS. nil - SMS печатаются в консоль.
+	// Oson - отправка SMS через OsonSMS. nil - OsonSMS не используется.
 	Oson *sms.OsonSettings
+	// WhatsApp - отправка кодов через WhatsApp вместо SMS. nil - не используется.
+	WhatsApp *whatsapp.Settings
 	// SMSMinBalance - остаток на счёте OsonSMS в сомони, ниже которого API
 	// сообщает об ошибке: без SMS никто не войдёт.
 	SMSMinBalance int32
@@ -119,6 +122,8 @@ func Load(getenv func(string) string) (Config, error) {
 	return cfg, nil
 }
 
+var digits = regexp.MustCompile(`^[0-9]+$`)
+
 // telegramToken - "номер бота:ключ".
 var telegramToken = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]{20,}$`)
 
@@ -147,7 +152,7 @@ func telegramSettings(cfg *Config, getenv func(string) string, production bool) 
 	return nil
 }
 
-// smsSettings читает настройки провайдера SMS. fake печатает коды входа в лог,
+// smsSettings читает, как отправлять коды входа. fake печатает коды входа в лог,
 // поэтому в production запрещён.
 func smsSettings(cfg *Config, getenv func(string) string, production bool) error {
 	switch provider := getenv("SMS_PROVIDER"); provider {
@@ -163,8 +168,20 @@ func smsSettings(cfg *Config, getenv func(string) string, production bool) error
 			}
 		}
 		cfg.Oson = &oson
+	case "whatsapp":
+		settings := whatsapp.Settings{PhoneID: getenv("WHATSAPP_PHONE_ID"), Token: getenv("WHATSAPP_TOKEN"), Template: getenv("WHATSAPP_TEMPLATE")}
+		if !digits.MatchString(settings.PhoneID) {
+			return errors.New("WHATSAPP_PHONE_ID must be the Phone number ID from Meta, digits only")
+		}
+		if settings.Token == "" {
+			return errors.New("WHATSAPP_TOKEN is not set")
+		}
+		if settings.Template == "" {
+			return errors.New("WHATSAPP_TEMPLATE is not set")
+		}
+		cfg.WhatsApp = &settings
 	default:
-		return fmt.Errorf("SMS_PROVIDER must be fake or oson, got %q", provider)
+		return fmt.Errorf("SMS_PROVIDER must be fake, oson or whatsapp, got %q", provider)
 	}
 	var err error
 	cfg.SMSMinBalance, err = limit(getenv, "SMS_MIN_BALANCE", 50)

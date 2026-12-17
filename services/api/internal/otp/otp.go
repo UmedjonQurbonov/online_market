@@ -47,11 +47,25 @@ var (
 	// ErrInvalidCode не уточняет причину: код неверный, истёк, использован,
 	// исчерпаны попытки или его не запрашивали.
 	ErrInvalidCode = errors.New("otp: invalid code")
-	// ErrNotSent - провайдер не принял SMS.
-	ErrNotSent = errors.New("otp: sms not sent")
-	// ErrPlatformLimit - исчерпан дневной лимит SMS всей платформы.
+	// ErrNotSent - провайдер не принял сообщение.
+	ErrNotSent = errors.New("otp: code not sent")
+	// ErrPlatformLimit - исчерпан дневной лимит сообщений всей платформы.
 	ErrPlatformLimit = errors.New("otp: daily platform limit reached")
 )
+
+// Sender доставляет код на номер в формате E.164.
+type Sender interface {
+	SendCode(ctx context.Context, phone, code string, lang Lang) error
+}
+
+type smsSender struct{ provider sms.Provider }
+
+// SMS отправляет коды в SMS.
+func SMS(provider sms.Provider) Sender { return smsSender{provider} }
+
+func (s smsSender) SendCode(ctx context.Context, phone, code string, lang Lang) error {
+	return s.provider.Send(ctx, phone, fmt.Sprintf(texts[lang], code))
+}
 
 // Store хранит коды в виде HMAC.
 type Store interface {
@@ -64,14 +78,14 @@ type Store interface {
 // Service выдаёт и проверяет коды. Номера ожидает в формате phone.Normalize.
 type Service struct {
 	store  Store
-	sms    sms.Provider
+	sender Sender
 	secret []byte
 	limits Limits
 }
 
 // NewService создаёт сервис. С ключом secret вычисляется HMAC кодов.
-func NewService(store Store, provider sms.Provider, secret string, limits Limits) *Service {
-	return &Service{store: store, sms: provider, secret: []byte(secret), limits: limits}
+func NewService(store Store, sender Sender, secret string, limits Limits) *Service {
+	return &Service{store: store, sender: sender, secret: []byte(secret), limits: limits}
 }
 
 // Send проверяет лимиты, создаёт код взамен прежнего и отправляет его на номер.
@@ -98,9 +112,8 @@ func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix, 
 	if err != nil {
 		return err
 	}
-	// SMS уходит после фиксации: провайдер не должен задерживать другие отправки.
-	text := fmt.Sprintf(texts[lang], code)
-	if err := s.sms.Send(ctx, phone, text); err != nil {
+	// Код уходит после фиксации: провайдер не должен задерживать другие отправки.
+	if err := s.sender.SendCode(ctx, phone, code, lang); err != nil {
 		// Ошибка провайдера может содержать адрес запроса с номером и кодом,
 		// поэтому в лог идёт только её текст без них.
 		reason := strings.NewReplacer(code, "***", strings.TrimPrefix(phone, "+"), "***").Replace(err.Error())

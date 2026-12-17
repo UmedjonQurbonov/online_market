@@ -49,7 +49,7 @@ func newOffice(t *testing.T) *office {
 
 func (o *office) routerFor(admins map[string]totp.Key) http.Handler {
 	app := o.db.App
-	codes := otp.NewService(app, o.sms, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 100, PerDay: 100})
+	codes := otp.NewService(app, otp.SMS(o.sms), "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 100, PerDay: 100})
 	return NewRouter(Deps{
 		DB: app, OTP: codes, Sessions: session.NewService(app, session.User), InternalKey: testInternalKey,
 		Platform: platform.NewService(admins, codes, session.NewService(app, session.Platform), app),

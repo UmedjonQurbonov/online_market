@@ -45,7 +45,7 @@ func TestOTPFlow(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	db, sms := testdb.New(t), &smsStub{}
-	codes := otp.NewService(db.App, sms, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 2, PerDay: 100})
+	codes := otp.NewService(db.App, otp.SMS(sms), "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 2, PerDay: 100})
 	router := NewRouter(Deps{DB: db.App, Stores: db.App, OTP: codes, Sessions: session.NewService(db.App, session.User), InternalKey: testInternalKey})
 
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918 12-34-56"}`), 204, "")
@@ -104,7 +104,7 @@ func TestOTPFlow(t *testing.T) {
 
 func TestOTPLanguage(t *testing.T) {
 	db, sms := testdb.New(t), &smsStub{}
-	codes := otp.NewService(db.App, sms, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 10, PerDay: 10})
+	codes := otp.NewService(db.App, otp.SMS(sms), "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 10, PerDay: 10})
 	router := NewRouter(Deps{DB: db.App, OTP: codes, InternalKey: testInternalKey})
 	for body, want := range map[string]string{
 		`{"phone":"918000001"}`:             "Код для входа",

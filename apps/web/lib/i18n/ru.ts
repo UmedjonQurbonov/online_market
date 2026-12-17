@@ -5,13 +5,15 @@ export const ru = {
   number: "Номер",
   change: "Изменить",
   code: "Код из SMS",
+  codeWhatsApp: "Код из WhatsApp",
+  whatsAppHint: "Код придёт в WhatsApp. Нужен WhatsApp на этом номере.",
   enter: "Войти",
   resend: "Отправить код ещё раз",
   loginErrors: {
     invalid_phone: "Проверьте номер: нужны 9 цифр после +992.",
     unsupported_country: "Войти можно только с номером Таджикистана (+992).",
     invalid_code: "Код неверный или истёк. Проверьте его или запросите новый.",
-    sms_unavailable: "Не удалось отправить SMS. Попробуйте позже.",
+    sms_unavailable: "Не удалось отправить код. Попробуйте позже.",
     unavailable: "Сервис временно недоступен. Попробуйте ещё раз.",
   },
   waitForCode: (wait: string) =>

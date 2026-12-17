@@ -574,7 +574,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "503":
-          description: Провайдер не принял SMS или исчерпан дневной лимит платформы (sms_unavailable)
+          description: Код не отправлен, провайдер не принял сообщение или исчерпан дневной лимит платформы (sms_unavailable)
           content:
             application/json:
               schema:
@@ -2589,7 +2589,7 @@ paths:
       operationId: platformLogin
       summary: Войти супер-админом
       description: >-
-        Нужны код из SMS (его отправляет /auth/otp) и код из
+        Нужны код из SMS или WhatsApp (его отправляет /auth/otp) и код из
         приложения-аутентификатора. Ответ не показывает, какая проверка не
         прошла и есть ли номер в списке супер-админов.
       security:
@@ -3735,7 +3735,7 @@ components:
         lang:
           type: string
           enum: [ru, tg]
-          description: Язык SMS, по умолчанию ru
+          description: Язык SMS, по умолчанию ru. В WhatsApp код всегда приходит на русском
     VerifyOtpRequest:
       type: object
       additionalProperties: false
@@ -3745,7 +3745,7 @@ components:
           type: string
         code:
           type: string
-          description: 6 цифр из SMS
+          description: 6 цифр из SMS или WhatsApp
     PlatformLoginRequest:
       type: object
       additionalProperties: false
@@ -3755,7 +3755,7 @@ components:
           type: string
         code:
           type: string
-          description: 6 цифр из SMS
+          description: 6 цифр из SMS или WhatsApp
         totp:
           type: string
           description: 6 цифр из приложения-аутентификатора
