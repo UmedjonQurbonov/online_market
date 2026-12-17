@@ -6,14 +6,16 @@ const theme = (primary: string, secondary = "#ffffff") =>
 
 test("обычные цвета не меняются", () => {
   expect(theme(DEFAULT_COLORS.primary, DEFAULT_COLORS.secondary)).toEqual({
-    "--accent": "#0b6b4f",
+    "--accent": "#1e4fd8",
     "--on-accent": "#ffffff",
-    "--accent-line": "#0b6b4f",
-    "--link": "#0b6b4f",
+    "--accent-line": "#1e4fd8",
+    "--link": "#1e4fd8",
+    "--accent-soft": "#e8edfb",
+    "--on-accent-soft": "#1943b9",
     "--header": "#ffffff",
     "--header-text": "#000000",
-    "--header-link": "#0b6b4f",
-    "--header-line": "#0b6b4f",
+    "--header-link": "#1e4fd8",
+    "--header-line": "#1e4fd8",
   });
 });
 
@@ -36,6 +38,7 @@ test("контраст достаточен при любых цветах", () 
       const pairs: [string, string, number][] = [
         ["--on-accent", style["--accent"], 4.5],
         ["--link", "#ffffff", 4.5],
+        ["--on-accent-soft", style["--accent-soft"], 7],
         ["--header-text", header, 4.5],
         ["--header-link", header, 4.5],
         ["--accent-line", "#ffffff", 3],

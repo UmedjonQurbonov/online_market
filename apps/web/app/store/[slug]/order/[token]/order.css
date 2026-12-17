@@ -1,38 +1,63 @@
 /* Дополняет общие стили витрины (store.css). */
-header,
-main {
-  max-width: 560px;
+body {
+  --side: max(16px, calc((100% - 600px) / 2));
 }
 
-header {
-  flex-wrap: nowrap;
-  gap: 16px;
+.order-head {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  text-align: center;
 }
 
-header a[lang] {
-  flex: none;
+.order-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--success-soft);
+  color: #15803d;
 }
 
 .status {
-  color: var(--link);
-  font-size: 19px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--on-accent-soft);
+  font-size: 14px;
   font-weight: 600;
 }
 
+.status[data-status="completed"] {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
 .status[data-status="cancelled"] {
-  color: var(--error);
+  background: #ffdad6;
+  color: #93000a;
 }
 
 .hint,
 dt {
   color: var(--muted);
+  font-size: 14px;
 }
 
+main > section + section {
+  margin-top: 0;
+}
+
+.card > ul,
+.card > ol,
 dl {
+  width: 100%;
   margin: 0;
 }
 
-li,
+.card ul li,
 dl div {
   display: flex;
   flex-wrap: wrap;
@@ -41,8 +66,9 @@ dl div {
   padding: 10px 0;
 }
 
-li {
+.card ul li {
   border-bottom: 1px solid var(--line);
+  font-size: 14px;
 }
 
 li .hint {
@@ -51,24 +77,95 @@ li .hint {
 
 dd {
   margin: 0;
-}
-
-.total dd {
   font-weight: 600;
 }
 
-.copy-link button {
-  margin: 0 12px 0 0;
+.total dt {
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.total dd {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+/* Путь заказа: пройденные шаги цветные, между ними линия. */
+.progress li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.progress li:last-child {
+  padding-bottom: 0;
+}
+
+.progress li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 36px;
+  bottom: 0;
+  left: 17px;
+  width: 2px;
+  background: var(--line);
+}
+
+.step-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.progress [data-reached] {
+  color: var(--ink);
+}
+
+.progress [data-reached] .step-icon {
+  background: var(--accent-soft);
+  color: var(--link);
+}
+
+.progress [aria-current] {
+  font-weight: 600;
+}
+
+.progress [aria-current] .step-icon {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.keep,
+.copy-link {
+  display: grid;
+  gap: 12px;
+}
+
+.keep {
+  font-size: 14px;
+}
+
+.copy-link {
+  justify-items: stretch;
+  text-align: center;
+}
+
+.copy-link [role="status"]:empty {
+  display: none;
 }
 
 .share {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 24px;
-}
-
-.share a {
-  padding: 10px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
 }
 
 @media (scripting: none) {

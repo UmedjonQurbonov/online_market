@@ -4618,7 +4618,7 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [number, name_ru, name_tg, unit, image, price, old_price, several_prices, currency, in_stock]
+            required: [number, name_ru, name_tg, unit, image, price, old_price, several_prices, currency, in_stock, variant_id, min_quantity]
             properties:
               number:
                 type: integer
@@ -4650,6 +4650,14 @@ components:
               in_stock:
                 type: boolean
                 description: Хотя бы один подходящий вариант можно купить сейчас
+              variant_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: Единственный вариант товара, его можно сразу положить в корзину. null - вариантов несколько
+              min_quantity:
+                type: string
+                description: Наименьшее количество в заказе
         total:
           type: integer
         pages:

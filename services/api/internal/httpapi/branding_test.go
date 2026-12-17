@@ -12,7 +12,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/images"
 )
 
-const defaultBranding = `"branding":{"primary_color":"#0b6b4f","secondary_color":"#ffffff","logo":null}`
+const defaultBranding = `"branding":{"primary_color":"#1e4fd8","secondary_color":"#ffffff","logo":null}`
 
 func brandingPath(storeID string) string { return "/admin/stores/" + storeID + "/branding" }
 func logoPath(storeID string) string     { return "/admin/stores/" + storeID + "/logo" }
@@ -52,9 +52,9 @@ func TestColors(t *testing.T) {
 	s := newShop(t)
 	s.exec(t, "UPDATE stores SET published_at = now()")
 	token, path := s.member(t, s.a, "owner"), brandingPath(s.a)
-	initial := brandingBody("#0b6b4f", "#ffffff")
+	initial := brandingBody("#1e4fd8", "#ffffff")
 	expect(t, s.call(t, token, "GET", path, ""), 200, initial)
-	expect(t, s.call(t, token, "PUT", path, colors("#0B6B4F", "#FFFFFF")), 200, initial)
+	expect(t, s.call(t, token, "PUT", path, colors("#1E4FD8", "#FFFFFF")), 200, initial)
 	if n := s.count(t, "store_branding"); n != 0 {
 		t.Errorf("%d rows without changes", n)
 	}
@@ -65,7 +65,7 @@ func TestColors(t *testing.T) {
 	}
 	expect(t, s.call(t, token, "GET", path, ""), 200, saved)
 	log := brandingLog(t, s)
-	want := ` store-a store {"primary_color": {"new": "#ffcc00", "old": "#0b6b4f"}, "secondary_color": {"new": "#102030", "old": "#ffffff"}}`
+	want := ` store-a store {"primary_color": {"new": "#ffcc00", "old": "#1e4fd8"}, "secondary_color": {"new": "#102030", "old": "#ffffff"}}`
 	if len(log) != 1 || !strings.HasSuffix(log[0], want) {
 		t.Errorf("audit log:\n%s", strings.Join(log, "\n"))
 	}
@@ -142,7 +142,7 @@ func TestBrandingRoles(t *testing.T) {
 	body := colors("#ffcc00", "#102030")
 	for _, role := range []string{"manager", "catalog_manager", "analyst"} {
 		token := s.member(t, s.a, role)
-		expect(t, s.call(t, token, "GET", brandingPath(s.a), ""), 200, brandingBody("#0b6b4f", "#ffffff"))
+		expect(t, s.call(t, token, "GET", brandingPath(s.a), ""), 200, brandingBody("#1e4fd8", "#ffffff"))
 		expect(t, s.call(t, token, "PUT", brandingPath(s.a), body), 403, forbidden)
 		expect(t, s.sendFile(t, token, "PUT", logoPath(s.a), pngFile(t, 10, 10)), 403, forbidden)
 		expect(t, s.call(t, token, "DELETE", logoPath(s.a), ""), 403, forbidden)

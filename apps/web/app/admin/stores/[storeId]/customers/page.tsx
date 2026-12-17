@@ -39,12 +39,20 @@ export default async function CustomersPage({ params, searchParams }: Props) {
   };
   return (
     <>
-      <AdminHeader session={session} />
-      <main className="narrow">
-        <StoreHeader store={store} section="customers" />
-        <form className="filters" role="search">
-          <label htmlFor="q">{t.searchCustomers}</label>
-          <input id="q" name="q" type="search" defaultValue={search} />
+      <AdminHeader session={session} store={store} section="customers" />
+      <main>
+        <StoreHeader store={store} title={t.customers} />
+        <form className="search-row" role="search">
+          <label htmlFor="q" className="hidden">
+            {t.searchCustomers}
+          </label>
+          <input
+            id="q"
+            name="q"
+            type="search"
+            placeholder={t.searchCustomers}
+            defaultValue={search}
+          />
           <button className="secondary">{t.find}</button>
         </form>
         {page.customers.length === 0 ? (
@@ -52,31 +60,33 @@ export default async function CustomersPage({ params, searchParams }: Props) {
         ) : (
           <p className="hint">{t.customersHint}</p>
         )}
-        <ul className="stores">
-          {page.customers.map((customer) => (
-            <li key={customer.phone}>
-              <Link href={`${orders}?${new URLSearchParams({ q: customer.phone })}`}>
-                {customer.name}
-              </Link>
-              <strong>
-                {showPrice(customer.total)} {t.currency}
-              </strong>
-              <span className="details">
-                <a href={`tel:${customer.phone}`}>{customer.phone}</a>
-                {" · "}
-                {t.customerOrders(customer.orders, customer.completed_orders)}
-              </span>
-              <span className="details">
-                {t.lastOrder}:{" "}
-                <Link href={`${orders}/${customer.last_order_id}`}>
-                  {t.orderN(customer.last_order_number)}
+        {page.customers.length > 0 && (
+          <ul className="stores panel">
+            {page.customers.map((customer) => (
+              <li key={customer.phone}>
+                <Link href={`${orders}?${new URLSearchParams({ q: customer.phone })}`}>
+                  {customer.name}
                 </Link>
-                {" · "}
-                {showTime(customer.last_order_at)}
-              </span>
-            </li>
-          ))}
-        </ul>
+                <strong>
+                  {showPrice(customer.total)} {t.currency}
+                </strong>
+                <span className="details">
+                  <a href={`tel:${customer.phone}`}>{customer.phone}</a>
+                  {" · "}
+                  {t.customerOrders(customer.orders, customer.completed_orders)}
+                </span>
+                <span className="details">
+                  {t.lastOrder}:{" "}
+                  <Link href={`${orders}/${customer.last_order_id}`}>
+                    {t.orderN(customer.last_order_number)}
+                  </Link>
+                  {" · "}
+                  {showTime(customer.last_order_at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         <nav className="pages">
           {after && <Link href={link()}>{t.firstPage}</Link>}
           {page.next && <Link href={link(page.next)}>{t.nextPage}</Link>}

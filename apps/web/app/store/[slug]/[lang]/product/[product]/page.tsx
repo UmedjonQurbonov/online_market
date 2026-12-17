@@ -11,6 +11,7 @@ import { showPrice } from "../../../../../../lib/product-types";
 import { pageMetadata, shortText } from "../../../../../../lib/seo";
 import { slugNumber } from "../../../../../../lib/slug";
 import {
+  catalogPath,
   getPublicCategories,
   getPublicProduct,
   parentsOf,
@@ -19,6 +20,7 @@ import {
 } from "../../../../../../lib/store-catalog";
 import { storeUrl } from "../../../../../../lib/store-url";
 import { productData } from "../../../../../../lib/structured-data";
+import { Icon } from "../../../../../icons";
 import { JsonLd } from "../../../../json-ld";
 import { LineProblem } from "../../cart/problem";
 import { QuantityForm } from "../../cart/quantity-form";
@@ -115,11 +117,7 @@ export default async function ProductPage(props: Props) {
   const origin = await storeUrl(store.slug);
   const unit = messages[lang].unitsShort[product.unit];
   const quantity = (value: string) => `${showDecimal(value)} ${unit}`;
-  const description = localText(
-    product.description_ru,
-    product.description_tg,
-    lang,
-  );
+  const description = localText(product.description_ru, product.description_tg, lang);
   const choices = product.choices.map((choice, i) => ({
     name: localName(choice, lang),
     links: choiceLinks(product, i, variant),
@@ -140,6 +138,10 @@ export default async function ProductPage(props: Props) {
       lang={lang}
       cart={cart}
       path={productPath(product, lang === "ru" ? "tg" : "ru") + search}
+      page={{
+        title: category ? localName(category, lang) : t.catalog,
+        back: catalogPath(category ?? null, lang),
+      }}
     >
       <JsonLd data={productData(product, { lang, origin, description })} />
       <Breadcrumbs
@@ -156,13 +158,15 @@ export default async function ProductPage(props: Props) {
             photoN={product.images.map((_, i) => t.photoN(String(i + 1)))}
           />
         )}
-        <div>
+        <div className="buy">
+          <p className="sku">{t.sku(variant.sku)}</p>
           <h1>{name}</h1>
           <p className="price">
             <strong>{t.price(showPrice(variant.price))}</strong> / {unit}{" "}
             {variant.old_price && <s>{t.price(showPrice(variant.old_price))}</s>}
           </p>
-          <p className={variant.in_stock ? "in-stock" : "muted"}>
+          <p className={variant.in_stock ? "pill success" : "pill"}>
+            {variant.in_stock && <Icon name="inStock" size={16} />}
             {variant.in_stock ? t.inStock : t.outOfStock}
           </p>
           {choices.map(
@@ -193,10 +197,10 @@ export default async function ProductPage(props: Props) {
               ),
           )}
           {product.min_quantity !== "1" && (
-            <p>{t.minQuantity(quantity(product.min_quantity))}</p>
+            <p className="muted">{t.minQuantity(quantity(product.min_quantity))}</p>
           )}
           {product.quantity_step !== "1" && (
-            <p>{t.quantityStep(quantity(product.quantity_step))}</p>
+            <p className="muted">{t.quantityStep(quantity(product.quantity_step))}</p>
           )}
           {(variant.in_stock || inCart) && (
             <QuantityForm
@@ -206,6 +210,7 @@ export default async function ProductPage(props: Props) {
               min={product.min_quantity}
               step={product.quantity_step}
               lang={lang}
+              cart
               texts={{
                 ...t.quantityForm,
                 submit: inCart ? t.changeQuantity : t.addToCart,
@@ -216,7 +221,8 @@ export default async function ProductPage(props: Props) {
             {inCart && line && (
               <>
                 <p>
-                  {t.inCart(quantity(inCart.quantity))}{" · "}
+                  {t.inCart(quantity(inCart.quantity))}
+                  {" · "}
                   <Link href={`/${lang}/cart`} prefetch={false}>
                     {t.openCart}
                   </Link>
@@ -225,7 +231,6 @@ export default async function ProductPage(props: Props) {
               </>
             )}
           </div>
-          <p className="muted">{t.sku(variant.sku)}</p>
         </div>
       </div>
       {attributes.length > 0 && (

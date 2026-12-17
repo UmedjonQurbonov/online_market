@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
 import { startApi, stopApi } from "../../../../../lib/test-api";
@@ -16,7 +17,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("../../../header", () => ({ AdminHeader: () => null }));
-vi.mock("../store-header", () => ({ StoreHeader: () => null }));
+vi.mock("../store-header", () => ({
+  StoreHeader: ({ children }: { children: ReactNode }) => children,
+}));
 
 afterEach(stopApi);
 

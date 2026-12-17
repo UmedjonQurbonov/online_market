@@ -3,6 +3,7 @@ import Link from "next/link";
 import { isTranslated, type Attribute } from "../../../../../../../lib/attribute-types";
 import { localName } from "../../../../../../../lib/categories";
 import { getMessages } from "../../../../../../../lib/language";
+import { BackLink } from "../../../../../back-link";
 import { AdminHeader } from "../../../../../header";
 import { loadAttributes, type Params } from "./context";
 
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AttributesPage({ params }: Props) {
-  const { session, categories, category, attributes, canEdit, lang, t, path } =
+  const { session, store, categories, category, attributes, canEdit, lang, t, path } =
     await loadAttributes(await params);
 
   const details = (attribute: Attribute) => {
@@ -34,15 +35,15 @@ export default async function AttributesPage({ params }: Props) {
 
   return (
     <>
-      <AdminHeader session={session} />
+      <AdminHeader session={session} store={store} section="categories" />
       <main className="narrow">
-        <Link href={canEdit ? `${path}/${category.id}` : path}>
+        <BackLink href={canEdit ? `${path}/${category.id}` : path}>
           {canEdit ? t.category : t.categories}
-        </Link>
+        </BackLink>
         <h1>{t.attributesOf(localName(category, lang))}</h1>
         <p className="hint">{t.attributesHint}</p>
         {attributes.length === 0 && <p>{t.noAttributes}</p>}
-        <ul className="stores">
+        <ul className="stores panel">
           {attributes.map((attribute) => (
             <li key={attribute.id}>
               {canEdit ? (
@@ -67,10 +68,7 @@ export default async function AttributesPage({ params }: Props) {
           ))}
         </ul>
         {canEdit && (
-          <Link
-            href={`${path}/${category.id}/attributes/new`}
-            className="button"
-          >
+          <Link href={`${path}/${category.id}/attributes/new`} className="button">
             {t.addAttribute}
           </Link>
         )}

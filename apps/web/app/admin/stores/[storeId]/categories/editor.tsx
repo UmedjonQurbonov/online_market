@@ -9,6 +9,7 @@ import {
 import { getLang, getMessages } from "../../../../../lib/language";
 import { canEditCatalog, getMyStore } from "../../../../../lib/my-stores";
 import { requireSession } from "../../../../../lib/session";
+import { BackLink } from "../../../back-link";
 import { AdminHeader } from "../../../header";
 import { CategoryForm, DeleteCategoryForm } from "./form";
 
@@ -36,9 +37,9 @@ export async function CategoryEditor({ storeId, categoryId }: Props) {
   };
   return (
     <>
-      <AdminHeader session={session} />
+      <AdminHeader session={session} store={store} section="categories" />
       <main className="narrow">
-        <Link href={list}>{t.categories}</Link>
+        <BackLink href={list}>{t.categories}</BackLink>
         <h1>{category ? localName(category, lang) : t.newCategory}</h1>
         {category && (
           <p>
@@ -47,21 +48,23 @@ export async function CategoryEditor({ storeId, categoryId }: Props) {
             </Link>
           </p>
         )}
-        <CategoryForm
-          key={category?.id}
-          {...ids}
-          initial={{
-            nameRu: category?.name_ru ?? "",
-            nameTg: category?.name_tg ?? "",
-            parentId: category?.parent_id ?? "",
-          }}
-          parents={possibleParents(tree, category?.id).map((item) => ({
-            id: item.id,
-            // Отступ в списке выбора: CSS на option действует не везде.
-            name: "— ".repeat(item.level - 1) + localName(item, lang),
-          }))}
-        />
-        {category && <DeleteCategoryForm {...ids} />}
+        <section className="panel">
+          <CategoryForm
+            key={category?.id}
+            {...ids}
+            initial={{
+              nameRu: category?.name_ru ?? "",
+              nameTg: category?.name_tg ?? "",
+              parentId: category?.parent_id ?? "",
+            }}
+            parents={possibleParents(tree, category?.id).map((item) => ({
+              id: item.id,
+              // Отступ в списке выбора: CSS на option действует не везде.
+              name: "— ".repeat(item.level - 1) + localName(item, lang),
+            }))}
+          />
+          {category && <DeleteCategoryForm {...ids} />}
+        </section>
       </main>
     </>
   );

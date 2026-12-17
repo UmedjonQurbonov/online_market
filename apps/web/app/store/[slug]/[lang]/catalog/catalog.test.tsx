@@ -7,9 +7,11 @@ import StoreHomePage from "../page";
 import SearchPage, { generateMetadata as searchMetadata } from "../search/page";
 import CatalogPage, { generateMetadata } from "./page";
 
+const cart = vi.hoisted(() => ({ value: "" }));
+
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ host: "stroy.market.test:3000", "x-forwarded-proto": "http" }),
-  cookies: async () => ({ get: () => undefined }),
+  cookies: async () => ({ get: () => cart.value && { value: cart.value } }),
 }));
 
 beforeEach(() => vi.stubEnv("PLATFORM_DOMAIN", "market.test"));
@@ -60,6 +62,8 @@ const product: ProductList["products"][number] = {
   several_prices: true,
   currency: "TJS",
   in_stock: true,
+  variant_id: null,
+  min_quantity: "1",
 };
 
 const attribute = { unit_ru: "", unit_tg: "", options: [], flags: [], min: null, max: null };
@@ -114,6 +118,31 @@ async function html(segment?: string, options?: Options) {
   return { page: renderToStaticMarkup(await CatalogPage(props)), sent };
 }
 
+test("кнопка карточки зависит от вариантов, наличия и корзины", async () => {
+  const single = { ...product, variant_id: M500, min_quantity: "0.5" };
+  const { page } = await html(undefined, { list: { products: [single] } });
+  expect(page).toContain(`name="variant" value="${M500}"`);
+  expect(page).toContain('name="quantity" value="0.5"');
+
+  await stopApi();
+  const soldOut = await html(undefined, { list: { products: [{ ...single, in_stock: false }] } });
+  expect(soldOut.page).not.toContain('name="variant"');
+  expect(soldOut.page).toContain("Нет в наличии");
+
+  await stopApi();
+  cart.value = `${M500}_2`;
+  const added = await html(undefined, { list: { products: [single] } });
+  cart.value = "";
+  expect(added.page).not.toContain('name="variant"');
+  expect(added.page).toMatch(/href="\/ru\/cart"[^>]*>.*В корзине<\/a>/);
+});
+
+test("выбранный фильтр снимается ссылкой, остальные остаются", async () => {
+  const { page } = await html(undefined, { search: { in_stock: "1", price_from: "10" } });
+  expect(page).toContain('aria-label="Убрать фильтр: Только в наличии" href="/ru/catalog?price_from=10"');
+  expect(page).toContain('href="/ru/catalog?in_stock=1"');
+});
+
 test("весь каталог: товары и только верхние разделы", async () => {
   const { page, sent } = await html();
   expect(sent).toMatchObject([{ category: null, sort: "new", page: 1 }]);
@@ -121,7 +150,7 @@ test("весь каталог: товары и только верхние ра�
   expect(page).toContain("от 85,50 сом.</strong> / кг");
   expect(page).toContain("<s>99,00 сом.</s>");
   expect(page).toContain('src="/c.webp"');
-  expect(page).toContain("В наличии");
+  expect(page).toContain('aria-label="Выбрать: Цемент &lt;М500&gt;"');
   expect(page).toContain('href="/ru/catalog/1-stroymaterialy"');
   expect(page).not.toContain("/ru/catalog/2-");
 });

@@ -58,27 +58,34 @@ export default async function CatalogPage(props: CatalogParams) {
   redirectToLastPage({ path, query, list });
 
   const other = lang === "ru" ? "tg" : "ru";
+  const parent = category && parentsOf(categories, category).at(-1);
+  const title = category ? localName(category, lang) : t.catalog;
   return (
     <StoreShell
       store={store}
       lang={lang}
       cart={cart}
       path={catalogPath(category, other) + listingSearch(query)}
+      page={{
+        title,
+        subtitle: list === "invalid" ? undefined : t.productsN(String(list.total)),
+        back: category ? catalogPath(parent ?? null, lang) : "",
+      }}
     >
       {category && (
         <Breadcrumbs
           origin={await storeUrl(store.slug)}
           categories={parentsOf(categories, category)}
-          current={{ name: localName(category, lang), path }}
+          current={{ name: title, path }}
           lang={lang}
         />
       )}
-      <h1>{category ? localName(category, lang) : t.catalog}</h1>
+      <h1>{title}</h1>
       <CategoryLinks
         categories={subcategories(categories, category, lang)}
         lang={lang}
       />
-      <Results path={path} query={query} list={list} lang={lang} />
+      <Results path={path} query={query} list={list} lang={lang} cart={cart} />
     </StoreShell>
   );
 }

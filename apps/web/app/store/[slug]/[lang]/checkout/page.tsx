@@ -22,9 +22,15 @@ export async function generateMetadata(props: StoreParams): Promise<Metadata> {
 /** Оформление заказа (ADR-010). Корзину, которую заказать нельзя, исправляют на её странице. */
 export default async function CheckoutPage(props: StoreParams) {
   const { store, lang, t: common, cart } = await loadStore(props);
+  const page = {
+    title: checkoutTexts[lang].title,
+    subtitle: checkoutTexts[lang].subtitle,
+    back: "/cart",
+    noSearch: true,
+  };
   if (store.preview) {
     return (
-      <StoreShell store={store} lang={lang} cart={cart} path="/checkout">
+      <StoreShell store={store} lang={lang} cart={cart} path="/checkout" page={page}>
         <h1>{checkoutTexts[lang].title}</h1>
         <p>{checkoutTexts[lang].preview}</p>
         <Link href={`/${lang}/cart`} prefetch={false}>
@@ -51,6 +57,8 @@ export default async function CheckoutPage(props: StoreParams) {
       method: "pickup",
       title: common.pickup,
       details: localText(address_ru, address_tg, lang),
+      price: common.free,
+      free: true,
       total: pickup.total,
       totalText: money(pickup.total),
     });
@@ -60,15 +68,15 @@ export default async function CheckoutPage(props: StoreParams) {
     offers.push({
       method: "delivery",
       title: common.delivery,
-      details: [deliveryPrice(common, price), localText(terms_ru, terms_tg, lang)]
-        .filter(Boolean)
-        .join(" · "),
+      details: localText(terms_ru, terms_tg, lang),
+      price: deliveryPrice(common, price),
+      free: Number(price) === 0,
       total: delivery.total,
       totalText: money(delivery.total),
     });
   }
   return (
-    <StoreShell store={store} lang={lang} cart={cart} path="/checkout">
+    <StoreShell store={store} lang={lang} cart={cart} path="/checkout" page={page}>
       <h1>{t.title}</h1>
       {offers.length === 0 ? (
         <>
@@ -81,7 +89,7 @@ export default async function CheckoutPage(props: StoreParams) {
         </>
       ) : (
         <div className="checkout-page">
-          <section>
+          <section className="card-grey">
             <h2>{t.order}</h2>
             <ul className="order-lines">
               {pickup.lines.map(({ variant_id, product, quantity, total }) => (
@@ -102,7 +110,7 @@ export default async function CheckoutPage(props: StoreParams) {
                 </li>
               ))}
             </ul>
-            <p>{t.goods(money(pickup.subtotal))}</p>
+            <p className="goods">{t.goods(money(pickup.subtotal))}</p>
             <Link href={`/${lang}/cart`} prefetch={false}>
               {t.changeCart}
             </Link>

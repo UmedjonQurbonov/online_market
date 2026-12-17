@@ -180,7 +180,7 @@ test("пустая корзина не обращается к расчёту", 
   const page = renderToStaticMarkup(await CartPage(props));
   expect(asked).toEqual([]);
   expect(page).toContain("В корзине пока ничего нет.");
-  expect(page).toContain('href="/ru/cart">Корзина<');
+  expect(page).toMatch(/href="\/ru\/cart"[^>]*>.*<span class="hidden">Корзина<\/span>/);
 });
 
 test("о заполненной корзине сообщается, пока она заполнена", async () => {

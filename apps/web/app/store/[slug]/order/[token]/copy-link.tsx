@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "../../../../icons";
 
 type Props = { link: string; texts: { copy: string; copied: string; failed: string } };
 
@@ -21,6 +22,7 @@ export function CopyLink({ link, texts }: Props) {
             )
         }
       >
+        <Icon name="copy" />
         {texts.copy}
       </button>
       <span role="status">{result && texts[result]}</span>

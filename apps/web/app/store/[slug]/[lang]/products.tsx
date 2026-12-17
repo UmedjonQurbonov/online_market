@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CartLine } from "../../../../lib/cart";
 import { messages, type Lang } from "../../../../lib/i18n";
 import { storeTexts } from "../../../../lib/i18n/store";
 import { localName } from "../../../../lib/names";
@@ -10,24 +11,37 @@ import {
   type PublicCategory,
 } from "../../../../lib/store-catalog";
 import { breadcrumbData } from "../../../../lib/structured-data";
+import { Icon } from "../../../icons";
 import { JsonLd } from "../../json-ld";
+import { saveLine } from "./cart/actions";
 
 /** Столько карточек видно сразу: отложенная загрузка их бы только задержала. */
 const FIRST_VISIBLE = 4;
+
+type ListedProduct = ProductList["products"][number];
+
+/** Скидка в целых процентах, с округлением вниз: больше настоящей она не будет. */
+function discount({ price, old_price }: ListedProduct): number {
+  return old_price ? Math.floor((1 - Number(price) / Number(old_price)) * 100) : 0;
+}
 
 /** Карточки товаров. */
 export function ProductGrid({
   products,
   lang,
+  cart,
 }: {
-  products: ProductList["products"];
+  products: ListedProduct[];
   lang: Lang;
+  cart: CartLine[];
 }) {
   const t = storeTexts[lang];
   return (
     <ul className="products">
       {products.map((product, i) => {
         const price = t.price(showPrice(product.price));
+        const percent = discount(product);
+        const href = `/${lang}${productPath(product, lang)}`;
         return (
           <li key={product.number}>
             <span className="photo">
@@ -40,27 +54,73 @@ export function ProductGrid({
                   loading={i < FIRST_VISIBLE ? undefined : "lazy"}
                 />
               )}
+              {percent > 0 && <span className="sale">-{percent}%</span>}
             </span>
-            <Link href={`/${lang}${productPath(product, lang)}`} prefetch={false}>
+            <Link className="name" href={href} prefetch={false}>
               {localName(product, lang)}
             </Link>
-            <span>
-              <strong>
-                {product.several_prices ? t.priceFrom(price) : price}
-              </strong>
+            <span className="price">
+              <strong>{product.several_prices ? t.priceFrom(price) : price}</strong>
               {" / "}
               {messages[lang].unitsShort[product.unit]}{" "}
-              {product.old_price && (
-                <s>{t.price(showPrice(product.old_price))}</s>
-              )}
+              {product.old_price && <s>{t.price(showPrice(product.old_price))}</s>}
             </span>
-            <span className={product.in_stock ? "in-stock" : "muted"}>
-              {product.in_stock ? t.inStock : t.outOfStock}
-            </span>
+            <CardAction product={product} href={href} lang={lang} cart={cart} />
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * Кнопка карточки. Товар с одним вариантом сразу попадает в корзину, у
+ * остальных вариант выбирают на странице товара.
+ */
+function CardAction({
+  product,
+  href,
+  lang,
+  cart,
+}: {
+  product: ListedProduct;
+  href: string;
+  lang: Lang;
+  cart: CartLine[];
+}) {
+  const t = storeTexts[lang];
+  const name = localName(product, lang);
+  if (!product.in_stock) {
+    return <span className="card-action sold-out">{t.outOfStock}</span>;
+  }
+  if (!product.variant_id) {
+    return (
+      <Link
+        className="button card-action soft"
+        aria-label={`${t.choose}: ${name}`}
+        href={href}
+        prefetch={false}
+      >
+        {t.choose}
+      </Link>
+    );
+  }
+  // Повторное нажатие вернуло бы наименьшее количество вместо выбранного.
+  if (cart.some(({ variant }) => variant === product.variant_id)) {
+    return (
+      <Link className="button card-action soft" href={`/${lang}/cart`} prefetch={false}>
+        <Icon name="check" size={18} />
+        {t.alreadyInCart}
+      </Link>
+    );
+  }
+  return (
+    <form action={saveLine} className="card-action">
+      <input type="hidden" name="variant" value={product.variant_id} />
+      <input type="hidden" name="quantity" value={product.min_quantity} />
+      <input type="hidden" name="lang" value={lang} />
+      <button aria-label={`${t.addToCart}: ${name}`}>{t.addToCart}</button>
+    </form>
   );
 }
 
@@ -112,6 +172,34 @@ export function CategoryLinks({
       {categories.map((category) => (
         <li key={category.number}>
           <Link href={`/${lang}${catalogPath(category, lang)}`} prefetch={false}>
+            {localName(category, lang)}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Категории крупными карточками: на главной. */
+export function CategoryCards({
+  categories,
+  lang,
+}: {
+  categories: PublicCategory[];
+  lang: Lang;
+}) {
+  return (
+    <ul className="tiles">
+      {categories.map((category) => (
+        <li key={category.number}>
+          <Link
+            className="tile"
+            href={`/${lang}${catalogPath(category, lang)}`}
+            prefetch={false}
+          >
+            <span className="tile-icon">
+              <Icon name="grid" size={22} />
+            </span>
             {localName(category, lang)}
           </Link>
         </li>

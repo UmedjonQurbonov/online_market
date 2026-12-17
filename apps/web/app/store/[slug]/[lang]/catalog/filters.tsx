@@ -12,6 +12,7 @@ import {
 import { localName, localText } from "../../../../../lib/names";
 import { showPrice } from "../../../../../lib/product-types";
 import type { ProductList } from "../../../../../lib/store-catalog";
+import { Icon } from "../../../../icons";
 
 type Props = {
   /** Адрес страницы каталога вместе с языком. */
@@ -59,23 +60,18 @@ export function Filters({ path, query, list, lang }: Props) {
     </div>
   );
   return (
-    <details className="filters">
-      <summary>{selected > 0 ? t.filtersN(String(selected)) : t.filters}</summary>
-      {/* key: поля не управляются React и иначе сохранили бы старый выбор. */}
-      <form action={path} key={path + listingSearch(query)}>
+    // key: после перехода панель закрывается.
+    <details className="filters" key={path + listingSearch(query)}>
+      <summary>
+        <Icon name="tune" size={18} />
+        {selected > 0 ? t.filtersN(String(selected)) : t.filters}
+        <Icon name="close" size={22} />
+      </summary>
+      <form action={path}>
         {query.search && <input type="hidden" name="q" value={query.search} />}
         {query.sort !== sortsOf(query)[0] && (
           <input type="hidden" name="sort" value={query.sort} />
         )}
-        <label className="check">
-          <input
-            type="checkbox"
-            name="in_stock"
-            value="1"
-            defaultChecked={value("in_stock") !== ""}
-          />
-          {t.onlyInStock}
-        </label>
         {list.price && (
           <fieldset>
             <legend>{t.priceTitle}</legend>
@@ -107,18 +103,21 @@ export function Filters({ path, query, list, lang }: Props) {
                   showDecimal(filter.min),
                   showDecimal(filter.max),
                 )}
-              {filter.type === "boolean" &&
-                ["", ...filter.flags.map(String)].map((choice) => (
-                  <label key={choice} className="check">
-                    <input
-                      type="radio"
-                      name={flag}
-                      value={choice}
-                      defaultChecked={value(flag) === choice}
-                    />
-                    {choice === "" ? t.anyValue : choice === "true" ? t.yes : t.no}
-                  </label>
-                ))}
+              {filter.type === "boolean" && (
+                <div className="options">
+                  {["", ...filter.flags.map(String)].map((choice) => (
+                    <label key={choice} className="check">
+                      <input
+                        type="radio"
+                        name={flag}
+                        value={choice}
+                        defaultChecked={value(flag) === choice}
+                      />
+                      {choice === "" ? t.anyValue : choice === "true" ? t.yes : t.no}
+                    </label>
+                  ))}
+                </div>
+              )}
               {filter.options.length > 0 && (
                 <div className="options">
                   {filter.options.map((item) => (
@@ -139,18 +138,68 @@ export function Filters({ path, query, list, lang }: Props) {
             </fieldset>
           );
         })}
-        <button>{t.show}</button>
-        {selected > 0 && (
-          <p>
+        <label className="check only">
+          {t.onlyInStock}
+          <input
+            type="checkbox"
+            name="in_stock"
+            value="1"
+            defaultChecked={value("in_stock") !== ""}
+          />
+        </label>
+        <div className="sheet-actions">
+          {selected > 0 && (
             <Link
+              className="button secondary"
               href={path + listingSearch({ ...query, page: 1, filters: [] })}
               prefetch={false}
             >
               {t.resetFilters}
             </Link>
-          </p>
-        )}
+          )}
+          <button>{t.show}</button>
+        </div>
       </form>
     </details>
+  );
+}
+
+/** Выбранные фильтры над товарами: каждый можно убрать одним нажатием. */
+export function SelectedFilters({ path, query, list, lang }: Props) {
+  const t = storeTexts[lang];
+  const title = ([name, value]: ListingQuery["filters"][number]): string | null => {
+    if (name === "in_stock") return t.onlyInStock;
+    if (name === "price_from") return `${t.from} ${t.price(value)}`;
+    if (name === "price_to") return `${t.to} ${t.price(value)}`;
+    const filter = list.filters.find(({ attribute_id }) => name.endsWith(attribute_id));
+    if (!filter) return null;
+    const label = localName(filter, lang);
+    if (name.startsWith("from_")) return `${label} ${t.from} ${value}`;
+    if (name.startsWith("to_")) return `${label} ${t.to} ${value}`;
+    if (name.startsWith("flag_")) return `${label}: ${value === "true" ? t.yes : t.no}`;
+    const option = filter.options.find(({ id }) => id === value);
+    return option ? `${label}: ${localName(option, lang)}` : null;
+  };
+  if (!query.filters.some(title)) return null;
+  return (
+    <ul className="chips">
+      {query.filters.map((filter, i) => {
+        const name = title(filter);
+        if (!name) return null;
+        const filters = query.filters.filter((_, index) => index !== i);
+        return (
+          <li key={filter.join("=")}>
+            <Link
+              href={path + listingSearch({ ...query, page: 1, filters })}
+              aria-label={t.removeFilter(name)}
+              prefetch={false}
+            >
+              {name}
+              <Icon name="close" size={16} />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

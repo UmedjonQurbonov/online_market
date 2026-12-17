@@ -10,6 +10,7 @@ import {
   stepQuantity,
   type QuantityRule,
 } from "../../../../../lib/quantity";
+import { Icon } from "../../../../icons";
 import { saveLine } from "./actions";
 
 const STEP_DELAY_MS = 300;
@@ -22,6 +23,8 @@ type Props = {
   lang: Lang;
   /** Сохранять сразу, без кнопки. Без JavaScript кнопка остаётся. */
   auto?: boolean;
+  /** Показать на кнопке корзину. */
+  cart?: boolean;
   /** Тексты приходят с сервера, чтобы не загружать весь словарь. */
   texts: { quantity: string; less: string; more: string; hint: string; submit: string };
 };
@@ -35,7 +38,16 @@ function Controls({ children }: { children: ReactNode }) {
 }
 
 /** Количество с кнопками "-" и "+". Без JavaScript - поле и кнопка формы. */
-export function QuantityForm({ variant, quantity, min, step, lang, auto, texts }: Props) {
+export function QuantityForm({
+  variant,
+  quantity,
+  min,
+  step,
+  lang,
+  auto,
+  cart,
+  texts,
+}: Props) {
   const rule: QuantityRule = { min_quantity: min, quantity_step: step };
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -108,7 +120,10 @@ export function QuantityForm({ variant, quantity, min, step, lang, auto, texts }
         />
         {stepButton(1, texts.more, "+")}
       </Controls>
-      <button type="submit">{texts.submit}</button>
+      <button type="submit">
+        {cart && <Icon name="cart" />}
+        {texts.submit}
+      </button>
     </form>
   );
 }

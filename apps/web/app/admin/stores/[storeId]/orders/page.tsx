@@ -3,15 +3,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getMessages } from "../../../../../lib/language";
 import { canSeeOrders, getMyStore } from "../../../../../lib/my-stores";
-import {
-  ORDER_STATUSES,
-  showTime,
-  statusName,
-} from "../../../../../lib/order-types";
+import { ORDER_STATUSES, showTime, statusName } from "../../../../../lib/order-types";
 import { listOrders, type OrderQuery } from "../../../../../lib/orders";
 import { showPrice } from "../../../../../lib/product-types";
 import { requireSession } from "../../../../../lib/session";
+import { Icon } from "../../../../icons";
 import { AdminHeader } from "../../../header";
+import { StatusPill } from "../../../status-pill";
 import { StoreHeader } from "../store-header";
 
 type Props = {
@@ -46,67 +44,95 @@ export default async function OrdersPage({ params, searchParams }: Props) {
   const path = `/stores/${store.id}/orders`;
   const filtered = Object.values(query).some(Boolean);
   // Ссылки на страницы сохраняют фильтры.
-  const link = (next?: string) => {
+  const link = (next?: string, status: OrderQuery["status"] | null = query.status) => {
     const search = new URLSearchParams();
-    for (const [name, value] of Object.entries({ ...query, cursor: next })) {
+    for (const [name, value] of Object.entries({ ...query, status, cursor: next })) {
       if (value) search.set(name, value);
     }
     return search.size ? `${path}?${search}` : path;
   };
   return (
     <>
-      <AdminHeader session={session} />
-      <main className="narrow">
-        <StoreHeader store={store} section="orders" />
-        <p>
-          <Link href={`${path}/telegram`}>{t.telegramTitle}</Link>
-        </p>
-        <form className="filters" role="search">
-          <label htmlFor="q">{t.searchOrders}</label>
-          <input id="q" name="q" type="search" defaultValue={query.q} />
-          <label htmlFor="status">{t.status}</label>
-          <select id="status" name="status" defaultValue={query.status ?? ""}>
-            <option value="">{t.allStatuses}</option>
-            {ORDER_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {statusName(t, status)}
-              </option>
-            ))}
-          </select>
+      <AdminHeader session={session} store={store} section="orders" />
+      <main>
+        <StoreHeader store={store} title={t.orders}>
+          <Link href={`${path}/telegram`} className="button secondary">
+            <Icon name="send" size={18} />
+            {t.telegramTitle}
+          </Link>
+        </StoreHeader>
+        <form className="search-row" role="search">
+          {query.status && <input type="hidden" name="status" value={query.status} />}
+          <label htmlFor="q" className="hidden">
+            {t.searchOrders}
+          </label>
+          <input
+            id="q"
+            name="q"
+            type="search"
+            placeholder={t.searchOrders}
+            defaultValue={query.q}
+          />
           <button className="secondary">{t.find}</button>
         </form>
+        <nav className="tabs" aria-label={t.status}>
+          {[undefined, ...ORDER_STATUSES].map((status) => (
+            <Link
+              key={status ?? ""}
+              href={link(undefined, status ?? null)}
+              aria-current={status === query.status ? "page" : undefined}
+            >
+              {status ? statusName(t, status) : t.allStatuses}
+            </Link>
+          ))}
+        </nav>
         {page.orders.length === 0 && (
           <p>{filtered || cursor ? t.nothingFound : t.noOrders}</p>
         )}
-        <ul className="stores">
-          {page.orders.map((order) => (
-            <li key={order.id}>
-              <Link href={`${path}/${order.id}`}>
-                {t.orderN(order.number)}
-              </Link>
-              <strong>
-                {showPrice(order.total)} {t.currency}
-              </strong>
-              <span className="details">
-                {[
-                  statusName(t, order.status, order.method),
-                  order.reserve_expired && t.reserveExpired,
-                  showTime(order.created_at),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-              <span className="details">
-                {[
-                  order.customer_name,
-                  order.customer_phone,
-                  t[order.method],
-                  t.lineCount(order.line_count),
-                ].join(" · ")}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {page.orders.length > 0 && (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{t.order}</th>
+                <th>{t.orderDate}</th>
+                <th>{t.customer}</th>
+                <th>{t.receiving}</th>
+                <th className="number">{t.total}</th>
+                <th>{t.status}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.orders.map((order) => (
+                <tr key={order.id}>
+                  <td className="main-cell">
+                    <Link href={`${path}/${order.id}`}>{t.orderN(order.number)}</Link>
+                  </td>
+                  <td className="muted">{showTime(order.created_at)}</td>
+                  <td>
+                    {order.customer_name}
+                    <span className="mono">{order.customer_phone}</span>
+                  </td>
+                  <td className="muted">
+                    {t[order.method]}, {t.lineCount(order.line_count)}
+                  </td>
+                  <td className="number">
+                    <strong>
+                      {showPrice(order.total)} {t.currency}
+                    </strong>
+                  </td>
+                  <td className="status-cell">
+                    <StatusPill status={order.status}>
+                      {statusName(t, order.status, order.method)}
+                    </StatusPill>
+                    {order.reserve_expired && (
+                      <span className="pill error">{t.reserveExpired}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         <nav className="pages">
           {cursor && <Link href={link()}>{t.firstPage}</Link>}
           {page.next && <Link href={link(page.next)}>{t.nextPage}</Link>}

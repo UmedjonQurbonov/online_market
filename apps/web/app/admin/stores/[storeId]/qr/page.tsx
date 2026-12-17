@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { localName } from "../../../../../lib/categories";
 import { getLang, getMessages } from "../../../../../lib/language";
@@ -8,6 +7,7 @@ import { getProduct } from "../../../../../lib/products";
 import { qrAddress, qrImage } from "../../../../../lib/qr";
 import { requireSession } from "../../../../../lib/session";
 import { storeUrl } from "../../../../../lib/store-url";
+import { BackLink } from "../../../back-link";
 import { AdminHeader } from "../../../header";
 import { PrintButton } from "./print-button";
 
@@ -35,13 +35,13 @@ export default async function QrPage({ params, searchParams }: Props) {
   const name = product ? localName(product, await getLang()) : store.name;
   return (
     <>
-      <AdminHeader session={session} />
+      <AdminHeader session={session} store={store} section="settings" />
       <main className="narrow">
-        <Link
+        <BackLink
           href={`/stores/${store.id}${product ? `/products/${product.id}` : ""}`}
         >
           {product ? t.product : t.settings}
-        </Link>
+        </BackLink>
         <h1>{t.qr}</h1>
         <p>{product ? t.qrProductHint : t.qrStoreHint}</p>
         {!store.published && <p className="message">{t.notPublishedHint}</p>}

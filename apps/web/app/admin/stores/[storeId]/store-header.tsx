@@ -1,68 +1,26 @@
-import Link from "next/link";
+import type { ReactNode } from "react";
 import { getMessages } from "../../../../lib/language";
-import { canSeeOrders, canSeeStats, type MyStore } from "../../../../lib/my-stores";
+import type { MyStore } from "../../../../lib/my-stores";
 
 type Props = {
   store: MyStore;
-  section: "overview" | "settings" | "categories" | "products" | "orders" | "customers";
+  title: string;
+  /** Кнопки справа от заголовка. */
+  children?: ReactNode;
 };
 
-/** Название магазина и его разделы. */
-export async function StoreHeader({ store, section }: Props) {
+/** Заголовок раздела магазина. Приостановленный магазин предупреждает о себе. */
+export async function StoreHeader({ store, title, children }: Props) {
   const t = await getMessages();
-  const current = (name: Props["section"]) =>
-    name === section ? "page" : undefined;
   return (
     <>
-      <Link href="/">{t.allStores}</Link>
-      <h1>{store.name}</h1>
+      <div className="page-head">
+        <h1>{title}</h1>
+        {children}
+      </div>
       {store.status !== "active" && (
         <p className="message">{t.statuses[store.status]}</p>
       )}
-      <nav className="sections">
-        {canSeeStats(store) && (
-          <Link
-            href={`/stores/${store.id}/overview`}
-            aria-current={current("overview")}
-          >
-            {t.overview}
-          </Link>
-        )}
-        <Link
-          href={`/stores/${store.id}`}
-          aria-current={current("settings")}
-        >
-          {t.settingsShort}
-        </Link>
-        <Link
-          href={`/stores/${store.id}/categories`}
-          aria-current={current("categories")}
-        >
-          {t.categories}
-        </Link>
-        <Link
-          href={`/stores/${store.id}/products`}
-          aria-current={current("products")}
-        >
-          {t.products}
-        </Link>
-        {canSeeOrders(store) && (
-          <Link
-            href={`/stores/${store.id}/orders`}
-            aria-current={current("orders")}
-          >
-            {t.orders}
-          </Link>
-        )}
-        {canSeeOrders(store) && (
-          <Link
-            href={`/stores/${store.id}/customers`}
-            aria-current={current("customers")}
-          >
-            {t.customers}
-          </Link>
-        )}
-      </nav>
     </>
   );
 }

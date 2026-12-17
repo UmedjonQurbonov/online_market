@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { PublicProduct } from "../../../../../../lib/store-catalog";
 
 type Image = PublicProduct["images"][number];
@@ -36,6 +36,7 @@ export function Gallery({
   photoN: string[];
 }) {
   const strip = useRef<HTMLUListElement>(null);
+  const [current, setCurrent] = useState(0);
   return (
     <div className="gallery">
       <ul
@@ -43,6 +44,9 @@ export function Gallery({
         ref={strip}
         tabIndex={images.length > 1 ? 0 : undefined}
         aria-label={name}
+        onScroll={({ currentTarget: { scrollLeft, clientWidth } }) =>
+          setCurrent(Math.round(scrollLeft / clientWidth))
+        }
       >
         {images.map((image, i) => (
           <li key={image.id} id={`photo-${i + 1}`} className="photo">
@@ -56,6 +60,11 @@ export function Gallery({
               loading={i === 0 ? "eager" : "lazy"}
               fetchPriority={i === 0 ? "high" : undefined}
             />
+            {images.length > 1 && (
+              <span className="counter" aria-hidden="true">
+                {i + 1} / {images.length}
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -66,6 +75,7 @@ export function Gallery({
               <a
                 href={`#photo-${i + 1}`}
                 aria-label={photoN[i]}
+                aria-current={i === current ? "true" : undefined}
                 onClick={(event) => {
                   event.preventDefault();
                   const photo = strip.current?.children[i] as HTMLElement;

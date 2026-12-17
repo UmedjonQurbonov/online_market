@@ -1,17 +1,14 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { listAttributes } from "../../../../../lib/attributes";
-import {
-  listCategories,
-  localName,
-  toTree,
-} from "../../../../../lib/categories";
+import { listCategories, localName, toTree } from "../../../../../lib/categories";
 import { getLang, getMessages } from "../../../../../lib/language";
 import { canEditCatalog, getMyStore } from "../../../../../lib/my-stores";
 import { showDecimal } from "../../../../../lib/attribute-types";
 import { productFields, type Variant } from "../../../../../lib/product-types";
 import { getProduct } from "../../../../../lib/products";
 import { requireSession } from "../../../../../lib/session";
+import { BackLink } from "../../../back-link";
 import { AdminHeader } from "../../../header";
 import { DeleteProductForm, ProductForm } from "./form";
 import { Photos } from "./photos";
@@ -53,15 +50,20 @@ export async function ProductEditor({ storeId, productId, categoryId }: Props) {
   };
   return (
     <>
-      <AdminHeader session={session} />
+      <AdminHeader session={session} store={store} section="products" />
       <main className="narrow">
-        <Link href={list}>{t.products}</Link>
-        <h1>{product ? localName(product, lang) : t.newProduct}</h1>
-        {product && (
-          <p>
-            <Link href={`/stores/${store.id}/qr?product=${product.id}`}>{t.qr}</Link>
-          </p>
-        )}
+        <BackLink href={list}>{t.products}</BackLink>
+        <div className="page-head">
+          <h1>{product ? localName(product, lang) : t.newProduct}</h1>
+          {product && (
+            <Link
+              href={`/stores/${store.id}/qr?product=${product.id}`}
+              className="button secondary"
+            >
+              {t.qr}
+            </Link>
+          )}
+        </div>
         {tree.length === 0 ? (
           <p>
             {t.needCategory}{" "}
@@ -69,7 +71,7 @@ export async function ProductEditor({ storeId, productId, categoryId }: Props) {
           </p>
         ) : (
           // Смена категории перезагружает страницу с её атрибутами.
-          <form action={here} className="filters">
+          <form action={here} className="panel">
             <label htmlFor="category">{t.category}</label>
             <select
               key={category?.id}
@@ -116,7 +118,7 @@ export async function ProductEditor({ storeId, productId, categoryId }: Props) {
           />
         )}
         {product && (
-          <section>
+          <section className="panel">
             <h2>{t.stock}</h2>
             <p className="hint">{t.stockHint}</p>
             {product.variants.map((variant) => (

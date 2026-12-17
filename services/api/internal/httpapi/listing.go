@@ -113,16 +113,18 @@ func (l listingRequest) query() (catalog.ListingQuery, error) {
 }
 
 type listingProduct struct {
-	Number        int            `json:"number"`
-	NameRU        string         `json:"name_ru"`
-	NameTG        string         `json:"name_tg"`
-	Unit          quantity.Unit  `json:"unit"`
-	Image         *imageURLs     `json:"image"`
-	Price         string         `json:"price"`
-	OldPrice      *string        `json:"old_price"`
-	SeveralPrices bool           `json:"several_prices"`
-	Currency      money.Currency `json:"currency"`
-	InStock       bool           `json:"in_stock"`
+	Number        int             `json:"number"`
+	NameRU        string          `json:"name_ru"`
+	NameTG        string          `json:"name_tg"`
+	Unit          quantity.Unit   `json:"unit"`
+	Image         *imageURLs      `json:"image"`
+	Price         string          `json:"price"`
+	OldPrice      *string         `json:"old_price"`
+	SeveralPrices bool            `json:"several_prices"`
+	Currency      money.Currency  `json:"currency"`
+	InStock       bool            `json:"in_stock"`
+	VariantID     pgtype.UUID     `json:"variant_id"`
+	MinQuantity   decimal.Decimal `json:"min_quantity"`
 }
 
 type priceRange struct {
@@ -185,6 +187,7 @@ func newListingResponse(l catalog.Listing, photos Photos, storeID pgtype.UUID) l
 		response.Products[i] = listingProduct{
 			Number: p.Number, NameRU: p.NameRU, NameTG: p.NameTG, Unit: p.Unit, Price: p.Price.String(), OldPrice: amountText(p.OldPrice),
 			SeveralPrices: p.SeveralPrices, Currency: p.Price.Currency, InStock: p.InStock,
+			VariantID: p.VariantID, MinQuantity: p.MinQuantity,
 		}
 		if p.ImageID.Valid {
 			urls := urlsOf(photos, storeID, p.ID, p.ImageID)

@@ -1,10 +1,20 @@
+/* Кабинет продавца. Размеры и цвета - из макета в Figma. */
+@import "../fonts/fonts.css";
+
 :root {
   color-scheme: light;
-  --ink: #14171a;
-  --muted: #5b6570;
-  --line: #c9d0d6;
-  --accent: #0b6b4f;
-  --error: #b3261e;
+  --ink: #111827;
+  --muted: #4b5563;
+  --line: #e5e7eb;
+  --field-line: #8b93a0;
+  --surface: #f3f4f6;
+  --page: #f8f9fa;
+  --accent: #1e4fd8;
+  --accent-soft: #e8eeff;
+  --accent-dark: #0f2b82;
+  --error: #ba1a1a;
+  --success: #14532d;
+  --radius: 12px;
 }
 
 * {
@@ -13,21 +23,48 @@
 
 body {
   margin: 0;
-  background: #fff;
+  background: var(--page);
   color: var(--ink);
-  font: 16px/1.5 system-ui, sans-serif;
+  font: 15px/1.45 var(--font);
+}
+
+.icon {
+  flex: none;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 main {
-  max-width: 1100px;
+  width: 100%;
+  max-width: 1200px;
+  min-width: 0;
+  padding: 24px 16px 48px;
+}
+
+body:not(:has(.sidebar)) main {
   margin: 0 auto;
-  padding: 24px 16px;
+}
+
+h1,
+h2,
+h3,
+.brand b,
+.current-store b {
+  font-family: var(--font-heading);
+  font-weight: 700;
 }
 
 h1 {
-  margin: 0 0 16px;
-  font-size: 26px;
-  line-height: 1.2;
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  overflow-wrap: anywhere;
 }
 
 a {
@@ -37,26 +74,31 @@ a {
 label {
   display: block;
   margin-bottom: 6px;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 18px;
 }
 
 input:not([type="hidden"]),
 select,
 textarea {
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--page);
   color: inherit;
   font: inherit;
+  /* Меньше 16px - и iPhone увеличивает страницу при вводе. */
+  font-size: 16px;
 }
 
 button {
-  min-height: 48px;
+  min-height: 44px;
   padding: 0 20px;
   border: 1px solid var(--accent);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--accent);
   color: #fff;
   font: inherit;
@@ -64,9 +106,27 @@ button {
   cursor: pointer;
 }
 
-button.secondary {
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+button.secondary,
+.button.secondary {
+  border-color: #cbd0d8;
   background: #fff;
-  color: var(--accent);
+  color: var(--ink);
 }
 
 button.danger {
@@ -80,42 +140,54 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid #7cc4ae;
-  outline-offset: 1px;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .languages {
   display: flex;
-  gap: 4px;
+  flex: none;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
-.languages button,
-.login .languages button {
+.languages button {
   width: auto;
-  min-height: 44px;
+  min-height: 36px;
   margin: 0;
   padding: 0 10px;
-  border-color: transparent;
+  border: 0;
+  border-radius: 8px;
   background: none;
-  color: var(--accent);
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .languages button[aria-pressed="true"] {
+  background: #fff;
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 6px;
 }
 
-.login .languages {
-  margin: 0 0 24px -10px;
+main.login {
+  display: grid;
+  gap: 24px;
+  max-width: 440px;
+  padding-top: 10vh;
 }
 
-.login {
-  max-width: 400px;
-  padding-top: 12vh;
+.login-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.login button {
+.login h1 {
+  margin-bottom: 20px;
+}
+
+.login .panel button {
   width: 100%;
   margin-top: 12px;
 }
@@ -129,36 +201,496 @@ button:disabled {
   display: none;
 }
 
+/* Верхняя полоса и меню магазина */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand b {
+  display: block;
+  font-size: 18px;
+  line-height: 22px;
+}
+
+.brand small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.brand-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+}
+
 .bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px 16px;
+  min-height: 64px;
   padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+.current-store {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.current-store b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.user {
+  color: var(--muted);
+  font: 500 13px/18px var(--font-mono);
+}
+
+.sidebar {
+  background: #fff;
   border-bottom: 1px solid var(--line);
 }
 
-.bar span {
-  margin-left: auto;
+.sidebar .brand {
+  display: none;
+}
+
+/* На телефоне разделы идут в строку и листаются пальцем. */
+.sidebar nav {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px;
+  overflow-x: auto;
+}
+
+.sidebar nav a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sidebar nav a:hover {
+  background: var(--surface);
+}
+
+.sidebar nav [aria-current] {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.sidebar nav a:focus-visible {
+  outline-offset: -3px;
+}
+
+/* На телефоне вверху остаётся только нужное: место занимают товары и заказы. */
+@media (max-width: 599px) {
+  .bar .user {
+    display: none;
+  }
+
+  .bar-actions {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+
+  .bar-actions form:last-child {
+    margin-left: auto;
+  }
+
+  .bar-actions .button {
+    padding: 0 12px;
+  }
+
+  .bar-actions .button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .current-store {
+    flex: 1 0 100%;
+  }
+
+  .sidebar nav {
+    scrollbar-width: none;
+  }
+}
+
+@media (min-width: 960px) {
+  body:has(.sidebar) {
+    display: grid;
+    grid-template-columns: clamp(250px, 24vw, 312px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+  }
+
+  .sidebar {
+    grid-row: 1 / span 2;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  .sidebar .brand {
+    display: flex;
+    padding: 16px 20px;
+  }
+
+  .sidebar nav {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    padding: 8px 12px;
+  }
+
+  main {
+    padding: 24px 24px 64px;
+  }
+
+  .bar {
+    padding-inline: 24px;
+  }
+}
+
+/* Содержимое страниц */
+main:not(.login) > * + * {
+  margin-top: 16px;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.page-head h1 {
+  flex: 0 1 auto;
+  margin-right: auto;
+}
+
+.page-head .pill + .hint {
+  margin: 0;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.panel {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.panel + .panel {
+  margin-top: 16px;
+}
+
+.panel > :first-child {
+  margin-top: 0;
+}
+
+.panel > :last-child {
+  margin-bottom: 0;
+}
+
+/* Пустое место для сообщений не отодвигает содержимое карточки. */
+.panel .saved:empty,
+.panel .message:empty {
+  display: none;
+}
+
+.panel > form:first-child > label:first-of-type {
+  margin-top: 0;
+}
+
+.panel > h2:first-child {
+  margin-bottom: 16px;
+}
+
+.columns,
+.order-columns {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.columns .panel {
+  margin: 0;
+}
+
+@media (min-width: 1100px) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .order-columns {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+}
+
+.pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.pill.success {
+  background: #dcfce7;
+  color: var(--success);
+}
+
+.pill.warning {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.pill.info {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.pill.error {
+  background: #ffdad6;
+  color: #93000a;
+}
+
+.search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-row > input,
+.search-row > select {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 0;
+  background: #fff;
+}
+
+.search-row > input[type="search"] {
+  flex-grow: 3;
+}
+
+.search-row .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 8px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tabs a {
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.tabs [aria-current] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.mono {
+  color: var(--muted);
+  font: 500 13px/18px var(--font-mono);
+}
+
+.muted {
   color: var(--muted);
 }
 
-.bar button {
-  min-height: 44px;
+/* Таблица. На узком экране строка становится карточкой. */
+.table {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  border-spacing: 0;
+  background: #fff;
+  font-size: 14px;
 }
 
-.narrow {
-  max-width: 560px;
+.table a {
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.narrow h1 {
-  margin-top: 12px;
-  overflow-wrap: anywhere;
+.table td > .muted,
+.table td > .mono,
+.product-cell .muted {
+  display: block;
+  font-size: 13px;
+}
+
+.product-cell .thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.status-cell {
+  line-height: 30px;
+}
+
+@media (min-width: 800px) {
+  .table th,
+  .table td {
+    padding: 12px;
+    text-align: left;
+  }
+
+  .table th:first-child,
+  .table td:first-child {
+    padding-left: 20px;
+  }
+
+  .table th {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .table td {
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+
+  .table .number {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .table .pill,
+  .table .mono {
+    white-space: nowrap;
+  }
+
+  .product-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 799px) {
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 14px 16px;
+  }
+
+  .table tr + tr {
+    border-top: 1px solid var(--line);
+  }
+
+  .table td {
+    padding: 0;
+  }
+
+  .table .main-cell {
+    flex: 1 0 100%;
+    font-size: 15px;
+  }
+
+  .product-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+main.narrow {
+  max-width: 808px;
 }
 
 h2 {
   margin: 28px 0 12px;
-  font-size: 19px;
+  font-size: 18px;
+  line-height: 24px;
 }
 
 .login label:not(:first-of-type),
@@ -166,18 +698,12 @@ h2 {
   margin-top: 18px;
 }
 
-.narrow button {
+main form button {
   margin-top: 18px;
 }
 
-.button {
-  display: inline-block;
-  padding: 11px 20px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
-  text-decoration: none;
+main form.search-row button {
+  margin: 0;
 }
 
 .address {
@@ -194,6 +720,7 @@ h2 {
 .hint {
   margin: 8px 0 0;
   color: var(--muted);
+  font-size: 14px;
 }
 
 .needs {
@@ -208,7 +735,7 @@ h2 {
 
 .saved {
   margin: 10px 0 0;
-  color: var(--accent);
+  color: var(--success);
 }
 
 .saved:empty {
@@ -216,7 +743,7 @@ h2 {
 }
 
 .stores {
-  margin: 0 0 20px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -226,8 +753,15 @@ h2 {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 2px 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+
+.stores li + li {
+  border-top: 1px solid var(--line);
+}
+
+.stores.panel {
+  padding: 6px 20px;
 }
 
 .stores a {
@@ -235,8 +769,9 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.stores span {
+.stores span:not(.pill) {
   color: var(--muted);
+  font-size: 14px;
 }
 
 .stores [data-level="2"] {
@@ -247,31 +782,8 @@ h2 {
   padding-left: 48px;
 }
 
-.sections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.sections a {
-  padding: 10px 0;
-  text-decoration: none;
-}
-
-.sections [aria-current] {
-  box-shadow: inset 0 -3px var(--accent);
-  color: var(--ink);
-  font-weight: 600;
-}
-
-select {
-  background: #fff;
-}
-
 details {
-  margin-top: 32px;
+  margin-top: 16px;
 }
 
 summary {
@@ -351,13 +863,6 @@ legend {
   border-bottom: 1px solid var(--line);
 }
 
-/* Фото сохраняются отдельно от формы товара, которая идёт следом. */
-.photo-section {
-  margin-bottom: 24px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--line);
-}
-
 .photos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -373,7 +878,7 @@ legend {
   height: auto;
   aspect-ratio: 1;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   object-fit: contain;
 }
 
@@ -398,23 +903,6 @@ legend {
 
 input[type="file"]:not([type="hidden"]) {
   padding: 10px 12px;
-}
-
-/* Товар в списке: слева фото, справа название и сведения. */
-.stores .product {
-  display: grid;
-  grid-template-columns: 64px 1fr;
-  align-content: start;
-  gap: 2px 14px;
-}
-
-.product .thumb {
-  grid-row: span 2;
-  width: 64px;
-  height: 64px;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #eef1f3;
 }
 
 .thumb img {
@@ -451,12 +939,6 @@ textarea {
   margin-top: 6px;
 }
 
-.filters {
-  margin: 20px 0;
-  padding: 0 0 20px;
-  border-bottom: 1px solid var(--line);
-}
-
 /* Название и значение в одной строке, длинный текст - под названием. */
 .facts {
   margin: 0;
@@ -483,40 +965,78 @@ textarea {
 /* Главные числа обзора. */
 .totals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px 24px;
-  margin: 20px 0 0;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.totals div {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
 }
 
 .totals dt {
+  margin-bottom: 4px;
   color: var(--muted);
+  font-size: 14px;
 }
 
 .totals dd {
   margin: 0;
-  font-size: 22px;
-  font-weight: 600;
+  font-family: var(--font-heading);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 32px;
   overflow-wrap: anywhere;
 }
 
 .periods {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: #e9ebef;
 }
 
 .periods a {
-  padding: 9px 16px;
-  border: 1px solid var(--line);
+  padding: 8px 14px;
   border-radius: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
   text-decoration: none;
 }
 
 .periods [aria-current] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
+  background: #fff;
+  color: var(--ink);
+}
+
+.telegram {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.telegram > div {
+  flex: 1 1 260px;
+}
+
+.telegram h2 {
+  margin: 0;
+}
+
+.round-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #e0f2fe;
+  color: #0369a1;
 }
 
 .actions {

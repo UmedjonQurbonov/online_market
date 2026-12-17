@@ -2,12 +2,16 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import type { checkoutTexts } from "../../../../../lib/i18n/checkout";
+import { Icon } from "../../../../icons";
 import { placeOrder } from "./actions";
 
 export type Offer = {
   method: "pickup" | "delivery";
   title: string;
   details: string;
+  /** Сколько стоит получение: цена доставки или "бесплатно". */
+  price: string;
+  free: boolean;
   /** Итог для API, показанный покупателю как totalText. */
   total: string;
   totalText: string;
@@ -64,7 +68,7 @@ export function CheckoutForm({ lang, cart, initialKey, offers, texts }: Props) {
         <fieldset id="method">
           <legend>{texts.method}</legend>
           {offers.map((offer) => (
-            <label key={offer.method} className="check">
+            <label key={offer.method} className="check method">
               <input
                 type="radio"
                 name="method"
@@ -73,9 +77,12 @@ export function CheckoutForm({ lang, cart, initialKey, offers, texts }: Props) {
                 required
               />
               <span>
-                {offer.title}
+                <b>{offer.title}</b>
                 {offer.details && <span className="muted">{offer.details}</span>}
               </span>
+              <b className={offer.free ? "method-price free" : "method-price"}>
+                {offer.price}
+              </b>
             </label>
           ))}
         </fieldset>
@@ -108,14 +115,17 @@ export function CheckoutForm({ lang, cart, initialKey, offers, texts }: Props) {
           </label>
           <label>
             {texts.phone}
-            <input
-              {...field("phone")}
-              type="tel"
-              maxLength={64}
-              autoComplete="tel"
-              aria-describedby="phone-hint"
-              required
-            />
+            <span className="phone-field">
+              <span aria-hidden="true">+992</span>
+              <input
+                {...field("phone")}
+                type="tel"
+                maxLength={64}
+                autoComplete="tel-national"
+                aria-describedby="phone-hint"
+                required
+              />
+            </span>
           </label>
           <span id="phone-hint" className="muted">
             {texts.phoneHint}
@@ -134,17 +144,21 @@ export function CheckoutForm({ lang, cart, initialKey, offers, texts }: Props) {
             required
           />
           <span>
-            {texts.consent}{" "}
-            {/* Новая вкладка, чтобы не потерять введённое. */}
+            {texts.consent} {/* Новая вкладка, чтобы не потерять введённое. */}
             <a href={`/${lang}/privacy`} target="_blank">
               {texts.privacy}
             </a>
           </span>
         </label>
       </div>
-      <p className="muted">{texts.payment}</p>
+      <p className="payment">
+        <span className="tile-icon">
+          <Icon name="cash" size={22} />
+        </span>
+        {texts.payment}
+      </p>
       {offers.map(({ method, title, totalText }) => (
-        <p key={method} className={`price only-${method}`}>
+        <p key={method} className={`total only-${method}`}>
           {texts.total}, {title.toLowerCase()}: <strong>{totalText}</strong>
         </p>
       ))}

@@ -112,7 +112,7 @@ test("страница: состав, способы и итоги от API", as
   await api();
   const page = renderToStaticMarkup(await CheckoutPage(params()));
   for (const text of [
-    "Плитка &lt;б&gt;", "Белый · 2 м²", "Товары: 96,00 сом.", "Рудаки, 1", "15,50 сом. · По городу",
+    "Плитка &lt;б&gt;", "Белый · 2 м²", "Товары: 96,00 сом.", "Рудаки, 1", "15,50 сом.</b>", "По городу",
     "Итого, самовывоз: <strong>96,00 сом.</strong>", "Итого, доставка: <strong>111,50 сом.</strong>",
     'name="total_delivery" value="111.50"', `name="cart" value="${A}_2"`, 'href="/ru/privacy" target="_blank"', 'href="/tg/checkout"',
   ]) expect(page).toContain(text);

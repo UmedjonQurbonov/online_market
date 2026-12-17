@@ -267,7 +267,7 @@ test("товар в корзине: количество и чего не хва
   expect(page).toContain("Изменить количество</button>");
   expect(page).toContain("В наличии только 5 шт.");
   expect(page).toContain("Заказать 5 шт.</button>");
-  expect(page).toContain('href="/ru/cart">Корзина: 1');
+  expect(page).toContain('<span class="hidden">Корзина: 1</span>');
 });
 
 test("если купить нечего, показывается первый вариант", () => {

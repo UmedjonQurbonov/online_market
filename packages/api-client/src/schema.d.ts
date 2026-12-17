@@ -1829,6 +1829,13 @@ export interface components {
                 currency: "TJS";
                 /** @description Хотя бы один подходящий вариант можно купить сейчас */
                 in_stock: boolean;
+                /**
+                 * Format: uuid
+                 * @description Единственный вариант товара, его можно сразу положить в корзину. null - вариантов несколько
+                 */
+                variant_id: string | null;
+                /** @description Наименьшее количество в заказе */
+                min_quantity: string;
             }[];
             total: number;
             /** @description Сколько страниц можно открыть, не больше 100 */

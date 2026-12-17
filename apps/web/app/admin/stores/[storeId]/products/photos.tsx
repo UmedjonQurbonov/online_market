@@ -8,11 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import { useMessages } from "../../../../../lib/i18n/provider";
-import {
-  MAX_PHOTO_BYTES,
-  MAX_PHOTOS,
-  PHOTO_TYPES,
-} from "../../../../../lib/photos";
+import { MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_TYPES } from "../../../../../lib/photos";
 import type { Product } from "../../../../../lib/product-types";
 import { changePhotos, type PhotoError } from "../../photos";
 
@@ -35,7 +31,11 @@ export function Photos({ csrfToken, storeId, productId, photos }: Props) {
     sent: true,
   });
   // Без скриптов все файлы ушли бы одним запросом и не прошли бы по размеру.
-  const scripts = useSyncExternalStore(never, () => true, () => false);
+  const scripts = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
   const room = MAX_PHOTOS - photos.length;
   const errors = [...local.errors, ...(local.sent ? state.errors : [])];
 
@@ -74,7 +74,7 @@ export function Photos({ csrfToken, storeId, productId, photos }: Props) {
     </>
   );
   return (
-    <section className="photo-section">
+    <section className="panel">
       <h2>{t.photos}</h2>
       <p className="hint">{t.photosHint}</p>
       {photos.length > 0 && (

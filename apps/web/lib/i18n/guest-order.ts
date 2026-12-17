@@ -4,6 +4,8 @@ import type { Lang } from "./index";
 const ru = {
   newStatus: "Новый, магазин ещё не подтвердил",
   orderFrom: (time: string) => `Оформлен ${time}`,
+  progress: "Статус выполнения",
+  composition: "Состав заказа",
   questions: "Вопросы по заказу",
   questionsHint: "Чтобы изменить или отменить заказ, позвоните в магазин.",
   pickupAt: "Где забрать",
@@ -28,6 +30,8 @@ const ru = {
 const tg: typeof ru = {
   newStatus: "Нав, мағоза ҳоло тасдиқ накардааст",
   orderFrom: (time) => `${time} фармоиш дода шуд`,
+  progress: "Рафти иҷрои фармоиш",
+  composition: "Таркиби фармоиш",
   questions: "Саволҳо оид ба фармоиш",
   questionsHint:
     "Барои иваз ё бекор кардани фармоиш ба мағоза занг занед.",

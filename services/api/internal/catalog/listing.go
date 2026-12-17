@@ -148,6 +148,10 @@ type ListingProduct struct {
 	OldPrice       *money.Amount
 	SeveralPrices  bool
 	InStock        bool
+	// VariantID - единственный вариант товара: его можно положить в корзину прямо
+	// из списка. Пусто, если вариантов несколько и покупатель должен выбрать.
+	VariantID   pgtype.UUID
+	MinQuantity decimal.Decimal
 }
 
 // Filter - фильтр категории со значениями, которые есть у её товаров.
@@ -327,7 +331,9 @@ WITH matched AS MATERIALIZED (
 	SELECT id, price, row_number() OVER (ORDER BY /*order*/) AS position
 	FROM matched ORDER BY /*order*/ LIMIT /*limit*/ OFFSET /*offset*/
 )
-SELECT t.total, page.id, p.number, p.name_ru, p.name_tg, p.unit, page.price, d.old_price, d.currency, d.several_prices, d.in_stock
+SELECT t.total, page.id, p.number, p.name_ru, p.name_tg, p.unit, page.price, d.old_price, d.currency, d.several_prices, d.in_stock,
+       (SELECT CASE WHEN count(*) = 1 THEN min(o.id::text)::uuid END FROM product_variants o WHERE o.tenant_id = p.tenant_id AND o.product_id = p.id) AS variant_id,
+       p.min_quantity
 FROM (SELECT count(*) AS total FROM matched) t
 LEFT JOIN page ON true
 LEFT JOIN products p ON p.tenant_id = current_tenant_id() AND p.id = page.id
@@ -351,14 +357,17 @@ func (l *Listing) loadProducts(ctx context.Context, tx pgx.Tx, sql string, args 
 		nameRU, nameTG, unit, currency pgtype.Text
 		price, oldPrice                pgtype.Int8
 		several, inStock               pgtype.Bool
+		variantID                      pgtype.UUID
+		minQuantity                    pgtype.Numeric
 	)
-	_, err = pgx.ForEachRow(rows, []any{&l.Total, &id, &number, &nameRU, &nameTG, &unit, &price, &oldPrice, &currency, &several, &inStock}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&l.Total, &id, &number, &nameRU, &nameTG, &unit, &price, &oldPrice, &currency, &several, &inStock, &variantID, &minQuantity}, func() error {
 		if !id.Valid { // на этой странице товаров нет
 			return nil
 		}
 		p := ListingProduct{
 			ID: id, Number: int(number.Int32), NameRU: nameRU.String, NameTG: nameTG.String, Unit: quantity.Unit(unit.String),
 			Price: money.Amount{Minor: price.Int64, Currency: money.Currency(currency.String)}, SeveralPrices: several.Bool, InStock: inStock.Bool,
+			VariantID: variantID, MinQuantity: *decimal.FromNumeric(minQuantity),
 		}
 		if oldPrice.Valid {
 			p.OldPrice = &money.Amount{Minor: oldPrice.Int64, Currency: p.Price.Currency}

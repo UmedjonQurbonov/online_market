@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { localText } from "../../../../../lib/names";
 import { pageMetadata } from "../../../../../lib/seo";
+import { Icon } from "../../../../icons";
 import { deliveryPrice } from "../delivery-price";
 import { loadStore, type StoreParams } from "../load";
 import { StoreShell } from "../shell";
@@ -21,30 +22,50 @@ export default async function ContactsPage(props: StoreParams) {
   const { phone, pickup, delivery } = store;
   const terms = delivery && localText(delivery.terms_ru, delivery.terms_tg, lang);
   return (
-    <StoreShell store={store} lang={lang} cart={cart} path="/contacts">
+    <StoreShell
+      store={store}
+      lang={lang}
+      cart={cart}
+      path="/contacts"
+      page={{ title: t.contacts, subtitle: store.name, back: "" }}
+    >
       <h1>{t.contacts}</h1>
       {!phone && !pickup && !delivery && <p>{t.noContacts}</p>}
-      {phone && (
-        <>
-          <h2>{t.phone}</h2>
-          <a className="button" href={`tel:${phone}`}>
-            {phone}
-          </a>
-        </>
-      )}
-      {pickup && (
-        <>
-          <h2>{t.pickup}</h2>
-          <p>{localText(pickup.address_ru, pickup.address_tg, lang)}</p>
-        </>
-      )}
-      {delivery && (
-        <>
-          <h2>{t.delivery}</h2>
-          <p>{deliveryPrice(t, delivery.price)}</p>
-          {terms && <p>{terms}</p>}
-        </>
-      )}
+      <div className="contacts">
+        {phone && (
+          <section className="card">
+            <h2 className="with-icon">
+              <Icon name="phone" />
+              {t.phone}
+            </h2>
+            <p>{phone}</p>
+            <a className="button" href={`tel:${phone}`}>
+              {t.call}
+            </a>
+          </section>
+        )}
+        {pickup && (
+          <section className="card">
+            <h2 className="with-icon">
+              <Icon name="pin" />
+              {t.pickup}
+            </h2>
+            <p>{localText(pickup.address_ru, pickup.address_tg, lang)}</p>
+          </section>
+        )}
+        {delivery && (
+          <section className="card">
+            <h2 className="with-icon">
+              <Icon name="truck" />
+              {t.delivery}
+            </h2>
+            <p>
+              <strong>{deliveryPrice(t, delivery.price)}</strong>
+            </p>
+            {terms && <p>{terms}</p>}
+          </section>
+        )}
+      </div>
     </StoreShell>
   );
 }

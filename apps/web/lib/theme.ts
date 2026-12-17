@@ -4,13 +4,15 @@ import type { CSSProperties } from "react";
 export type Branding = components["schemas"]["Branding"];
 
 /** Цвета магазина, который их не выбирал. Те же - в Go API (store/branding.go). */
-export const DEFAULT_COLORS = { primary: "#0b6b4f", secondary: "#ffffff" };
+export const DEFAULT_COLORS = { primary: "#1e4fd8", secondary: "#ffffff" };
 
 const WHITE = "#ffffff";
 const BLACK = "#000000";
 /** WCAG AA: обычный текст и границы элементов управления. */
 const TEXT_CONTRAST = 4.5;
 const SHAPE_CONTRAST = 3;
+/** Текст на бледном фоне темнее обычной ссылки, чтобы не терялся. */
+const SOFT_CONTRAST = 7;
 
 const channels = (color: string) =>
   [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
@@ -34,16 +36,21 @@ export function contrast(a: string, b: string): number {
 const textOn = (color: string) =>
   contrast(color, WHITE) >= contrast(color, BLACK) ? WHITE : BLACK;
 
-/** Затемняет цвет, пока он не станет читаться на белом. Оттенок сохраняется. */
-function readable(color: string): string {
+const toColor = (parts: number[]) =>
+  `#${parts.map((value) => Math.floor(value).toString(16).padStart(2, "0")).join("")}`;
+
+/** Затемняет цвет, пока он не станет читаться на фоне. Оттенок сохраняется. */
+function readable(color: string, background = WHITE, enough = TEXT_CONTRAST): string {
   let result = color;
-  for (let share = 99; contrast(result, WHITE) < TEXT_CONTRAST; share--) {
-    result = `#${channels(color)
-      .map((value) => Math.floor((value * share) / 100).toString(16).padStart(2, "0"))
-      .join("")}`;
+  for (let share = 99; contrast(result, background) < enough && share >= 0; share--) {
+    result = toColor(channels(color).map((value) => (value * share) / 100));
   }
   return result;
 }
+
+/** Бледный оттенок для выбранных пунктов и значков: десятая часть цвета на белом. */
+const soft = (color: string) =>
+  toColor(channels(color).map((value) => 255 - (255 - value) / 10));
 
 /**
  * CSS-переменные витрины из двух цветов магазина (ADR-010). Владелец выбирает
@@ -64,6 +71,8 @@ export function themeStyle(primary: string, secondary: string): CSSProperties {
     // Светлую кнопку на светлом фоне обозначает рамка.
     "--accent-line": contrast(accent, WHITE) < SHAPE_CONTRAST ? link : accent,
     "--link": link,
+    "--accent-soft": soft(link),
+    "--on-accent-soft": readable(link, soft(link), SOFT_CONTRAST),
     "--header": header,
     "--header-text": headerText,
     "--header-link": contrast(link, header) < TEXT_CONTRAST ? headerText : link,

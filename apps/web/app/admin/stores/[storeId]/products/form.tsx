@@ -92,68 +92,78 @@ export function ProductForm({
       ))}
       {/* Новая попытка создаёт поля заново, со значениями из ответа. */}
       <div key={state.attempt}>
-        {text("name_ru", t.nameRu, { lang: "ru", maxLength: 200, required: true })}
-        {text("name_tg", t.nameTg, { lang: "tg", maxLength: 200, hint: t.nameTgHint })}
-        <label htmlFor="description_ru">{t.descriptionRu}</label>
-        <textarea
-          id="description_ru"
-          name="description_ru"
-          lang="ru"
-          maxLength={5000}
-          defaultValue={one("description_ru")}
-        />
-        <label htmlFor="description_tg">{t.descriptionTg}</label>
-        <textarea
-          id="description_tg"
-          name="description_tg"
-          lang="tg"
-          maxLength={5000}
-          defaultValue={one("description_tg")}
-        />
-
-        <h2>{variantAttributes.length > 0 ? t.productVariants : t.priceAndSku}</h2>
-        <VariantsEditor
-          initial={variantRows(state.fields, variantAttributes.map(({ id }) => id))}
-          attributes={variantAttributes}
-        />
-        <h2>{t.quantity}</h2>
-        <label htmlFor="unit">{t.unit}</label>
-        <select id="unit" name="unit" defaultValue={one("unit")}>
-          {UNITS.map((unit) => (
-            <option key={unit} value={unit}>
-              {t.units[unit]}
-            </option>
-          ))}
-        </select>
-        {text("min_quantity", t.minQuantity, { required: true, inputMode: "decimal" })}
-        {text("quantity_step", t.quantityStep, { required: true, inputMode: "decimal", hint: t.quantityHint })}
-
-        {common.length > 0 && <h2>{t.attributes}</h2>}
-        {common.map((attribute) => (
-          <AttributeField
-            key={attribute.id}
-            attribute={attribute}
-            values={all(valueField(attribute.id))}
-            textTg={one(`${valueField(attribute.id)}:tg`)}
-            textRu={one(`${valueField(attribute.id)}:ru`)}
-            error={
-              state.attributeId === attribute.id && state.error
-                ? t.storeErrors[state.error]
-                : undefined
-            }
-            name={localName(attribute, lang)}
+        <section className="panel">
+          <h2>{t.productText}</h2>
+          {text("name_ru", t.nameRu, { lang: "ru", maxLength: 200, required: true })}
+          {text("name_tg", t.nameTg, { lang: "tg", maxLength: 200, hint: t.nameTgHint })}
+          <label htmlFor="description_ru">{t.descriptionRu}</label>
+          <textarea
+            id="description_ru"
+            name="description_ru"
+            lang="ru"
+            maxLength={5000}
+            defaultValue={one("description_ru")}
           />
-        ))}
-
-        <h2>{t.status}</h2>
-        <select id="status" name="status" aria-label={t.status} defaultValue={one("status")}>
-          {STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {t.productStatuses[status]}
-            </option>
-          ))}
-        </select>
-        <p className="hint">{t.statusHint}</p>
+          <label htmlFor="description_tg">{t.descriptionTg}</label>
+          <textarea
+            id="description_tg"
+            name="description_tg"
+            lang="tg"
+            maxLength={5000}
+            defaultValue={one("description_tg")}
+          />
+        </section>
+        <section className="panel">
+          <h2>{variantAttributes.length > 0 ? t.productVariants : t.priceAndSku}</h2>
+          <VariantsEditor
+            initial={variantRows(state.fields, variantAttributes.map(({ id }) => id))}
+            attributes={variantAttributes}
+          />
+        </section>
+        <section className="panel">
+          <h2>{t.quantity}</h2>
+          <label htmlFor="unit">{t.unit}</label>
+          <select id="unit" name="unit" defaultValue={one("unit")}>
+            {UNITS.map((unit) => (
+              <option key={unit} value={unit}>
+                {t.units[unit]}
+              </option>
+            ))}
+          </select>
+          {text("min_quantity", t.minQuantity, { required: true, inputMode: "decimal" })}
+          {text("quantity_step", t.quantityStep, { required: true, inputMode: "decimal", hint: t.quantityHint })}
+        </section>
+        {common.length > 0 && (
+          <section className="panel">
+            <h2>{t.attributes}</h2>
+            {common.map((attribute) => (
+              <AttributeField
+                key={attribute.id}
+                attribute={attribute}
+                values={all(valueField(attribute.id))}
+                textTg={one(`${valueField(attribute.id)}:tg`)}
+                textRu={one(`${valueField(attribute.id)}:ru`)}
+                error={
+                  state.attributeId === attribute.id && state.error
+                    ? t.storeErrors[state.error]
+                    : undefined
+                }
+                name={localName(attribute, lang)}
+              />
+            ))}
+          </section>
+        )}
+        <section className="panel">
+          <h2>{t.status}</h2>
+          <select id="status" name="status" aria-label={t.status} defaultValue={one("status")}>
+            {STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {t.productStatuses[status]}
+              </option>
+            ))}
+          </select>
+          <p className="hint">{t.statusHint}</p>
+        </section>
       </div>
       <p className="message" role="alert">
         {failed && `${localName(failed, lang)}: `}

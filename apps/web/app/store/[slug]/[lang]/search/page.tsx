@@ -38,10 +38,16 @@ export default async function SearchPage(props: Props) {
       cart={cart}
       path={`/search${listingSearch(query)}`}
       search={query.search}
+      page={{
+        title: query.search ? t.searchFor(query.search) : t.search,
+        subtitle:
+          list && list !== "invalid" ? t.productsN(String(list.total)) : undefined,
+        back: "",
+      }}
     >
       <h1>{query.search ? t.searchFor(query.search) : t.search}</h1>
       {list ? (
-        <Results path={path} query={query} list={list} lang={lang} />
+        <Results path={path} query={query} list={list} lang={lang} cart={cart} />
       ) : (
         <p>{t.searchHint}</p>
       )}

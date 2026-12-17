@@ -2,14 +2,24 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { showDecimal } from "../../../../../lib/attribute-types";
 import { getGuestOrder } from "../../../../../lib/guest-order";
-import { languageNames, messages, parseLang } from "../../../../../lib/i18n";
+import { messages, parseLang } from "../../../../../lib/i18n";
 import { guestOrderTexts } from "../../../../../lib/i18n/guest-order";
 import { localName, localText } from "../../../../../lib/names";
-import { showTime, statusName } from "../../../../../lib/order-types";
+import { showTime, statusName, type OrderStatus } from "../../../../../lib/order-types";
 import { showPrice } from "../../../../../lib/product-types";
+import { Icon, type IconName } from "../../../../icons";
 import { Brand } from "../../../brand";
+import { LanguageLinks } from "../../../language-links";
 import { BothLanguages } from "./both";
 import { CopyLink } from "./copy-link";
+
+/** Обычный путь заказа. Отменённый заказ с него сошёл, шаги ему не показываются. */
+const STEPS: { status: OrderStatus; icon: IconName }[] = [
+  { status: "new", icon: "check" },
+  { status: "confirmed", icon: "box" },
+  { status: "ready", icon: "truck" },
+  { status: "completed", icon: "home" },
+];
 
 type Props = {
   params: Promise<{ slug: string; token: string }>;
@@ -66,6 +76,7 @@ export default async function OrderStatusPage(props: Props) {
     store.pickup_address_tg,
     lang,
   );
+  const reached = STEPS.findIndex(({ status }) => status === order.status);
   const link = await pageLink((await props.params).token);
   const title = `${t.orderN(order.number)}, ${store.name}`;
   // Ссылку покупатель отправляет сам себе, без его нажатия она никуда не уходит.
@@ -81,103 +92,142 @@ export default async function OrderStatusPage(props: Props) {
         <a className="store-name" href={`/${lang}`}>
           <Brand store={store} />
         </a>
-        <a href={`?lang=${other}`} lang={other}>
-          {languageNames[other]}
-        </a>
+        <LanguageLinks lang={lang} href={`?lang=${other}`} />
       </header>
       <main lang={lang}>
-        <h1>{t.orderN(order.number)}</h1>
-        <p className="status" data-status={order.status}>
-          {order.status === "new"
-            ? own.newStatus
-            : statusName(t, order.status, order.method)}
-        </p>
-        <p className="hint">{own.orderFrom(showTime(order.created_at))}</p>
-
-        <p>{own.keepLink}</p>
-        <CopyLink
-          link={link}
-          texts={{ copy: own.copyLink, copied: own.copied, failed: own.copyFailed }}
-        />
-        <p className="share">
-          {shareLinks.map(([app, href]) => (
-            <a key={app} href={href} target="_blank" rel="noreferrer">
-              {own.sendTo(app)}
-            </a>
-          ))}
-        </p>
-
-        <h2>{t.products}</h2>
-        <ul>
-          {order.lines.map((line, i) => (
-            <li key={i}>
-              <strong>{localName(line, lang)}</strong>
-              <strong>{money(line.total)}</strong>
-              <span className="hint">
-                {[
-                  `${showDecimal(line.quantity)} ${t.unitsShort[line.unit]} × ${money(line.price)}`,
-                  line.old_price && t.oldPriceShort(showPrice(line.old_price)),
-                  ...line.choices.map(
-                    (choice) =>
-                      `${localName(choice, lang)}: ${localText(choice.value_ru, choice.value_tg, lang)}`,
-                  ),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <dl>
-          {order.shipping !== null && (
-            <>
-              <div>
-                <dt>{t.products}</dt>
-                <dd>{money(order.subtotal)}</dd>
-              </div>
-              <div>
-                <dt>{t.delivery}</dt>
-                <dd>{money(order.shipping)}</dd>
-              </div>
-            </>
+        <div className="order-head">
+          {order.status !== "cancelled" && (
+            <span className="order-mark">
+              <Icon name="done" size={36} />
+            </span>
           )}
-          <div className="total">
-            <dt>{t.total}</dt>
-            <dd>{money(order.total)}</dd>
-          </div>
-        </dl>
-        {Number(order.discount) > 0 && (
-          <p className="hint">{t.discountIncluded(money(order.discount))}</p>
+          <h1>{t.orderN(order.number)}</h1>
+          <p className="status" data-status={order.status}>
+            {order.status === "new"
+              ? own.newStatus
+              : statusName(t, order.status, order.method)}
+          </p>
+          <p className="hint">{own.orderFrom(showTime(order.created_at))}</p>
+        </div>
+
+        {reached >= 0 && (
+          <section className="card">
+            <h2>{own.progress}</h2>
+            <ol className="progress">
+              {STEPS.map(({ status, icon }, i) => (
+                <li
+                  key={status}
+                  data-reached={i <= reached || undefined}
+                  aria-current={i === reached ? "step" : undefined}
+                >
+                  <span className="step-icon">
+                    <Icon name={icon} size={18} />
+                  </span>
+                  {statusName(t, status, order.method)}
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
 
-        <h2>{t[order.method]}</h2>
-        <dl>
-          {pickupAddress && (
-            <div>
-              <dt>{own.pickupAt}</dt>
-              <dd>{pickupAddress}</dd>
+        <section className="keep">
+          <p>{own.keepLink}</p>
+          <CopyLink
+            link={link}
+            texts={{ copy: own.copyLink, copied: own.copied, failed: own.copyFailed }}
+          />
+          <p className="share">
+            {shareLinks.map(([app, href]) => (
+              <a
+                key={app}
+                className="button secondary"
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Icon name={app === "Telegram" ? "send" : "chat"} />
+                {own.sendTo(app)}
+              </a>
+            ))}
+          </p>
+        </section>
+
+        <section className="card">
+          <h2>{own.composition}</h2>
+          <ul>
+            {order.lines.map((line, i) => (
+              <li key={i}>
+                <strong>{localName(line, lang)}</strong>
+                <strong>{money(line.total)}</strong>
+                <span className="hint">
+                  {[
+                    `${showDecimal(line.quantity)} ${t.unitsShort[line.unit]} × ${money(line.price)}`,
+                    line.old_price && t.oldPriceShort(showPrice(line.old_price)),
+                    ...line.choices.map(
+                      (choice) =>
+                        `${localName(choice, lang)}: ${localText(choice.value_ru, choice.value_tg, lang)}`,
+                    ),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <dl>
+            {order.shipping !== null && (
+              <>
+                <div>
+                  <dt>{t.products}</dt>
+                  <dd>{money(order.subtotal)}</dd>
+                </div>
+                <div>
+                  <dt>{t.delivery}</dt>
+                  <dd>{money(order.shipping)}</dd>
+                </div>
+              </>
+            )}
+            <div className="total">
+              <dt>{t.total}</dt>
+              <dd>{money(order.total)}</dd>
             </div>
+          </dl>
+          {Number(order.discount) > 0 && (
+            <p className="hint">{t.discountIncluded(money(order.discount))}</p>
           )}
-          {order.masked_address && (
+        </section>
+
+        <section className="card-grey">
+          <h2>{t[order.method]}</h2>
+          <dl>
+            {pickupAddress && (
+              <div>
+                <dt>{own.pickupAt}</dt>
+                <dd>{pickupAddress}</dd>
+              </div>
+            )}
+            {order.masked_address && (
+              <div>
+                <dt>{own.deliveryAddress}</dt>
+                <dd>{order.masked_address}</dd>
+              </div>
+            )}
             <div>
-              <dt>{own.deliveryAddress}</dt>
-              <dd>{order.masked_address}</dd>
+              <dt>{own.yourPhone}</dt>
+              <dd>{order.masked_phone}</dd>
             </div>
-          )}
-          <div>
-            <dt>{own.yourPhone}</dt>
-            <dd>{order.masked_phone}</dd>
-          </div>
-        </dl>
+          </dl>
+        </section>
 
         {store.phone && (
-          <>
+          <section className="card">
             <h2>{own.questions}</h2>
             <p>{own.questionsHint}</p>
             <a className="button" href={`tel:${store.phone}`}>
+              <Icon name="phone" />
               {store.phone}
             </a>
-          </>
+          </section>
         )}
       </main>
     </>

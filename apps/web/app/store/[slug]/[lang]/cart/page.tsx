@@ -9,6 +9,7 @@ import { localName, localText } from "../../../../../lib/names";
 import { showPrice } from "../../../../../lib/product-types";
 import { NO_INDEX } from "../../../../../lib/seo";
 import { productPath } from "../../../../../lib/store-catalog";
+import { Icon } from "../../../../icons";
 import { loadStore, type StoreParams } from "../load";
 import { StoreShell } from "../shell";
 import { removeLine } from "./actions";
@@ -76,8 +77,8 @@ function Line({ line, lang }: { line: CartQuote["lines"][number]; lang: Lang }) 
           )}
           <form action={removeLine}>
             <input type="hidden" name="variant" value={line.variant_id} />
-            <button className="link" aria-label={t.removeProduct(name)}>
-              {t.remove}
+            <button className="icon-button" aria-label={t.removeProduct(name)}>
+              <Icon name="trash" />
             </button>
           </form>
           {line.total && (
@@ -100,7 +101,20 @@ export default async function CartPage(props: Props) {
   const full =
     cart.length >= MAX_CART_LINES && (await props.searchParams).full !== undefined;
   return (
-    <StoreShell store={store} lang={lang} cart={cart} path="/cart">
+    <StoreShell
+      store={store}
+      lang={lang}
+      cart={cart}
+      path="/cart"
+      page={{
+        title: t.cart,
+        subtitle: [cart.length > 0 && t.productsN(String(cart.length)), store.name]
+          .filter(Boolean)
+          .join(" • "),
+        back: "/catalog",
+        noSearch: true,
+      }}
+    >
       <h1>{t.cart}</h1>
       {full && (
         <p className="problem" role="alert">
@@ -108,17 +122,18 @@ export default async function CartPage(props: Props) {
         </p>
       )}
       {quote ? (
-        <>
+        <div className="cart-page">
           <ul className="cart">
             {quote.lines.map((line) => (
               <Line key={line.variant_id} line={line} lang={lang} />
             ))}
           </ul>
-          <div className="cart-total" role="status">
+          <div className="cart-total card-grey" role="status">
+            <h2>{t.orderSum}</h2>
             {!quote.valid && <p className="problem">{t.fixCart}</p>}
             {quote.lines.some((line) => line.total) && (
               <>
-                <p>
+                <p className="total">
                   {t.total}: <strong>{t.price(showPrice(quote.total))}</strong>
                 </p>
                 {Number(quote.discount) > 0 && (
@@ -132,15 +147,19 @@ export default async function CartPage(props: Props) {
                 {quote.valid && (
                   <Link className="button" href={`/${lang}/checkout`} prefetch={false}>
                     {t.checkout}
+                    <Icon name="forward" />
                   </Link>
                 )}
               </>
             )}
           </div>
-        </>
+        </div>
       ) : (
         <>
-          <p>{t.cartEmpty}</p>
+          <p className="empty">
+            <Icon name="cart" size={36} />
+            {t.cartEmpty}
+          </p>
           <Link className="button" href={`/${lang}/catalog`} prefetch={false}>
             {t.wholeCatalog}
           </Link>

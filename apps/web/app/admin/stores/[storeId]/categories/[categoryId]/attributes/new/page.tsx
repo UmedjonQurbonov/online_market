@@ -7,6 +7,7 @@ import {
 } from "../../../../../../../../lib/attribute-types";
 import { localName } from "../../../../../../../../lib/categories";
 import { getMessages } from "../../../../../../../../lib/language";
+import { BackLink } from "../../../../../../back-link";
 import { AdminHeader } from "../../../../../../header";
 import { loadAttributes, type Params } from "../context";
 import { AttributeForm } from "../form";
@@ -29,54 +30,58 @@ export default async function NewAttributePage(props: Props) {
   const { type } = await props.searchParams;
   return (
     <>
-      <AdminHeader session={session} />
+      <AdminHeader session={session} store={store} section="categories" />
       <main className="narrow">
-        <Link href={list}>{t.attributesOf(localName(category, lang))}</Link>
+        <BackLink href={list}>
+          {t.attributesOf(localName(category, lang))}
+        </BackLink>
         <h1>{t.newAttribute}</h1>
-        {isAttributeType(type) ? (
-          <>
-            <p>
-              {t.attributeTypes[type]} ·{" "}
-              <Link href={`${list}/new`}>{t.changeType}</Link>
-            </p>
-            <AttributeForm
-              key={type}
-              csrfToken={session.csrf_token}
-              storeId={store.id}
-              categoryId={category.id}
-              type={type}
-              initial={{
-                nameRu: "",
-                nameTg: "",
-                unitRu: "",
-                unitTg: "",
-                decimals: "0",
-                min: "",
-                max: "",
-                required: false,
-                filterable: false,
-                onCard: true,
-                variants: false,
-                position: "0",
-                options: [],
-              }}
-            />
-          </>
-        ) : (
-          <>
-            <p>{t.chooseType}</p>
-            <ul className="stores">
-              {ATTRIBUTE_TYPES.map((item) => (
-                <li key={item}>
-                  <Link href={`${list}/new?type=${item}`}>
-                    {t.attributeTypes[item]}
-                  </Link>
-                  <span className="details">{t.typeExamples[item]}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <section className="panel">
+          {isAttributeType(type) ? (
+            <>
+              <p>
+                {t.attributeTypes[type]} ·{" "}
+                <Link href={`${list}/new`}>{t.changeType}</Link>
+              </p>
+              <AttributeForm
+                key={type}
+                csrfToken={session.csrf_token}
+                storeId={store.id}
+                categoryId={category.id}
+                type={type}
+                initial={{
+                  nameRu: "",
+                  nameTg: "",
+                  unitRu: "",
+                  unitTg: "",
+                  decimals: "0",
+                  min: "",
+                  max: "",
+                  required: false,
+                  filterable: false,
+                  onCard: true,
+                  variants: false,
+                  position: "0",
+                  options: [],
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <p>{t.chooseType}</p>
+              <ul className="stores">
+                {ATTRIBUTE_TYPES.map((item) => (
+                  <li key={item}>
+                    <Link href={`${list}/new?type=${item}`}>
+                      {t.attributeTypes[item]}
+                    </Link>
+                    <span className="details">{t.typeExamples[item]}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
       </main>
     </>
   );

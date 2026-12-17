@@ -32,20 +32,21 @@ export default async function OverviewPage({ params, searchParams }: Props) {
   const price = (amount: string) => `${showPrice(amount)} ${t.currency}`;
   return (
     <>
-      <AdminHeader session={session} />
-      <main className="narrow">
-        <StoreHeader store={store} section="overview" />
-        <nav className="periods" aria-label={t.period}>
-          {PERIODS.map((days) => (
-            <Link
-              key={days}
-              href={`/stores/${store.id}/overview?days=${days}`}
-              aria-current={days === period ? "page" : undefined}
-            >
-              {t.periods[days]}
-            </Link>
-          ))}
-        </nav>
+      <AdminHeader session={session} store={store} section="overview" />
+      <main>
+        <StoreHeader store={store} title={t.overview}>
+          <nav className="periods" aria-label={t.period}>
+            {PERIODS.map((days) => (
+              <Link
+                key={days}
+                href={`/stores/${store.id}/overview?days=${days}`}
+                aria-current={days === period ? "page" : undefined}
+              >
+                {t.periods[days]}
+              </Link>
+            ))}
+          </nav>
+        </StoreHeader>
         <dl className="totals">
           <div>
             <dt>{t.orders}</dt>
@@ -64,33 +65,35 @@ export default async function OverviewPage({ params, searchParams }: Props) {
         {count === 0 ? (
           <p>{t.noOrdersInPeriod}</p>
         ) : (
-          <>
-            <h2>{t.ordersByStatus}</h2>
-            <dl className="facts">
-              {ORDER_STATUSES.map((status) => (
-                <div key={status}>
-                  <dt>{statusName(t, status)}</dt>
-                  <dd>{statuses[status]}</dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        )}
-        {popular.length > 0 && (
-          <>
-            <h2>{t.popularProducts}</h2>
-            <ol className="stores">
-              {popular.map((product) => (
-                <li key={product.id}>
-                  <Link href={`/stores/${store.id}/products/${product.id}`}>
-                    {localName(product, lang)}
-                  </Link>
-                  <strong>{price(product.total)}</strong>
-                  <span className="details">{t.inOrders(product.orders)}</span>
-                </li>
-              ))}
-            </ol>
-          </>
+          <div className="columns">
+            <section className="panel">
+              <h2>{t.ordersByStatus}</h2>
+              <dl className="facts">
+                {ORDER_STATUSES.map((status) => (
+                  <div key={status}>
+                    <dt>{statusName(t, status)}</dt>
+                    <dd>{statuses[status]}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            {popular.length > 0 && (
+              <section className="panel">
+                <h2>{t.popularProducts}</h2>
+                <ol className="stores">
+                  {popular.map((product) => (
+                    <li key={product.id}>
+                      <Link href={`/stores/${store.id}/products/${product.id}`}>
+                        {localName(product, lang)}
+                      </Link>
+                      <strong>{price(product.total)}</strong>
+                      <span className="details">{t.inOrders(product.orders)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+          </div>
         )}
       </main>
     </>

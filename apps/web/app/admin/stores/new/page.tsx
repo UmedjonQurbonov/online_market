@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getMessages } from "../../../../lib/language";
 import { requireSession } from "../../../../lib/session";
+import { BackLink } from "../../back-link";
 import { AdminHeader } from "../../header";
 import { CreateStoreForm } from "./form";
 
@@ -16,12 +16,14 @@ export default async function NewStorePage() {
     <>
       <AdminHeader session={session} />
       <main className="narrow">
-        <Link href="/">{t.allStores}</Link>
+        <BackLink href="/">{t.allStores}</BackLink>
         <h1>{t.newStore}</h1>
-        <CreateStoreForm
-          csrfToken={session.csrf_token}
-          domain={process.env.PLATFORM_DOMAIN ?? ""}
-        />
+        <section className="panel">
+          <CreateStoreForm
+            csrfToken={session.csrf_token}
+            domain={process.env.PLATFORM_DOMAIN ?? ""}
+          />
+        </section>
       </main>
     </>
   );

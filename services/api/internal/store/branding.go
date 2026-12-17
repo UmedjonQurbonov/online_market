@@ -19,7 +19,7 @@ var ErrInvalidColor = errors.New("store: invalid color")
 
 // Цвета магазина, который их не выбирал. Те же - в apps/web/lib/theme.ts.
 const (
-	defaultPrimary   = "#0b6b4f"
+	defaultPrimary   = "#1e4fd8"
 	defaultSecondary = "#ffffff"
 )
 

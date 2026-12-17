@@ -36,6 +36,7 @@ type listing struct {
 		OldPrice      string `json:"old_price"`
 		SeveralPrices bool   `json:"several_prices"`
 		InStock       bool   `json:"in_stock"`
+		VariantID     string `json:"variant_id"`
 	}
 	Total, Pages int
 	Price        struct{ Min, Max string }
@@ -142,12 +143,12 @@ func TestSitemap(t *testing.T) {
 func TestListing(t *testing.T) {
 	s, token, category := openShop(t)
 	expect(t, post(t, s.router, listingPath, listingBody(fields{"category": 1})), 200, emptyCatalog)
-	sell(t, s, token, category, "10", fields{
+	tile := sell(t, s, token, category, "10", fields{
 		"name_ru": "Плитка", "name_tg": "Кошин", "unit": "m2", "min_quantity": "1.44", "quantity_step": "1.44",
 		"variants": []fields{{"price": "33.33", "old_price": "40"}},
 	})
-	const want = `{"products":[{"number":1,"name_ru":"Плитка","name_tg":"Кошин","unit":"m2","image":null,"price":"33.33","old_price":"40.00",` +
-		`"several_prices":false,"currency":"TJS","in_stock":true}],"total":1,"pages":1,"similar":false,"price":{"min":"33.33","max":"33.33"},"filters":[]}`
+	want := `{"products":[{"number":1,"name_ru":"Плитка","name_tg":"Кошин","unit":"m2","image":null,"price":"33.33","old_price":"40.00",` +
+		`"several_prices":false,"currency":"TJS","in_stock":true,"variant_id":"` + tile.Variants[0].ID + `","min_quantity":"1.44"}],"total":1,"pages":1,"similar":false,"price":{"min":"33.33","max":"33.33"},"filters":[]}`
 	expect(t, post(t, s.router, listingPath, listingBody(nil)), 200, want)
 	expect(t, post(t, s.router, listingPath, listingBody(fields{"category": 1, "attributes": []fields{}})), 200, want)
 }
@@ -232,6 +233,10 @@ func TestListingMatchesOneVariant(t *testing.T) {
 		p := getListing(t, s, c.query).Products[0]
 		if got := fmt.Sprintf("%s %t %t", p.Price, p.SeveralPrices, p.InStock); got != c.want {
 			t.Errorf("%s = %s, want %s", listingBody(c.query), got, c.want)
+		}
+		// Под фильтр подошёл один вариант, но выбрать всё равно должен покупатель.
+		if p.VariantID != "" {
+			t.Errorf("%s: variant %s chosen for the customer", listingBody(c.query), p.VariantID)
 		}
 	}
 

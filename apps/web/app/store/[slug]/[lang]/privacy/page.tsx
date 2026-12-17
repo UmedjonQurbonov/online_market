@@ -15,7 +15,13 @@ export default async function PrivacyPage(props: StoreParams) {
   const { store, lang, cart } = await loadStore(props);
   const t = privacyTexts[lang];
   return (
-    <StoreShell store={store} lang={lang} cart={cart} path="/privacy">
+    <StoreShell
+      store={store}
+      lang={lang}
+      cart={cart}
+      path="/privacy"
+      page={{ title: t.title, back: "" }}
+    >
       <h1>{t.title}</h1>
       <div className="text">
         {t.sections(store.name).map(({ title, text }) => (
@@ -26,8 +32,7 @@ export default async function PrivacyPage(props: StoreParams) {
         ))}
         <h2>{t.rightsTitle}</h2>
         <p>
-          {t.rights}{" "}
-          {store.phone && <a href={`tel:${store.phone}`}>{store.phone}</a>}
+          {t.rights} {store.phone && <a href={`tel:${store.phone}`}>{store.phone}</a>}
         </p>
       </div>
     </StoreShell>

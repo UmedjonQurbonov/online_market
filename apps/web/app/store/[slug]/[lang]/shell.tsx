@@ -1,11 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { CartLine } from "../../../../lib/cart";
-import { languageNames, type Lang } from "../../../../lib/i18n/lang";
+import type { Lang } from "../../../../lib/i18n/lang";
 import { storeTexts } from "../../../../lib/i18n/store";
 import { MAX_SEARCH } from "../../../../lib/listing-query";
+import { localText } from "../../../../lib/names";
 import type { PublicStore } from "../../../../lib/stores";
+import { Icon } from "../../../icons";
 import { Brand } from "../../brand";
+import { LanguageLinks } from "../../language-links";
 
 type Props = {
   store: PublicStore;
@@ -15,16 +18,30 @@ type Props = {
   path: string;
   /** Текст в поле поиска. */
   search?: string;
+  /**
+   * Внутренняя страница: на телефоне вместо названия магазина в шапке стоят
+   * заголовок и кнопка назад. Нет - это главная.
+   */
+  page?: {
+    title: string;
+    subtitle?: string;
+    /** Куда ведёт кнопка назад, без языка. */
+    back: string;
+    /** На телефоне поиск не нужен: покупатель занят заказом. */
+    noSearch?: boolean;
+  };
   children: ReactNode;
 };
 
 /** Шапка и подвал витрины. */
-export function StoreShell({ store, lang, cart, path, search, children }: Props) {
+export function StoreShell({ store, lang, cart, path, search, page, children }: Props) {
   const t = storeTexts[lang];
   const other = lang === "ru" ? "tg" : "ru";
-  const contacts = (
-    <Link href={`/${lang}/contacts`} prefetch={false}>
-      {t.contacts}
+  const address =
+    store.pickup && localText(store.pickup.address_ru, store.pickup.address_tg, lang);
+  const link = (to: string, text: string, className?: string) => (
+    <Link className={className} href={`/${lang}${to}`} prefetch={false}>
+      {text}
     </Link>
   );
   return (
@@ -34,24 +51,31 @@ export function StoreShell({ store, lang, cart, path, search, children }: Props)
           <strong>{t.preview}</strong> {t.previewText}
         </p>
       )}
-      <header>
+      <header className={page && (page.noSearch ? "inner no-search" : "inner")}>
+        {page && (
+          <div className="page-title">
+            <Link
+              className="icon-button"
+              aria-label={t.back}
+              href={`/${lang}${page.back}`}
+              prefetch={false}
+            >
+              <Icon name="back" size={22} />
+            </Link>
+            {/* Настоящий заголовок - h1 страницы, здесь он только виден. */}
+            <span className="titles" aria-hidden="true">
+              <b>{page.title}</b>
+              {page.subtitle && <small>{page.subtitle}</small>}
+            </span>
+          </div>
+        )}
         <Link className="store-name" href={`/${lang}`} prefetch={false}>
-          <Brand store={store} />
+          <Brand store={store} note={t.onlineStore} />
         </Link>
-        <nav>
-          <Link href={`/${lang}/catalog`} prefetch={false}>
-            {t.catalog}
-          </Link>
-          {contacts}
-          <Link href={`/${lang}/cart`} prefetch={false}>
-            {cart.length > 0 ? t.cartN(String(cart.length)) : t.cart}
-          </Link>
-          {/* Не Link: вместе с языком меняется <html lang>. */}
-          <a href={`/${other}${path}`} lang={other} hrefLang={other}>
-            {languageNames[other]}
-          </a>
-        </nav>
         <form className="search" role="search" action={`/${lang}/search`}>
+          <button aria-label={t.find}>
+            <Icon name="search" />
+          </button>
           <input
             key={search}
             type="search"
@@ -62,17 +86,47 @@ export function StoreShell({ store, lang, cart, path, search, children }: Props)
             aria-label={t.search}
             required
           />
-          <button>{t.find}</button>
         </form>
+        <nav>
+          {link("/catalog", t.catalog)}
+          {link("/contacts", t.contacts)}
+        </nav>
+        <LanguageLinks lang={lang} href={`/${other}${path}`} />
+        <Link className="icon-button cart-link" href={`/${lang}/cart`} prefetch={false}>
+          <Icon name="cart" size={22} />
+          <span className="hidden">
+            {cart.length > 0 ? t.cartN(String(cart.length)) : t.cart}
+          </span>
+          {cart.length > 0 && (
+            <span className="badge" aria-hidden="true">
+              {cart.length}
+            </span>
+          )}
+        </Link>
       </header>
       <main>{children}</main>
       <footer>
-        <span>{store.name}</span>
-        {store.phone && <a href={`tel:${store.phone}`}>{store.phone}</a>}
-        {contacts}
-        <Link href={`/${lang}/privacy`} prefetch={false}>
-          {t.privacy}
-        </Link>
+        <div className="about">
+          <strong className="heading">{t.storeNamed(store.name)}</strong>
+          {address && (
+            <span className="with-icon">
+              <Icon name="pin" />
+              {address}
+            </span>
+          )}
+          {store.phone && (
+            <a className="with-icon phone" href={`tel:${store.phone}`}>
+              <Icon name="phone" />
+              {store.phone}
+            </a>
+          )}
+        </div>
+        <nav>
+          {link("/catalog", t.catalog)}
+          {link("/contacts", t.contacts)}
+          {link("/privacy", t.privacy)}
+        </nav>
+        <small className="platform">{t.platform}</small>
       </footer>
     </>
   );
