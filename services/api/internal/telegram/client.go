@@ -20,7 +20,9 @@ const APIURL = "https://api.telegram.org"
 const (
 	callTimeout = 10 * time.Second
 	// pollTimeout - сколько Telegram держит запрос getUpdates, если сообщений нет.
-	pollTimeout = 30 * time.Second
+	// Дольше нельзя: некоторые сети молча теряют соединение после 10 секунд
+	// простоя, и бот не отвечал бы до конца ожидания.
+	pollTimeout = 5 * time.Second
 )
 
 // errNoResponse - ответа нет. Сообщение при этом могло дойти.

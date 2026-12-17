@@ -25,10 +25,11 @@ func (b *fakeBot) share(chat, owner int64, phone string) {
 	b.updates = append(b.updates, fmt.Sprintf(`{"contact":{"phone_number":"%s","user_id":%d},"chat":{"id":%d,"type":"private"},"from":{"id":%d}}`, phone, owner, chat, chat))
 }
 
-func (b *fakeBot) lastButtons() string {
+// allButtons - кнопки всех отправленных сообщений.
+func (b *fakeBot) allButtons() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.buttons[len(b.buttons)-1]
+	return strings.Join(b.buttons, "\n")
 }
 
 var sentCode = regexp.MustCompile(`\d{6} -`)
@@ -93,7 +94,7 @@ func TestTelegramCodes(t *testing.T) {
 	}
 	bot.write(1, "private", "/start login")
 	bot.wait(t, 1)
-	if got := bot.lastButtons(); !strings.Contains(got, `"request_contact":true`) {
+	if got := bot.allButtons(); !strings.Contains(got, `"request_contact":true`) {
 		t.Errorf("buttons = %s", got)
 	}
 
@@ -111,14 +112,16 @@ func TestTelegramCodes(t *testing.T) {
 	bot.share(1, 1, "992918123456")
 	sent := bot.wait(t, 2)
 	code := codeIn(t, sent[0], 1)
-	if got := bot.lastButtons(); !strings.Contains(got, `"copy_text":{"text":"`+code+`"}`) {
+	if got := bot.allButtons(); !strings.Contains(got, `"copy_text":{"text":"`+code+`"}`) {
 		t.Errorf("buttons = %s", got)
 	}
 	verify(code, 200)
 
-	// Без запроса подключение кода не присылает.
+	// Без запроса кода нет, бот ведёт на страницу входа.
 	bot.share(1, 1, "+992918123456")
-	bot.wait(t, 1)
+	if sent := bot.wait(t, 1); !strings.Contains(sent[0], "https://app.market.test/login") {
+		t.Errorf("answer = %q", sent)
+	}
 
 	request()
 	verify(codeIn(t, bot.wait(t, 1)[0], 1), 200)
@@ -167,13 +170,13 @@ func TestResendKeepsAttempts(t *testing.T) {
 	db, sms := testdb.New(t), &smsStub{}
 	codes := otp.NewService(db.App, otp.SMS(sms), "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 100, PerDay: 100})
 	const number = "+992918123456"
-	if err := codes.Resend(t.Context(), number); err != nil || sms.code != "" {
+	if sent, err := codes.Resend(t.Context(), number); err != nil || sent || sms.code != "" {
 		t.Fatalf("resend without request: %q, %v", sms.code, err)
 	}
 	router := NewRouter(Deps{DB: db.App, Stores: db.App, OTP: codes, InternalKey: testInternalKey})
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 204, "")
 	for range otp.MaxAttempts {
-		if err := codes.Resend(t.Context(), number); err != nil {
+		if _, err := codes.Resend(t.Context(), number); err != nil {
 			t.Fatal(err)
 		}
 		if err := codes.Reject(t.Context(), number); err != nil {
@@ -181,7 +184,7 @@ func TestResendKeepsAttempts(t *testing.T) {
 		}
 	}
 	last := sms.code
-	if err := codes.Resend(t.Context(), number); err != nil || sms.code != last {
+	if sent, err := codes.Resend(t.Context(), number); err != nil || sent || sms.code != last {
 		t.Errorf("resend after last attempt: %v", err)
 	}
 	if err := codes.Verify(t.Context(), number, last); err != otp.ErrInvalidCode {

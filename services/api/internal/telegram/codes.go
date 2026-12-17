@@ -16,7 +16,7 @@ import (
 
 // Codes повторяет отправку кода, который запросили до подключения номера.
 type Codes interface {
-	Resend(ctx context.Context, phone string) error
+	Resend(ctx context.Context, phone string) (sent bool, err error)
 }
 
 // EnableCodes включает коды входа: бот начинает просить номер телефона.
@@ -86,10 +86,15 @@ func (s *Service) acceptContact(ctx context.Context, chatID, senderID int64, sha
 	if err != nil {
 		return fmt.Errorf("save telegram phone: %w", err)
 	}
-	s.answer(ctx, chatID, phoneSaved, removeKeyboard())
-	if err := s.codes.Resend(ctx, number); err != nil {
+	sent, err := s.codes.Resend(ctx, number)
+	if err != nil {
 		slog.Warn("telegram: resend code", "error", err) // номер подключён, код можно запросить снова
 	}
+	answer := fmt.Sprintf(phoneSaved, s.adminURL+"/login")
+	if sent && err == nil {
+		answer = phoneSavedCodeSent
+	}
+	s.answer(ctx, chatID, answer, removeKeyboard())
 	return nil
 }
 

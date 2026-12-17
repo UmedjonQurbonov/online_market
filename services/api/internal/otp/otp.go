@@ -117,11 +117,12 @@ func (s *Service) Send(ctx context.Context, phone string, network netip.Prefix, 
 
 // Resend отправляет новый код вместо действующего, если его запрашивали. Нужен
 // каналу, который узнал адрес человека уже после запроса (ADR-014). В лимиты не
-// входит: запрос уже учтён, а попытки ввода не обнуляются.
-func (s *Service) Resend(ctx context.Context, phone string) error {
+// входит: запрос уже учтён, а попытки ввода не обнуляются. Возвращает false,
+// если действующего кода нет.
+func (s *Service) Resend(ctx context.Context, phone string) (bool, error) {
 	code, err := newCode()
 	if err != nil {
-		return err
+		return false, err
 	}
 	var replaced int64
 	err = s.store.WithPlatformTx(ctx, func(q *queries.Queries) (err error) {
@@ -131,12 +132,12 @@ func (s *Service) Resend(ctx context.Context, phone string) error {
 		return err
 	})
 	if err != nil {
-		return fmt.Errorf("replace otp: %w", err)
+		return false, fmt.Errorf("replace otp: %w", err)
 	}
 	if replaced == 0 {
-		return nil
+		return false, nil
 	}
-	return s.deliver(ctx, phone, code, Russian)
+	return true, s.deliver(ctx, phone, code, Russian)
 }
 
 func newCode() (string, error) {
