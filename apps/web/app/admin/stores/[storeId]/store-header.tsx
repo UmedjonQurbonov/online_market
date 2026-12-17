@@ -4,7 +4,7 @@ import { canSeeOrders, canSeeStats, type MyStore } from "../../../../lib/my-stor
 
 type Props = {
   store: MyStore;
-  section: "overview" | "settings" | "categories" | "products" | "orders";
+  section: "overview" | "settings" | "categories" | "products" | "orders" | "customers";
 };
 
 /** Название магазина и его разделы. */
@@ -52,6 +52,14 @@ export async function StoreHeader({ store, section }: Props) {
             aria-current={current("orders")}
           >
             {t.orders}
+          </Link>
+        )}
+        {canSeeOrders(store) && (
+          <Link
+            href={`/stores/${store.id}/customers`}
+            aria-current={current("customers")}
+          >
+            {t.customers}
           </Link>
         )}
       </nav>

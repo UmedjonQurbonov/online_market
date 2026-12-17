@@ -113,6 +113,7 @@ func NewRouter(d Deps) http.Handler {
 			r.Get(orders, inStore(d.StoreAdmin, store.ManageOrders, handleListOrders(d.Orders)))
 			r.Get(orders+"/{orderId}", inStore(d.StoreAdmin, store.ManageOrders, handleGetOrder(d.Orders)))
 			r.Post(orders+"/{orderId}/status", inStore(d.StoreAdmin, store.ManageOrders, handleSetOrderStatus(d.Orders)))
+			r.Get("/admin/stores/{storeId}/customers", inStore(d.StoreAdmin, store.ManageOrders, handleListCustomers(d.Orders)))
 
 			const telegram = "/admin/stores/{storeId}/telegram"
 			r.Get(telegram, inStore(d.StoreAdmin, store.ManageOrders, handleGetTelegram(d.Telegram)))

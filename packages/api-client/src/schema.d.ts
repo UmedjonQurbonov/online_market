@@ -696,6 +696,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/stores/{storeId}/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        /** Страница покупателей, сначала с новыми заказами */
+        get: operations["listCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/stores/{storeId}/orders": {
         parameters: {
             query?: never;
@@ -1479,6 +1498,31 @@ export interface components {
         };
         /** @enum {string} */
         OrderStatus: "new" | "confirmed" | "ready" | "completed" | "cancelled";
+        CustomerList: {
+            customers: components["schemas"]["Customer"][];
+            next_cursor: string | null;
+        };
+        /** @description Все заказы с одного номера телефона в этом магазине */
+        Customer: {
+            /** @example +992900000001 */
+            phone: string;
+            /** @description Из последнего заказа */
+            name: string;
+            orders: number;
+            completed_orders: number;
+            /**
+             * @description Сумма выполненных заказов
+             * @example 150.00
+             */
+            total: string;
+            /** @enum {string} */
+            currency: "TJS";
+            /** Format: uuid */
+            last_order_id: string;
+            last_order_number: number;
+            /** Format: date-time */
+            last_order_at: string;
+        };
         OrderList: {
             orders: components["schemas"]["OrderSummary"][];
             next_cursor: string | null;
@@ -4713,6 +4757,70 @@ export interface operations {
                 };
             };
             /** @description Другой период (invalid_request) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет либо пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCustomers: {
+        parameters: {
+            query?: {
+                /** @description Часть телефона в любой записи или часть имени */
+                q?: string;
+                /** @description next_cursor предыдущей страницы */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description До 50 покупателей */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerList"];
+                };
+            };
+            /** @description invalid_request */
             400: {
                 headers: {
                     [name: string]: unknown;

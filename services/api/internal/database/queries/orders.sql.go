@@ -287,6 +287,80 @@ func (q *Queries) GetOrderStore(ctx context.Context, slug string) (string, error
 	return name, err
 }
 
+const listCustomers = `-- name: ListCustomers :many
+SELECT c.customer_phone, o.customer_name, c.orders, c.completed_orders, c.completed_minor, o.currency_code,
+       o.id AS last_order_id, o.number AS last_number, o.created_at AS last_order_at
+FROM (
+    SELECT customer_phone, max(number)::bigint AS last_number, count(*) AS orders,
+           count(*) FILTER (WHERE status = 'completed') AS completed_orders,
+           coalesce(sum(total_minor) FILTER (WHERE status = 'completed'), 0)::bigint AS completed_minor
+    FROM orders
+    WHERE tenant_id = current_tenant_id() AND ($1::text = '' OR strpos(customer_phone, $1) > 0)
+    GROUP BY customer_phone
+) c
+JOIN orders o ON o.tenant_id = current_tenant_id() AND o.number = c.last_number
+WHERE ($2::text = '' OR strpos(public.search_letters(o.customer_name), public.search_letters($2)) > 0)
+  AND ($3::bigint IS NULL OR c.last_number < $3)
+ORDER BY c.last_number DESC
+LIMIT $4
+`
+
+type ListCustomersParams struct {
+	Phone   string
+	Name    string
+	Cursor  pgtype.Int8
+	MaxRows int32
+}
+
+type ListCustomersRow struct {
+	CustomerPhone   string
+	CustomerName    string
+	Orders          int64
+	CompletedOrders int64
+	CompletedMinor  int64
+	CurrencyCode    string
+	LastOrderID     pgtype.UUID
+	LastNumber      int64
+	LastOrderAt     pgtype.Timestamptz
+}
+
+// Покупатель - это номер телефона в одном магазине, отдельной таблицы нет
+// (ADR-012). Сначала те, кто заказывал последним. Пустой поиск не действует.
+func (q *Queries) ListCustomers(ctx context.Context, arg ListCustomersParams) ([]ListCustomersRow, error) {
+	rows, err := q.db.Query(ctx, listCustomers,
+		arg.Phone,
+		arg.Name,
+		arg.Cursor,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCustomersRow
+	for rows.Next() {
+		var i ListCustomersRow
+		if err := rows.Scan(
+			&i.CustomerPhone,
+			&i.CustomerName,
+			&i.Orders,
+			&i.CompletedOrders,
+			&i.CompletedMinor,
+			&i.CurrencyCode,
+			&i.LastOrderID,
+			&i.LastNumber,
+			&i.LastOrderAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrderHistory = `-- name: ListOrderHistory :many
 SELECT h.old_status, h.new_status, h.reason, h.created_at, i.external_id AS user_phone
 FROM order_status_history h

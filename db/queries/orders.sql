@@ -162,3 +162,22 @@ WHERE tenant_id = current_tenant_id() AND order_id = @order_id;
 
 -- name: ProductHasOrders :one
 SELECT EXISTS (SELECT FROM order_lines WHERE tenant_id = current_tenant_id() AND product_id = @product_id);
+
+-- name: ListCustomers :many
+-- Покупатель - это номер телефона в одном магазине, отдельной таблицы нет
+-- (ADR-012). Сначала те, кто заказывал последним. Пустой поиск не действует.
+SELECT c.customer_phone, o.customer_name, c.orders, c.completed_orders, c.completed_minor, o.currency_code,
+       o.id AS last_order_id, o.number AS last_number, o.created_at AS last_order_at
+FROM (
+    SELECT customer_phone, max(number)::bigint AS last_number, count(*) AS orders,
+           count(*) FILTER (WHERE status = 'completed') AS completed_orders,
+           coalesce(sum(total_minor) FILTER (WHERE status = 'completed'), 0)::bigint AS completed_minor
+    FROM orders
+    WHERE tenant_id = current_tenant_id() AND (@phone::text = '' OR strpos(customer_phone, @phone) > 0)
+    GROUP BY customer_phone
+) c
+JOIN orders o ON o.tenant_id = current_tenant_id() AND o.number = c.last_number
+WHERE (@name::text = '' OR strpos(public.search_letters(o.customer_name), public.search_letters(@name)) > 0)
+  AND (sqlc.narg('cursor')::bigint IS NULL OR c.last_number < sqlc.narg('cursor'))
+ORDER BY c.last_number DESC
+LIMIT @max_rows;

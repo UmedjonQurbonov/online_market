@@ -240,6 +240,13 @@ export const tg: Messages = {
   orderN: (n) => `Фармоиши №${n}`,
   noOrders: "Ҳоло фармоиш нест.",
   searchOrders: "Рақами фармоиш ё телефон",
+  customers: "Мизоҷон",
+  noCustomers: "Мизоҷон баъд аз фармоишҳои аввал дар ин ҷо пайдо мешаванд.",
+  searchCustomers: "Телефон ё ном",
+  customerOrders: (count, completed) =>
+    `фармоишҳо: ${count}, иҷрошуда: ${completed}`,
+  lastOrder: "фармоиши охирин",
+  customersHint: "Маблағ танҳо аз фармоишҳои иҷрошуда ҳисоб мешавад.",
   qr: "Рамзи QR",
   qrStoreHint: "Рамз саҳифаи асосии мағозаро мекушояд.",
   qrProductHint:

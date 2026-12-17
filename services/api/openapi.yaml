@@ -2350,6 +2350,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/customers:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCustomers
+      summary: Страница покупателей, сначала с новыми заказами
+      security:
+        - internalKey: []
+          session: []
+      parameters:
+        - name: q
+          in: query
+          description: Часть телефона в любой записи или часть имени
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: next_cursor предыдущей страницы
+          schema:
+            type: string
+      responses:
+        "200":
+          description: До 50 покупателей
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerList"
+        "400":
+          description: invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Роли это не разрешено (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Магазина нет либо пользователь в нём не состоит (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/stores/{storeId}/orders:
     parameters:
       - name: storeId
@@ -3949,6 +4006,49 @@ components:
     OrderStatus:
       type: string
       enum: [new, confirmed, ready, completed, cancelled]
+    CustomerList:
+      type: object
+      additionalProperties: false
+      required: [customers, next_cursor]
+      properties:
+        customers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Customer"
+        next_cursor:
+          type: string
+          nullable: true
+    Customer:
+      type: object
+      additionalProperties: false
+      description: Все заказы с одного номера телефона в этом магазине
+      required: [phone, name, orders, completed_orders, total, currency, last_order_id, last_order_number, last_order_at]
+      properties:
+        phone:
+          type: string
+          example: "+992900000001"
+        name:
+          type: string
+          description: Из последнего заказа
+        orders:
+          type: integer
+        completed_orders:
+          type: integer
+        total:
+          type: string
+          description: Сумма выполненных заказов
+          example: "150.00"
+        currency:
+          type: string
+          enum: [TJS]
+        last_order_id:
+          type: string
+          format: uuid
+        last_order_number:
+          type: integer
+        last_order_at:
+          type: string
+          format: date-time
     OrderList:
       type: object
       additionalProperties: false

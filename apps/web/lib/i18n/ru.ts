@@ -235,6 +235,13 @@ export const ru = {
   orderN: (n: number) => `Заказ №${n}`,
   noOrders: "Заказов пока нет.",
   searchOrders: "Номер заказа или телефон",
+  customers: "Клиенты",
+  noCustomers: "Клиенты появятся здесь после первых заказов.",
+  searchCustomers: "Телефон или имя",
+  customerOrders: (count: number, completed: number) =>
+    `заказов: ${count}, выполнено: ${completed}`,
+  lastOrder: "последний заказ",
+  customersHint: "Сумма - только по выполненным заказам.",
   qr: "QR-код",
   qrStoreHint: "Код открывает главную страницу магазина.",
   qrProductHint:

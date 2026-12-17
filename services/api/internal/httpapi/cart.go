@@ -34,6 +34,7 @@ type Orders interface {
 	List(ctx context.Context, storeID pgtype.UUID, filter order.Filter) (orders []order.Summary, more bool, err error)
 	Get(ctx context.Context, storeID, id pgtype.UUID) (order.Order, error)
 	SetStatus(ctx context.Context, userID, storeID, id pgtype.UUID, from, to order.Status, reason string) (order.Order, error)
+	Customers(ctx context.Context, storeID pgtype.UUID, filter order.CustomerFilter) (customers []order.Customer, more bool, err error)
 	Overview(ctx context.Context, storeID pgtype.UUID, days int) (order.Overview, error)
 }
 
