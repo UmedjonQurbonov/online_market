@@ -18,6 +18,7 @@ type Action string
 const (
 	UserLogin      Action = "user.login"
 	UserLogout     Action = "user.logout"
+	PasswordSet    Action = "user.password_set"
 	PlatformLogin  Action = "platform.login"
 	PlatformLogout Action = "platform.logout"
 	StoreCreate    Action = "store.create"

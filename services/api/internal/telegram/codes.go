@@ -90,7 +90,7 @@ func (s *Service) acceptContact(ctx context.Context, chatID, senderID int64, sha
 	if err != nil {
 		slog.Warn("telegram: resend code", "error", err) // номер подключён, код можно запросить снова
 	}
-	answer := fmt.Sprintf(phoneSaved, s.adminURL+"/login")
+	answer := fmt.Sprintf(phoneSaved, s.adminURL+"/login/password")
 	if sent && err == nil {
 		answer = phoneSavedCodeSent
 	}

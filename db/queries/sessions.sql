@@ -34,6 +34,9 @@ UPDATE sessions SET last_seen_at = now() WHERE token_hash = @token_hash;
 -- name: DeleteSession :one
 DELETE FROM sessions WHERE token_hash = @token_hash AND kind = @kind RETURNING user_id;
 
+-- name: DeleteUserSessions :exec
+DELETE FROM sessions WHERE user_id = @user_id AND kind = @kind;
+
 -- name: DeleteInactiveSessions :exec
 DELETE FROM sessions
 WHERE kind = @kind AND (expires_at <= now() OR last_seen_at <= now() - @idle::interval);

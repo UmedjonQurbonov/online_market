@@ -71,8 +71,14 @@ type New struct {
 }
 
 // Create создаёт сессию владельцу номера, а при первом входе и пользователя.
-// Вызывается только после проверки кода.
+// Вызывается только после проверки кода или пароля.
 func (s *Service) Create(ctx context.Context, phone string) (New, error) {
+	return s.CreateWith(ctx, phone, func(*queries.Queries, pgtype.UUID) error { return nil })
+}
+
+// CreateWith сначала выполняет before в той же транзакции. Номер в это время
+// заблокирован: другой вход с него ждёт. Ошибка before отменяет всё.
+func (s *Service) CreateWith(ctx context.Context, phone string, before func(q *queries.Queries, userID pgtype.UUID) error) (New, error) {
 	raw := make([]byte, tokenBytes)
 	rand.Read(raw) // не возвращает ошибку: при сбое программа завершается
 	created := New{Token: base64.RawURLEncoding.EncodeToString(raw)}
@@ -80,6 +86,9 @@ func (s *Service) Create(ctx context.Context, phone string) (New, error) {
 	err := s.store.WithPlatformTx(ctx, func(q *queries.Queries) error {
 		userID, err := findOrCreateUser(ctx, q, phone)
 		if err != nil {
+			return err
+		}
+		if err := before(q, userID); err != nil {
 			return err
 		}
 		expiresAt, err := q.CreateSession(ctx, queries.CreateSessionParams{
@@ -95,6 +104,14 @@ func (s *Service) Create(ctx context.Context, phone string) (New, error) {
 		return New{}, err
 	}
 	return created, nil
+}
+
+// DeleteAll завершает все сессии пользователя этого вида.
+func (s *Service) DeleteAll(ctx context.Context, q *queries.Queries, userID pgtype.UUID) error {
+	if err := q.DeleteUserSessions(ctx, queries.DeleteUserSessionsParams{UserID: userID, Kind: s.kind.name}); err != nil {
+		return fmt.Errorf("delete user sessions: %w", err)
+	}
+	return nil
 }
 
 // DeleteInactive удаляет сессии всех видов, которые уже не действуют.

@@ -607,11 +607,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /auth/otp/verify:
+  /auth/login:
     post:
-      operationId: verifyOtp
-      summary: Проверить код входа
-      description: Верный код принимается один раз. При первом входе создаётся пользователь.
+      operationId: logIn
+      summary: Войти по номеру и паролю
+      description: Нужен заголовок X-Client-IP. Ответ не уточняет, есть ли такой номер и создан ли пароль.
       security:
         - internalKey: []
       requestBody:
@@ -619,18 +619,66 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/VerifyOtpRequest"
+              $ref: "#/components/schemas/LoginRequest"
       responses:
         "200":
-          description: Код верный, сессия создана
+          description: Сессия создана
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/NewSession"
         "400":
           description: >-
-            invalid_code (неверный, истёкший или использованный код, исчерпаны
-            попытки), invalid_phone, unsupported_country или invalid_request
+            invalid_credentials, invalid_phone, unsupported_country или invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "429":
+          description: Слишком много неудачных попыток (too_many_requests)
+          headers:
+            Retry-After:
+              description: Через сколько секунд можно повторить
+              required: true
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/password:
+    post:
+      operationId: setPassword
+      summary: Создать или сменить пароль
+      description: Код подтверждает номер и принимается один раз. При первом входе создаётся пользователь. Прежние сессии завершаются.
+      security:
+        - internalKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPasswordRequest"
+      responses:
+        "200":
+          description: Сессия создана
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewSession"
+        "400":
+          description: >-
+            weak_password (код при этом не тратится), invalid_code (неверный, истёкший или
+            использованный код, исчерпаны попытки), invalid_phone, unsupported_country или invalid_request
           content:
             application/json:
               schema:
@@ -2823,6 +2871,8 @@ components:
             - consent_required
             - invalid_reason
             - link_expired
+            - invalid_credentials
+            - weak_password
             - telegram_unavailable
         attribute_id:
           type: string
@@ -3772,16 +3822,28 @@ components:
           type: string
           enum: [ru, tg]
           description: Язык SMS, по умолчанию ru. В WhatsApp код всегда приходит на русском
-    VerifyOtpRequest:
+    LoginRequest:
       type: object
       additionalProperties: false
-      required: [phone, code]
+      required: [phone, password]
+      properties:
+        phone:
+          type: string
+        password:
+          type: string
+    SetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, code, password]
       properties:
         phone:
           type: string
         code:
           type: string
-          description: 6 цифр из SMS или WhatsApp
+          description: 6 цифр из SMS, WhatsApp или Telegram
+        password:
+          type: string
+          description: От 8 до 128 знаков, не из самых частых и без номера телефона
     PlatformLoginRequest:
       type: object
       additionalProperties: false

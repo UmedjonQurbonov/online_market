@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/account"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/database/queries"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
@@ -69,9 +70,10 @@ func ReleaseReservations(ctx context.Context, db Database) {
 // DeleteOldRecords удаляет записи, срок хранения которых истёк.
 func DeleteOldRecords(ctx context.Context, db Database) {
 	for name, remove := range map[string]func(q *queries.Queries) error{
-		"login codes": func(q *queries.Queries) error { return otp.DeleteExpired(ctx, q) },
-		"sessions":    func(q *queries.Queries) error { return session.DeleteInactive(ctx, q) },
-		"audit log":   func(q *queries.Queries) error { _, err := q.DeleteOldAudit(ctx); return err },
+		"login codes":    func(q *queries.Queries) error { return otp.DeleteExpired(ctx, q) },
+		"login attempts": func(q *queries.Queries) error { return account.DeleteOldAttempts(ctx, q) },
+		"sessions":       func(q *queries.Queries) error { return session.DeleteInactive(ctx, q) },
+		"audit log":      func(q *queries.Queries) error { _, err := q.DeleteOldAudit(ctx); return err },
 	} {
 		report(ctx, name, db.WithPlatformTx(ctx, remove))
 	}

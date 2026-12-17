@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/account"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/catalog"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/cleanup"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/config"
@@ -139,13 +140,15 @@ func run() error {
 	background.Go(func() { cleanup.Run(ctx, db) })
 	background.Go(func() { notices.Run(ctx) })
 
+	sessions := session.NewService(db, session.User)
 	server := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpapi.NewRouter(httpapi.Deps{
 			DB:          db,
 			Stores:      db,
 			OTP:         codes,
-			Sessions:    session.NewService(db, session.User),
+			Accounts:    account.NewService(db, codes, sessions),
+			Sessions:    sessions,
 			StoreAdmin:  store.NewService(db),
 			Catalog:     catalog.NewService(db, catalog.WithImageFiles(images)),
 			Stock:       stock.NewService(db),

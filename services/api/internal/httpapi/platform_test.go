@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/account"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/platform"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
@@ -50,8 +51,9 @@ func newOffice(t *testing.T) *office {
 func (o *office) routerFor(admins map[string]totp.Key) http.Handler {
 	app := o.db.App
 	codes := otp.NewService(app, otp.SMS(o.sms), "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 100, PerDay: 100})
+	sessions := session.NewService(app, session.User)
 	return NewRouter(Deps{
-		DB: app, OTP: codes, Sessions: session.NewService(app, session.User), InternalKey: testInternalKey,
+		DB: app, OTP: codes, Accounts: account.NewService(app, codes, sessions), Sessions: sessions, InternalKey: testInternalKey,
 		Platform: platform.NewService(admins, codes, session.NewService(app, session.Platform), app),
 	})
 }
@@ -191,7 +193,7 @@ func TestParallelAppCode(t *testing.T) {
 func TestSessionKindsAreSeparate(t *testing.T) {
 	o := newOffice(t)
 	platformToken := tokenOf(t, o.login(t, adminPhone, o.askCode(t, adminPhone), o.appCode(0))).Token
-	userToken := tokenOf(t, post(t, o.router, "/auth/otp/verify", `{"phone":"`+adminPhone+`","code":"`+o.askCode(t, adminPhone)+`"}`)).Token
+	userToken := tokenOf(t, post(t, o.router, "/auth/password", `{"phone":"`+adminPhone+`","code":"`+o.askCode(t, adminPhone)+`","password":"три слона"}`)).Token
 
 	expect(t, authorized(t, o.router, http.MethodGet, "/platform/session", userToken, ""), 401, unauthenticated)
 	expect(t, authorized(t, o.router, http.MethodDelete, "/platform/session", userToken, session.CSRFToken(userToken)), 401, unauthenticated)

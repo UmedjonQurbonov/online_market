@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/account"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/phone"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
@@ -18,10 +19,15 @@ import (
 
 const maxAuthBody = 1 << 10
 
-// OTP выдаёт и проверяет коды входа.
+// OTP выдаёт коды, которые подтверждают номер.
 type OTP interface {
 	Send(ctx context.Context, phone string, network netip.Prefix, lang otp.Lang) error
-	Verify(ctx context.Context, phone, code string) error
+}
+
+// Accounts - вход по номеру и паролю.
+type Accounts interface {
+	Login(ctx context.Context, phone, password string, network netip.Prefix) (session.New, error)
+	SetPassword(ctx context.Context, phone, code, password string) (session.New, error)
 }
 
 type sendOTPRequest struct {
@@ -29,9 +35,15 @@ type sendOTPRequest struct {
 	Lang  otp.Lang `json:"lang"`
 }
 
-type verifyOTPRequest struct {
-	Phone string `json:"phone"`
-	Code  string `json:"code"`
+type loginRequest struct {
+	Phone    string `json:"phone"`
+	Password string `json:"password"`
+}
+
+type setPasswordRequest struct {
+	Phone    string `json:"phone"`
+	Code     string `json:"code"`
+	Password string `json:"password"`
 }
 
 // handleSendOTP отправляет код. Ответ не зависит от того, зарегистрирован ли номер.
@@ -62,8 +74,7 @@ func handleSendOTP(codes OTP) http.HandlerFunc {
 		case err == nil:
 			w.WriteHeader(http.StatusNoContent)
 		case errors.As(err, &limit):
-			w.Header().Set("Retry-After", strconv.FormatInt(int64(limit.RetryAfter/time.Second), 10))
-			writeError(w, http.StatusTooManyRequests, codeTooManyRequests)
+			writeRetryAfter(w, limit.RetryAfter)
 		case errors.Is(err, otp.ErrNotSent), errors.Is(err, otp.ErrPlatformLimit):
 			slog.Error("send otp", "error", err)
 			writeError(w, http.StatusServiceUnavailable, codeSMSUnavailable)
@@ -79,11 +90,11 @@ type newSessionResponse struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
-// handleVerifyOTP проверяет код и создаёт сессию. Токен получает только сервер
+// handleLogin проверяет пароль и создаёт сессию. Токен получает только сервер
 // Next.js, он сохраняет его в cookie браузера.
-func handleVerifyOTP(codes OTP, sessions Sessions) http.HandlerFunc {
+func handleLogin(accounts Accounts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var body verifyOTPRequest
+		var body loginRequest
 		if !readJSON(w, r, maxAuthBody, &body) {
 			return
 		}
@@ -91,24 +102,53 @@ func handleVerifyOTP(codes OTP, sessions Sessions) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		err := codes.Verify(r.Context(), number, body.Code)
-		if errors.Is(err, otp.ErrInvalidCode) {
-			writeError(w, http.StatusBadRequest, codeInvalidCode)
-			return
+		var created session.New
+		network, err := clientNetwork(r)
+		if err == nil {
+			created, err = accounts.Login(r.Context(), number, body.Password, network)
 		}
-		if err != nil {
-			slog.Error("verify otp", "error", err)
-			writeError(w, http.StatusInternalServerError, codeInternal)
-			return
-		}
-		created, err := sessions.Create(r.Context(), number)
-		if err != nil {
-			slog.Error("create session", "error", err)
-			writeError(w, http.StatusInternalServerError, codeInternal)
-			return
-		}
-		writeNewSession(w, created)
+		writeLoginResult(w, created, err)
 	}
+}
+
+// handleSetPassword подтверждает номер кодом, сохраняет пароль и создаёт сессию.
+func handleSetPassword(accounts Accounts) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body setPasswordRequest
+		if !readJSON(w, r, maxAuthBody, &body) {
+			return
+		}
+		number, ok := readPhone(w, body.Phone)
+		if !ok {
+			return
+		}
+		created, err := accounts.SetPassword(r.Context(), number, body.Code, body.Password)
+		writeLoginResult(w, created, err)
+	}
+}
+
+func writeLoginResult(w http.ResponseWriter, created session.New, err error) {
+	var limit *account.LimitError
+	switch {
+	case err == nil:
+		writeNewSession(w, created)
+	case errors.As(err, &limit):
+		writeRetryAfter(w, limit.RetryAfter)
+	case errors.Is(err, account.ErrInvalidCredentials):
+		writeError(w, http.StatusBadRequest, codeInvalidCredentials)
+	case errors.Is(err, account.ErrWeakPassword):
+		writeError(w, http.StatusBadRequest, codeWeakPassword)
+	case errors.Is(err, otp.ErrInvalidCode):
+		writeError(w, http.StatusBadRequest, codeInvalidCode)
+	default:
+		slog.Error("log in", "error", err)
+		writeError(w, http.StatusInternalServerError, codeInternal)
+	}
+}
+
+func writeRetryAfter(w http.ResponseWriter, after time.Duration) {
+	w.Header().Set("Retry-After", strconv.FormatInt(int64(after/time.Second), 10))
+	writeError(w, http.StatusTooManyRequests, codeTooManyRequests)
 }
 
 func writeNewSession(w http.ResponseWriter, created session.New) {

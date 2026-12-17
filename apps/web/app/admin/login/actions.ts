@@ -1,7 +1,17 @@
 "use server";
 
-import { logIn, type LoginState } from "../../../lib/login";
+import {
+  confirmPhone,
+  logInWithPassword,
+  type LoginState,
+  type PasswordLoginState,
+} from "../../../lib/login";
 
-export async function login(_previous: LoginState, form: FormData) {
-  return logIn("user", form);
+export async function login(_previous: PasswordLoginState, form: FormData) {
+  return logInWithPassword(form);
+}
+
+/** Первый вход или новый пароль: номер подтверждает код. */
+export async function createPassword(_previous: LoginState, form: FormData) {
+  return confirmPhone("user", form);
 }

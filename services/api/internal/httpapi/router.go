@@ -26,7 +26,8 @@ type Deps struct {
 	DB          Database
 	Stores      StoreFinder
 	OTP         OTP
-	Sessions    Sessions
+	Accounts    Accounts
+	Sessions    ActiveSessions
 	StoreAdmin  StoreAdmin
 	Catalog     Catalog
 	Stock       Stock
@@ -59,7 +60,8 @@ func NewRouter(d Deps) http.Handler {
 		r.Get("/files/stores/{storeId}/logo/{imageId}/{file}", handleFile(d.Files, logoFile))
 		r.Post("/auth/otp", handleSendOTP(d.OTP))
 		r.Get("/auth/telegram", handleLoginBot(d.Telegram))
-		r.Post("/auth/otp/verify", handleVerifyOTP(d.OTP, d.Sessions))
+		r.Post("/auth/login", handleLogin(d.Accounts))
+		r.Post("/auth/password", handleSetPassword(d.Accounts))
 		r.Post("/platform/login", handlePlatformLogin(d.Platform))
 
 		r.Group(func(r chi.Router) {
@@ -242,6 +244,8 @@ const (
 	codeOrderChanged         = "order_changed"
 	codeLinkExpired          = "link_expired"
 	codeNotEnoughStock       = "not_enough_stock"
+	codeInvalidCredentials   = "invalid_credentials"
+	codeWeakPassword         = "weak_password"
 	codeTelegramUnavailable  = "telegram_unavailable"
 )
 

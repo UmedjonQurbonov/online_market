@@ -72,6 +72,13 @@ type Category struct {
 	Number    int32
 }
 
+type LoginAttempt struct {
+	ID        int64
+	Phone     string
+	IpNetwork netip.Prefix
+	CreatedAt pgtype.Timestamptz
+}
+
 type Order struct {
 	ID             pgtype.UUID
 	TenantID       pgtype.UUID
@@ -333,4 +340,10 @@ type TelegramToken struct {
 type User struct {
 	ID        pgtype.UUID
 	CreatedAt pgtype.Timestamptz
+}
+
+type UserPassword struct {
+	UserID    pgtype.UUID
+	Hash      string
+	UpdatedAt pgtype.Timestamptz
 }

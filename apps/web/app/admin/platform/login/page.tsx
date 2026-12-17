@@ -5,7 +5,7 @@ import { getMessages } from "../../../../lib/language";
 import { getSession } from "../../../../lib/session";
 import { Icon } from "../../../icons";
 import { LanguageSwitch } from "../../language-switch";
-import { LoginForm } from "../../login/form";
+import { CodeForm } from "../../login/code-form";
 import { platformLogin } from "../actions";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,11 +30,11 @@ export default async function PlatformLoginPage() {
       </div>
       <section className="panel">
         <h1>{t.platformLoginTitle}</h1>
-        <LoginForm
+        <CodeForm
           login={platformLogin}
           page="/platform/login"
           channel={await codeChannel()}
-          withAppCode
+          also="app"
         />
       </section>
     </main>

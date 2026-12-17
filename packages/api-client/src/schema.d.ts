@@ -252,7 +252,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/otp/verify": {
+    "/auth/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -262,10 +262,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Проверить код входа
-         * @description Верный код принимается один раз. При первом входе создаётся пользователь.
+         * Войти по номеру и паролю
+         * @description Нужен заголовок X-Client-IP. Ответ не уточняет, есть ли такой номер и создан ли пароль.
          */
-        post: operations["verifyOtp"];
+        post: operations["logIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Создать или сменить пароль
+         * @description Код подтверждает номер и принимается один раз. При первом входе создаётся пользователь. Прежние сессии завершаются.
+         */
+        post: operations["setPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -844,7 +864,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "store_not_ready" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "product_in_orders" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms" | "invalid_color" | "invalid_cart" | "invalid_comment" | "invalid_address" | "consent_required" | "invalid_reason" | "link_expired" | "telegram_unavailable";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "store_not_ready" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "product_in_orders" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms" | "invalid_color" | "invalid_cart" | "invalid_comment" | "invalid_address" | "consent_required" | "invalid_reason" | "link_expired" | "invalid_credentials" | "weak_password" | "telegram_unavailable";
             /**
              * Format: uuid
              * @description Атрибут с неверным значением, только у invalid_value и value_required
@@ -1376,10 +1396,16 @@ export interface components {
              */
             lang?: "ru" | "tg";
         };
-        VerifyOtpRequest: {
+        LoginRequest: {
             phone: string;
-            /** @description 6 цифр из SMS или WhatsApp */
+            password: string;
+        };
+        SetPasswordRequest: {
+            phone: string;
+            /** @description 6 цифр из SMS, WhatsApp или Telegram */
             code: string;
+            /** @description От 8 до 128 знаков, не из самых частых и без номера телефона */
+            password: string;
         };
         PlatformLoginRequest: {
             phone: string;
@@ -2612,7 +2638,7 @@ export interface operations {
             };
         };
     };
-    verifyOtp: {
+    logIn: {
         parameters: {
             query?: never;
             header?: never;
@@ -2621,11 +2647,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VerifyOtpRequest"];
+                "application/json": components["schemas"]["LoginRequest"];
             };
         };
         responses: {
-            /** @description Код верный, сессия создана */
+            /** @description Сессия создана */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2634,7 +2660,61 @@ export interface operations {
                     "application/json": components["schemas"]["NewSession"];
                 };
             };
-            /** @description invalid_code (неверный, истёкший или использованный код, исчерпаны попытки), invalid_phone, unsupported_country или invalid_request */
+            /** @description invalid_credentials, invalid_phone, unsupported_country или invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Слишком много неудачных попыток (too_many_requests) */
+            429: {
+                headers: {
+                    /** @description Через сколько секунд можно повторить */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Сессия создана */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewSession"];
+                };
+            };
+            /** @description weak_password (код при этом не тратится), invalid_code (неверный, истёкший или использованный код, исчерпаны попытки), invalid_phone, unsupported_country или invalid_request */
             400: {
                 headers: {
                     [name: string]: unknown;

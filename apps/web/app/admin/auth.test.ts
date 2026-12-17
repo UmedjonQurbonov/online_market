@@ -5,7 +5,7 @@ import { getSession } from "../../lib/session";
 import { startApi, stopApi, TEST_INTERNAL_KEY } from "../../lib/test-api";
 import { logout, setLanguage } from "./actions";
 import type { LoginState } from "../../lib/login";
-import { login } from "./login/actions";
+import { createPassword, login } from "./login/actions";
 import { platformLogin, platformLogout } from "./platform/actions";
 
 type Cookie = { value: string } & Record<string, unknown>;
@@ -70,7 +70,7 @@ const PHONE: LoginState = { step: "phone", phone: "" };
 function submit(fields: Record<string, string>) {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
-  return login(PHONE, form);
+  return createPassword(PHONE, form);
 }
 
 const askCode = { intent: "send", step: "phone", phone: "918 12-34-56" };
@@ -79,6 +79,7 @@ const enterCode = {
   step: "code",
   phone: "918 12-34-56",
   code: " 123456 ",
+  password: " мой пароль ",
 };
 
 test("запрос кода передаёт номер, IP клиента и ключ", async () => {
@@ -151,9 +152,11 @@ test("верный код сохраняет сессию в защищённо�
     expires_at: "2027-03-14T10:00:00Z",
   });
   await expect(submit(enterCode)).rejects.toThrow("REDIRECT /");
+  expect(received[0].request.url).toBe("/auth/password");
   expect(JSON.parse(received[0].body)).toEqual({
     phone: enterCode.phone,
     code: "123456",
+    password: enterCode.password, // пробелы по краям сохраняются
   });
   expect([...browser.cookies]).toEqual([
     [
@@ -177,6 +180,62 @@ test("неверный код оставляет на шаге кода без c
     error: "invalid_code",
   });
   expect(browser.cookies.size).toBe(0);
+});
+
+test("после слабого пароля код не нужно вводить снова", async () => {
+  await apiResponds(400, { code: "weak_password" });
+  expect(await submit(enterCode)).toEqual({
+    step: "code",
+    phone: enterCode.phone,
+    error: "weak_password",
+    code: "123456",
+  });
+});
+
+function enterPassword() {
+  const form = new FormData();
+  form.set("phone", " 918123456 ");
+  form.set("password", " мой пароль ");
+  return login({ phone: "" }, form);
+}
+
+test("вход по паролю передаёт IP клиента и сохраняет cookie", async () => {
+  const received = await apiResponds(200, {
+    token: "secret-token",
+    expires_at: "2027-03-14T10:00:00Z",
+  });
+  await expect(enterPassword()).rejects.toThrow("REDIRECT /");
+  const [{ request, body }] = received;
+  expect(`${request.method} ${request.url}`).toBe("POST /auth/login");
+  expect(JSON.parse(body)).toEqual({
+    phone: "918123456",
+    password: " мой пароль ",
+  });
+  expect(request.headers["x-client-ip"]).toBe("192.0.2.1");
+  expect(browser.cookies.get("__Host-session")).toMatchObject({
+    value: "secret-token",
+    httpOnly: true,
+    secure: true,
+  });
+});
+
+test.each([
+  [400, "invalid_credentials", "invalid_credentials"],
+  [400, "invalid_phone", "invalid_phone"],
+  [500, "internal", "unavailable"],
+])("ошибка входа по паролю %s %s", async (status, code, error) => {
+  await apiResponds(status, { code });
+  // Пароль обратно на страницу не возвращается.
+  expect(await enterPassword()).toEqual({ phone: "918123456", error });
+  expect(browser.cookies.size).toBe(0);
+});
+
+test("при лимите попыток видно, сколько ждать", async () => {
+  await apiResponds(429, { code: "too_many_requests" }, { "Retry-After": "90" });
+  expect(await enterPassword()).toEqual({
+    phone: "918123456",
+    waitSeconds: 90,
+  });
 });
 
 test("API не запущен", async () => {

@@ -258,7 +258,8 @@ func unprotectedTables(t *testing.T, owner *pgxpool.Pool) []string {
 			'audit_log', -- только добавление: TestAuditLogIsAppendOnly, ADR-005
 			-- общие для платформы, без данных магазинов
 			'otp_codes', 'otp_sends', 'users', 'auth_identities', 'sessions',
-			'platform_totp_uses', 'plans', 'telegram_phones'
+			'platform_totp_uses', 'plans', 'telegram_phones',
+			'user_passwords', 'login_attempts'
 		  )
 		  AND NOT (
 			c.relrowsecurity

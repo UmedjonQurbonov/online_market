@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/account"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/testdb"
@@ -46,7 +47,8 @@ func TestOTPFlow(t *testing.T) {
 
 	db, sms := testdb.New(t), &smsStub{}
 	codes := otp.NewService(db.App, otp.SMS(sms), "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 2, PerDay: 100})
-	router := NewRouter(Deps{DB: db.App, Stores: db.App, OTP: codes, Sessions: session.NewService(db.App, session.User), InternalKey: testInternalKey})
+	sessions := session.NewService(db.App, session.User)
+	router := NewRouter(Deps{DB: db.App, Stores: db.App, OTP: codes, Accounts: account.NewService(db.App, codes, sessions), Sessions: sessions, InternalKey: testInternalKey})
 
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918 12-34-56"}`), 204, "")
 	if sms.phone != "+992918123456" {
@@ -56,10 +58,10 @@ func TestOTPFlow(t *testing.T) {
 	if sms.code == wrong {
 		wrong = "000001"
 	}
-	expect(t, post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"`+wrong+`"}`), 400, `{"code":"invalid_code"}`)
+	expect(t, post(t, router, "/auth/password", `{"phone":"918123456","code":"`+wrong+`","password":"три слона"}`), 400, `{"code":"invalid_code"}`)
 	// Номер можно записать иначе, чем при запросе кода.
-	right := `{"phone":"+992918123456","code":"` + sms.code + `"}`
-	rec := post(t, router, "/auth/otp/verify", right)
+	right := `{"phone":"+992918123456","code":"` + sms.code + `","password":"три слона"}`
+	rec := post(t, router, "/auth/password", right)
 	var created newSessionResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil || rec.Code != 200 {
 		t.Fatalf("verify = %d %s", rec.Code, rec.Body)
@@ -70,7 +72,7 @@ func TestOTPFlow(t *testing.T) {
 	if rec := authorized(t, router, http.MethodGet, "/auth/session", created.Token, ""); rec.Code != 200 {
 		t.Errorf("new session = %d, want 200", rec.Code)
 	}
-	expect(t, post(t, router, "/auth/otp/verify", right), 400, `{"code":"invalid_code"}`)
+	expect(t, post(t, router, "/auth/password", right), 400, `{"code":"invalid_code"}`)
 
 	firstCode := sms.code
 	rec = post(t, router, "/auth/otp", `{"phone":"918123456"}`)
@@ -126,23 +128,23 @@ type brokenOTP struct{}
 func (brokenOTP) Send(context.Context, string, netip.Prefix, otp.Lang) error {
 	return errors.New("secret details")
 }
-func (brokenOTP) Verify(context.Context, string, string) error { return errors.New("secret details") }
+
+type brokenAccounts struct{}
+
+func (brokenAccounts) Login(context.Context, string, string, netip.Prefix) (session.New, error) {
+	return session.New{}, errors.New("secret details")
+}
+
+func (brokenAccounts) SetPassword(context.Context, string, string, string) (session.New, error) {
+	return session.New{}, errors.New("secret details")
+}
 
 func TestOTPInternalError(t *testing.T) {
-	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: brokenOTP{}, InternalKey: testInternalKey})
+	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: brokenOTP{}, Accounts: brokenAccounts{}, InternalKey: testInternalKey})
 	expect(t, post(t, router, "/auth/otp", `{"phone":"918123456"}`), 500, `{"code":"internal"}`)
-	expect(t, post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"123456"}`), 500, `{"code":"internal"}`)
+	expect(t, post(t, router, "/auth/password", `{"phone":"918123456","code":"123456","password":"три слона"}`), 500, `{"code":"internal"}`)
+	expect(t, post(t, router, "/auth/login", `{"phone":"918123456","password":"три слона"}`), 500, `{"code":"internal"}`)
 }
-
-// Код верный, но сессию создать не удалось.
-func TestSessionIsNotCreated(t *testing.T) {
-	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: acceptingOTP{}, Sessions: stubSessions{}, InternalKey: testInternalKey})
-	expect(t, post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"123456"}`), 500, `{"code":"internal"}`)
-}
-
-type acceptingOTP struct{ brokenOTP }
-
-func (acceptingOTP) Verify(context.Context, string, string) error { return nil }
 
 type limitedOTP struct {
 	brokenOTP
@@ -172,8 +174,8 @@ func TestOTPRequiresClientIP(t *testing.T) {
 
 func TestOTPRejectsBadInput(t *testing.T) {
 	// До сервиса такие запросы не доходят: он ответил бы 500.
-	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: brokenOTP{}, InternalKey: testInternalKey})
-	for _, path := range []string{"/auth/otp", "/auth/otp/verify"} {
+	router := NewRouter(Deps{DB: fakeDatabase{}, OTP: brokenOTP{}, Accounts: brokenAccounts{}, InternalKey: testInternalKey})
+	for _, path := range []string{"/auth/otp", "/auth/password", "/auth/login"} {
 		for _, tc := range []struct{ body, code string }{
 			{`{"phone":"123"}`, "invalid_phone"},
 			{`{}`, "invalid_phone"},

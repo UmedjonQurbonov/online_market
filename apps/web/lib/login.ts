@@ -13,6 +13,15 @@ export type LoginState = {
   error?: keyof Messages["loginErrors"];
   /** Через сколько секунд можно запросить новый код. */
   waitSeconds?: number;
+  /** Код, который ещё действует: не подошёл только пароль. */
+  code?: string;
+};
+
+export type PasswordLoginState = {
+  phone: string;
+  error?: keyof Messages["loginErrors"];
+  /** Через сколько секунд можно попробовать снова. */
+  waitSeconds?: number;
 };
 
 // API ждёт провайдера SMS до 20 секунд: две попытки по 10. Если сдаться раньше,
@@ -21,8 +30,34 @@ const SEND_TIMEOUT_MS = 25_000;
 
 const HOME: Record<SessionKind, string> = { user: "/", platform: "/platform" };
 
-/** Обе формы входа: запрос кода (intent=send) и его проверка (intent=verify). */
-export async function logIn(
+/** Вход владельца или сотрудника по номеру и паролю. */
+export async function logInWithPassword(
+  form: FormData,
+): Promise<PasswordLoginState> {
+  const phone = field(form, "phone");
+  try {
+    const { data, error, response } = await serverApi().POST("/auth/login", {
+      body: { phone, password: password(form) },
+      headers: await clientIpHeader(),
+      ...requestOptions(),
+    });
+    if (error?.code === "too_many_requests") {
+      const waitSeconds = Number(response.headers.get("retry-after"));
+      return { phone, waitSeconds };
+    }
+    if (!data) {
+      return { phone, error: userError(error?.code, response.status) };
+    }
+    await saveSession("user", data.token, data.expires_at);
+  } catch (error) {
+    reportError("Login", error);
+    return { phone, error: "unavailable" };
+  }
+  return redirect(HOME.user);
+}
+
+/** Запрос кода (intent=send) и его проверка вместе со вторым полем (verify). */
+export async function confirmPhone(
   kind: SessionKind,
   form: FormData,
 ): Promise<LoginState> {
@@ -44,6 +79,11 @@ export async function logIn(
 
 function field(form: FormData, name: string): string {
   return String(form.get(name) ?? "").trim();
+}
+
+/** Пробелы по краям - часть пароля. */
+function password(form: FormData): string {
+  return String(form.get("password") ?? "");
 }
 
 async function sendCode(
@@ -79,13 +119,15 @@ async function verifyCode(
           body: { ...body, totp: field(form, "totp") },
           ...requestOptions(),
         })
-      : await serverApi().POST("/auth/otp/verify", {
-          body,
+      : await serverApi().POST("/auth/password", {
+          body: { ...body, password: password(form) },
           ...requestOptions(),
         });
   if (!data) {
     const reason = userError(error?.code, response.status);
-    return { step: "code", phone, error: reason };
+    return reason === "weak_password"
+      ? { step: "code", phone, error: reason, code: body.code }
+      : { step: "code", phone, error: reason };
   }
   await saveSession(kind, data.token, data.expires_at);
   return null;
@@ -97,6 +139,8 @@ function userError(code: string | undefined, status: number) {
     case "invalid_phone":
     case "unsupported_country":
     case "invalid_code":
+    case "invalid_credentials":
+    case "weak_password":
     case "sms_unavailable":
       return code;
     default:

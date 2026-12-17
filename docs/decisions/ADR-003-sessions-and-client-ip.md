@@ -41,7 +41,7 @@
 | Cookie | `__Host-session` | `__Host-platform` |
 | Срок без активности | 30 дней | 30 минут |
 | Предельный срок | 90 дней | 8 часов |
-| Создаётся после | OTP | OTP и TOTP |
+| Создаётся после | Пароль, а при первом входе и смене пароля - OTP ([ADR-015](ADR-015-passwords.md)) | OTP и TOTP |
 | Действует для | `/admin/...` | `/platform/...` |
 
 - Оба cookie: `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, без `Domain`.

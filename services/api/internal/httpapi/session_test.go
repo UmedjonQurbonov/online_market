@@ -63,7 +63,7 @@ func TestSessionFlow(t *testing.T) {
 
 // stubSessions знает один токен "good".
 type stubSessions struct {
-	Sessions
+	ActiveSessions
 	err error
 }
 
@@ -74,13 +74,9 @@ func (s stubSessions) Authenticate(_ context.Context, token string) (pgtype.UUID
 	return pgtype.UUID{}, s.err
 }
 
-func (s stubSessions) Create(context.Context, string) (session.New, error) {
-	return session.New{}, errors.New("secret details")
-}
-
 // Маршруты с POST без сессии: вход и запросы покупателя, у которого её не бывает.
 var publicWrites = map[string]bool{
-	"POST /auth/otp": true, "POST /auth/otp/verify": true, "POST /platform/login": true,
+	"POST /auth/otp": true, "POST /auth/login": true, "POST /auth/password": true, "POST /platform/login": true,
 	"POST /public/stores/{slug}/cart":            true, // только расчёт, ничего не записывает
 	"POST /public/stores/{slug}/products/search": true, // только чтение
 	"POST /public/stores/{slug}/orders":          true, // защищают ключ запроса и лимиты (ADR-009)

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/UmedjonQurbonov/online_market/services/api/internal/account"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/otp"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/session"
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/telegram"
@@ -58,7 +59,8 @@ func TestTelegramCodes(t *testing.T) {
 	notices := telegram.NewService(db.App, telegram.NewClient(botToken, server.URL), "https://app.market.test")
 	codes := otp.NewService(db.App, notices, "test-otp-secret-0123456789abcdef", otp.Limits{PerNetworkHour: 100, PerDay: 100})
 	notices.EnableCodes(codes)
-	router := NewRouter(Deps{DB: db.App, Stores: db.App, OTP: codes, Telegram: notices, Sessions: session.NewService(db.App, session.User), InternalKey: testInternalKey})
+	accounts := account.NewService(db.App, codes, session.NewService(db.App, session.User))
+	router := NewRouter(Deps{DB: db.App, Stores: db.App, OTP: codes, Telegram: notices, Accounts: accounts, InternalKey: testInternalKey})
 	ctx, stop := context.WithCancel(t.Context())
 	var background sync.WaitGroup
 	background.Go(func() { notices.Run(ctx) })
@@ -73,7 +75,7 @@ func TestTelegramCodes(t *testing.T) {
 	}
 	verify := func(code string, status int) {
 		t.Helper()
-		if rec := post(t, router, "/auth/otp/verify", `{"phone":"918123456","code":"`+code+`"}`); rec.Code != status {
+		if rec := post(t, router, "/auth/password", `{"phone":"918123456","code":"`+code+`","password":"три слона"}`); rec.Code != status {
 			t.Errorf("verify = %d %s, want %d", rec.Code, rec.Body, status)
 		}
 	}
@@ -119,7 +121,7 @@ func TestTelegramCodes(t *testing.T) {
 
 	// Без запроса кода нет, бот ведёт на страницу входа.
 	bot.share(1, 1, "+992918123456")
-	if sent := bot.wait(t, 1); !strings.Contains(sent[0], "https://app.market.test/login") {
+	if sent := bot.wait(t, 1); !strings.Contains(sent[0], "https://app.market.test/login/password") {
 		t.Errorf("answer = %q", sent)
 	}
 

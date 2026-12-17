@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { codeChannel } from "../../../lib/code-channel";
 import { getMessages } from "../../../lib/language";
 import { getSession } from "../../../lib/session";
 import { Icon } from "../../icons";
@@ -30,7 +29,7 @@ export default async function LoginPage() {
       </div>
       <section className="panel">
         <h1>{t.loginTitle}</h1>
-        <LoginForm login={login} page="/login" channel={await codeChannel()} />
+        <LoginForm login={login} />
       </section>
     </main>
   );

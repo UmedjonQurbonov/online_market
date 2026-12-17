@@ -192,6 +192,20 @@ main.login {
   margin-top: 12px;
 }
 
+.login .check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin: 8px 0 0;
+  font-weight: 400;
+}
+
+.login-other {
+  margin: 18px 0 0;
+  text-align: center;
+}
+
 .message {
   margin: 10px 0 0;
   color: var(--error);

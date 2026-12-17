@@ -25,6 +25,8 @@ func TestCleanup(t *testing.T) {
 			('+992900000001', sha256('1'), now()), ('+992900000002', sha256('2'), now() + interval '1 min');
 		INSERT INTO otp_sends (phone, ip_network, created_at) VALUES
 			('+992900000001', '10.0.0.1', now() - interval '1 day'), ('+992900000001', '10.0.0.1', now() - interval '23 hours');
+		INSERT INTO login_attempts (phone, ip_network, created_at) VALUES
+			('+992900000001', '10.0.0.1', now() - interval '1 day'), ('+992900000001', '10.0.0.1', now() - interval '23 hours');
 		INSERT INTO sessions (token_hash, kind, user_id, expires_at, last_seen_at)
 			SELECT sha256(v.name::bytea), v.kind, u.id, now() + v.expires, now() - v.seen FROM users u, (VALUES
 				('expired', 'user', interval '0', interval '0'), ('idle', 'user', interval '1 day', interval '30 days'),
@@ -46,7 +48,7 @@ func TestCleanup(t *testing.T) {
 	for range 2 {
 		DeleteOldRecords(t.Context(), db.App)
 		for table, want := range map[string]int{
-			"otp_codes": 1, "otp_sends": 1, "sessions": 1, "audit_log": 1, "order_ips": 2, "store_previews": 2, "outbox": 4,
+			"otp_codes": 1, "otp_sends": 1, "login_attempts": 1, "sessions": 1, "audit_log": 1, "order_ips": 2, "store_previews": 2, "outbox": 4,
 			"outbox WHERE status = 'pending'": 2,
 		} {
 			if got := count(t, db, table); got != want {

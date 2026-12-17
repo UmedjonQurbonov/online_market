@@ -92,6 +92,20 @@ func (q *Queries) DeleteSession(ctx context.Context, arg DeleteSessionParams) (p
 	return user_id, err
 }
 
+const deleteUserSessions = `-- name: DeleteUserSessions :exec
+DELETE FROM sessions WHERE user_id = $1 AND kind = $2
+`
+
+type DeleteUserSessionsParams struct {
+	UserID pgtype.UUID
+	Kind   string
+}
+
+func (q *Queries) DeleteUserSessions(ctx context.Context, arg DeleteUserSessionsParams) error {
+	_, err := q.db.Exec(ctx, deleteUserSessions, arg.UserID, arg.Kind)
+	return err
+}
+
 const getActiveSession = `-- name: GetActiveSession :one
 SELECT user_id, (last_seen_at <= now() - $1::interval)::boolean AS stale
 FROM sessions

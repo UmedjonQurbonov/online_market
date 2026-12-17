@@ -22,12 +22,6 @@ type ActiveSessions interface {
 	Delete(ctx context.Context, token string) error
 }
 
-// Sessions - сессии владельцев и сотрудников.
-type Sessions interface {
-	ActiveSessions
-	Create(ctx context.Context, phone string) (session.New, error)
-}
-
 // currentSession - сессия запроса, который прошёл requireSession.
 type currentSession struct {
 	token  string
