@@ -298,7 +298,7 @@ test("пока идёт акция, на главной блок товаров 
     { category: null, sort: "new", page: 1 },
     { category: null, sort: "new", page: 1, on_sale: true },
   ]);
-  expect(page).toContain("<h2>Акция</h2>");
+  expect(page).toContain("Акция</h2>");
   // Без JavaScript видна дата конца по Душанбе.
   expect(page).toContain("До 25.12.2026, 18:00");
   expect(page).toContain('id="sale-products"');

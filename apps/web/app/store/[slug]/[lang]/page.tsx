@@ -81,12 +81,13 @@ export default async function StoreHomePage(props: StoreParams) {
         }}
       />
       {top.length > 0 && (
-        <section>
+        <section className="shelf">
           <div className="section-head">
             <h2>{t.categories}</h2>
             {top.length > HOME_CATEGORIES && (
-              <Link href={`/${lang}/catalog`} prefetch={false}>
+              <Link className="more" href={`/${lang}/catalog`} prefetch={false}>
                 {t.allN(String(top.length))}
+                <Icon name="forward" size={16} />
               </Link>
             )}
           </div>
@@ -99,7 +100,10 @@ export default async function StoreHomePage(props: StoreParams) {
       {endsAt && saleProducts.length > 0 && (
         <section className="sale-block">
           <div className="section-head">
-            <h2>{t.sale}</h2>
+            <h2>
+              <Icon name="bolt" size={26} />
+              {t.sale}
+            </h2>
             <Countdown
               endsAt={endsAt}
               labels={{
@@ -108,6 +112,7 @@ export default async function StoreHomePage(props: StoreParams) {
                 days: t.saleDays,
                 hours: t.saleHours,
                 minutes: t.saleMinutes,
+                seconds: t.saleSeconds,
                 over: t.saleOver,
               }}
             />
@@ -125,11 +130,12 @@ export default async function StoreHomePage(props: StoreParams) {
         </section>
       )}
       {list.products.length > 0 && (
-        <section>
+        <section className="shelf">
           <div className="section-head">
             <h2>{t.newProducts}</h2>
-            <Link href={`/${lang}/catalog`} prefetch={false}>
+            <Link className="more" href={`/${lang}/catalog`} prefetch={false}>
               {t.wholeCatalog}
+              <Icon name="forward" size={16} />
             </Link>
             <RowArrows
               target="new-products"
@@ -145,11 +151,12 @@ export default async function StoreHomePage(props: StoreParams) {
         </section>
       )}
       {(pickup || delivery) && (
-        <section>
+        <section className="shelf">
           <div className="section-head">
             <h2>{t.receiving}</h2>
-            <Link href={`/${lang}/contacts`} prefetch={false}>
+            <Link className="more" href={`/${lang}/contacts`} prefetch={false}>
               {t.receivingDetails}
+              <Icon name="forward" size={16} />
             </Link>
           </div>
           <ul className="tiles">

@@ -192,7 +192,7 @@ export function CategoryCards({
   lang: Lang;
 }) {
   return (
-    <ul className="tiles">
+    <ul className="tiles category-tiles">
       {categories.map((category) => (
         <li key={category.number}>
           <Link

@@ -12,13 +12,14 @@ type Props = {
     days: string;
     hours: string;
     minutes: string;
+    seconds: string;
     over: string;
   };
 };
 
 /**
- * Сколько осталось до конца акции. Без JavaScript и до первого обновления видна
- * дата конца. Обновляется раз в 15 секунд, точность - минута.
+ * Сколько осталось до конца акции, с секундами. Без JavaScript и до первого
+ * обновления видна дата конца.
  */
 export function Countdown({ endsAt, labels }: Props) {
   const [now, setNow] = useState<number | null>(null);
@@ -26,7 +27,7 @@ export function Countdown({ endsAt, labels }: Props) {
     // Первое значение - сразу после загрузки: на сервере время другое.
     const tick = () => setNow(Date.now());
     const first = setTimeout(tick, 0);
-    const timer = setInterval(tick, 15_000);
+    const timer = setInterval(tick, 1000);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
@@ -40,6 +41,7 @@ export function Countdown({ endsAt, labels }: Props) {
     [left.days, labels.days],
     [left.hours, labels.hours],
     [left.minutes, labels.minutes],
+    [left.seconds, labels.seconds],
   ];
   return (
     // role="timer" не объявляет каждое изменение: экранная лупа и чтец не отвлекаются.
@@ -47,7 +49,8 @@ export function Countdown({ endsAt, labels }: Props) {
       <span className="hidden">{labels.left} </span>
       {parts.map(([value, unit]) => (
         <span key={unit} className="countdown-part">
-          <strong>{String(value).padStart(2, "0")}</strong> {unit}
+          <strong>{String(value).padStart(2, "0")}</strong>
+          <small>{unit}</small>
         </span>
       ))}
     </p>

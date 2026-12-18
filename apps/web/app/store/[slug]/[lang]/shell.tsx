@@ -6,7 +6,7 @@ import { storeTexts } from "../../../../lib/i18n/store";
 import { MAX_SEARCH } from "../../../../lib/listing-query";
 import { localText } from "../../../../lib/names";
 import type { PublicStore } from "../../../../lib/stores";
-import { Icon } from "../../../icons";
+import { Icon, type IconName } from "../../../icons";
 import { Brand } from "../../brand";
 import { LanguageLinks } from "../../language-links";
 
@@ -49,9 +49,30 @@ export function StoreShell({
   const t = storeTexts[lang];
   const other = lang === "ru" ? "tg" : "ru";
   const address =
-    store.pickup && localText(store.pickup.address_ru, store.pickup.address_tg, lang);
+    store.pickup &&
+    localText(store.pickup.address_ru, store.pickup.address_tg, lang);
   const link = (to: string, text: string, className?: string) => (
     <Link className={className} href={`/${lang}${to}`} prefetch={false}>
+      {text}
+    </Link>
+  );
+  // Оформлению заказа нижняя панель и кнопка поверх страницы помешали бы.
+  const tabbar = !page?.noSearch;
+  const section = path === "" ? "" : `/${path.split(/[/?]/)[1]}`;
+  const tab = (to: string, icon: IconName, text: string, badge?: number) => (
+    <Link
+      href={`/${lang}${to}`}
+      prefetch={false}
+      aria-current={section === to ? "page" : undefined}
+    >
+      <span className="tab-icon">
+        <Icon name={icon} size={24} />
+        {badge ? (
+          <span className="badge" aria-hidden="true">
+            {badge}
+          </span>
+        ) : null}
+      </span>
       {text}
     </Link>
   );
@@ -62,7 +83,17 @@ export function StoreShell({
           <strong>{t.preview}</strong> {t.previewText}
         </p>
       )}
-      <header className={page && (page.noSearch ? "inner no-search" : "inner")}>
+      <header
+        className={
+          [
+            page && "inner",
+            page?.noSearch && "no-search",
+            tabbar && "has-tabbar",
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
+      >
         {page && (
           <div className="page-title">
             <Link
@@ -83,6 +114,14 @@ export function StoreShell({
         <Link className="store-name" href={`/${lang}`} prefetch={false}>
           <Brand store={store} note={t.onlineStore} />
         </Link>
+        <Link
+          className="button catalog-button"
+          href={`/${lang}/catalog`}
+          prefetch={false}
+        >
+          <Icon name="grid" />
+          {t.catalog}
+        </Link>
         <form className="search" role="search" action={`/${lang}/search`}>
           <input
             key={search}
@@ -98,13 +137,17 @@ export function StoreShell({
             <Icon name="search" />
           </button>
         </form>
-        <nav>
-          {link("/catalog", t.catalog)}
-          {link("/contacts", t.contacts)}
-        </nav>
+        <nav>{link("/contacts", t.contacts)}</nav>
         <LanguageLinks lang={lang} href={`/${other}${path}`} />
-        <Link className="icon-button cart-link" href={`/${lang}/cart`} prefetch={false}>
+        <Link
+          className="icon-button cart-link"
+          href={`/${lang}/cart`}
+          prefetch={false}
+        >
           <Icon name="cart" size={22} />
+          <span className="cart-label" aria-hidden="true">
+            {t.cart}
+          </span>
           <span className="hidden">
             {cart.length > 0 ? t.cartN(String(cart.length)) : t.cart}
           </span>
@@ -116,8 +159,15 @@ export function StoreShell({
         </Link>
       </header>
       <main className={grey ? "grey" : undefined}>{children}</main>
-      {/* Оформлению заказа кнопка поверх страницы помешала бы. */}
-      {store.phone && !page?.noSearch && (
+      {tabbar && (
+        <nav className="tabbar" aria-label={t.sections}>
+          {tab("", "home", t.mainPage)}
+          {tab("/catalog", "grid", t.catalog)}
+          {tab("/cart", "cart", t.cart, cart.length)}
+          {tab("/contacts", "phone", t.contacts)}
+        </nav>
+      )}
+      {store.phone && tabbar && (
         <a
           className="whatsapp"
           href={`https://wa.me/${store.phone.replace(/\D/g, "")}`}

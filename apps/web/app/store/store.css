@@ -617,44 +617,6 @@ button.secondary,
   visibility: hidden;
 }
 
-/* Акция - цветная полоса во всю ширину телефона, на компьютере - карточка. */
-.sale-block {
-  margin: 0 calc(-1 * var(--side));
-  padding: 16px var(--side) 4px;
-  background: var(--accent-soft);
-}
-
-.sale-block .section-head {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-
-.sale-block h2 {
-  color: var(--on-accent-soft);
-}
-
-.countdown {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  color: var(--on-accent-soft);
-  font-size: 14px;
-}
-
-.countdown-part {
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: #fff;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.countdown-part strong {
-  font-family: var(--font-heading);
-  font-variant-numeric: tabular-nums;
-}
-
 .tile-photo {
   flex: none;
   width: 56px;
@@ -1793,12 +1755,6 @@ footer nav a {
     display: flex;
   }
 
-  .sale-block {
-    margin: 0;
-    padding: 20px 20px 8px;
-    border-radius: var(--card-radius);
-  }
-
   .banners ul {
     grid-auto-columns: 100%;
     margin: 0;
@@ -1884,6 +1840,431 @@ footer nav a {
 
   .platform {
     grid-column: 1 / -1;
+  }
+}
+
+/*
+ * Витрина как у больших магазинов: разделы - белые панели на сером фоне,
+ * крупные цены, яркая акция, на телефоне - нижняя панель, как в приложении.
+ */
+.catalog-button,
+.cart-label {
+  display: none;
+}
+
+/* Нижняя панель на телефоне: главная, каталог, корзина, контакты. */
+.tabbar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  border-top: 1px solid var(--line);
+  background: #fff;
+  box-shadow: 0 -4px 16px rgb(17 24 39 / 6%);
+}
+
+.tabbar a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 4px 2px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.tabbar a[aria-current] {
+  color: var(--link);
+}
+
+.tab-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.tab-icon .badge {
+  top: -6px;
+  right: -10px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* Корзина уже есть в нижней панели. */
+.has-tabbar .cart-link {
+  display: none;
+}
+
+body:has(.tabbar) {
+  padding-bottom: calc(62px + env(safe-area-inset-bottom));
+}
+
+body:has(.tabbar) .whatsapp {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+body:has(.tabbar) footer {
+  padding-bottom: 88px;
+}
+
+/* Открытые фильтры занимают экран, панель им не нужна. */
+body:has(.filters[open]) .tabbar {
+  display: none;
+}
+
+/* В узкой панели способы получения - по одному в строке, текст не рвётся. */
+@media (max-width: 799px) {
+  .shelf .tiles:not(.category-tiles) {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Раздел главной - белая панель со скруглёнными углами. */
+.shelf {
+  padding: 16px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: var(--card-shadow);
+}
+
+.section-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 26px;
+}
+
+.section-head .more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--page);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+/* В панели ряд товаров доходит до её краёв. */
+.shelf .products.row {
+  margin: 0 -16px;
+  padding: 4px 16px 4px;
+  scroll-padding-inline: 16px;
+}
+
+/* В белой панели карточкам не нужна тень, плитке - белый фон. */
+.grey .shelf .products li,
+.grey .shelf .tile {
+  box-shadow: none;
+}
+
+.shelf .tile {
+  background: var(--page);
+}
+
+/* Категории: на телефоне - ряд крупных значков с подписью, его листают вбок. */
+.category-tiles {
+  grid-template-columns: none;
+  grid-auto-columns: 80px;
+  grid-auto-flow: column;
+  gap: 8px;
+  margin: 4px -16px 0;
+  padding: 0 16px 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.shelf .category-tiles .tile {
+  flex-direction: column;
+  justify-content: start;
+  gap: 8px;
+  min-height: 0;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+}
+
+.category-tiles .tile-photo,
+.category-tiles .tile-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+}
+
+.category-tiles .tile-icon {
+  background: var(--page);
+}
+
+/* Карточка товара: сначала цена, крупно, под ней название. Цвет текста свой:
+   на цветной акции он не должен стать белым. */
+.products li {
+  gap: 6px;
+  padding: 8px;
+  color: var(--ink);
+}
+
+.products .photo {
+  order: -2;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  background: var(--page);
+}
+
+.products .price {
+  order: -1;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.products .price strong {
+  font-size: 19px;
+  line-height: 24px;
+}
+
+.products .price s {
+  display: block;
+  font-size: 13px;
+}
+
+.products .name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 19px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Без flex: 1 у двухстрочного названия кнопки в ряду стоят ровно. */
+.products .card-action {
+  margin-top: auto;
+}
+
+.card-action button,
+.card-action.button {
+  min-height: 40px;
+  font-weight: 700;
+}
+
+.sale {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.banners img {
+  border-radius: 20px;
+}
+
+/* Акция: фирменный цвет с косыми полосами, белый отсчёт. */
+.sale-block {
+  margin: 0 calc(-1 * var(--side));
+  padding: 18px var(--side) 12px;
+  background-color: var(--accent);
+  background-image:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 7%) 0 16px, transparent 16px 32px),
+    linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 80%, #000));
+  color: var(--on-accent);
+}
+
+.sale-block .section-head {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.sale-block h2 {
+  color: var(--on-accent);
+  font-size: 22px;
+  text-transform: uppercase;
+}
+
+.sale-block .products.row {
+  margin-top: 8px;
+}
+
+.grey .sale-block .products li {
+  box-shadow: none;
+}
+
+.countdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.countdown-part {
+  display: grid;
+  justify-items: center;
+  min-width: 46px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.countdown-part strong {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+}
+
+.countdown-part small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 12px;
+}
+
+@media (min-width: 800px) {
+  body:has(.tabbar) {
+    padding-bottom: 0;
+  }
+
+  body:has(.tabbar) .whatsapp {
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .tabbar {
+    display: none;
+  }
+
+  /* Шапка остаётся на месте при прокрутке. */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom-color: transparent;
+    box-shadow: 0 1px 0 var(--line), 0 6px 20px rgb(17 24 39 / 5%);
+  }
+
+  .catalog-button {
+    display: inline-flex;
+    min-height: 48px;
+    padding-inline: 18px;
+    font-weight: 700;
+  }
+
+  .has-tabbar .cart-link {
+    display: flex;
+  }
+
+  /* Корзина: значок с подписью под ним. */
+  .cart-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: auto;
+    min-width: 56px;
+    height: 48px;
+    padding: 0 6px;
+    background: none;
+    text-decoration: none;
+  }
+
+  .cart-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 14px;
+  }
+
+  .cart-link .badge {
+    top: -2px;
+    right: 6px;
+  }
+
+  .shelf {
+    padding: 24px;
+    border-radius: 24px;
+  }
+
+  .section-head h2 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  .shelf .products.row {
+    margin: 0 -4px;
+    padding: 4px 4px 8px;
+    scroll-padding-inline: 4px;
+  }
+
+  .category-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    grid-auto-columns: auto;
+    grid-auto-flow: row;
+    gap: 12px;
+    margin: 8px 0 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .shelf .category-tiles .tile {
+    padding: 12px 8px;
+    border-radius: 18px;
+    background: var(--page);
+    font-size: 13px;
+    line-height: 17px;
+  }
+
+  .category-tiles .tile-photo,
+  .category-tiles .tile-icon {
+    width: 80px;
+    height: 80px;
+    background: #fff;
+  }
+
+  .products .price strong {
+    font-size: 21px;
+    line-height: 26px;
+  }
+
+  .sale-block {
+    margin: 0;
+    padding: 24px 24px 16px;
+    border-radius: 24px;
+  }
+
+  .sale-block h2 {
+    font-size: 26px;
+  }
+
+  .countdown-part {
+    min-width: 54px;
+    padding: 6px 8px;
+  }
+
+  .countdown-part strong {
+    font-size: 24px;
+    line-height: 28px;
+  }
+
+  .banners img {
+    border-radius: 24px;
   }
 }
 

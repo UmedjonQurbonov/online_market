@@ -10,25 +10,25 @@ test("время в форме - по Душанбе", () => {
   }
 });
 
-test("остаток округляется вверх до минуты и не уходит в минус", () => {
+test("остаток округляется вверх до секунды и не уходит в минус", () => {
   const ends = "2026-12-25T13:00:00Z";
   const at = (iso: string) => timeLeft(ends, new Date(iso).getTime());
-  expect(at("2026-12-23T10:59:30Z")).toEqual({
-    days: 2,
-    hours: 2,
-    minutes: 1,
+  const left = (
+    days: number,
+    hours: number,
+    minutes: number,
+    seconds: number,
+  ) => ({
+    days,
+    hours,
+    minutes,
+    seconds,
     over: false,
   });
-  expect(at("2026-12-25T12:59:59Z")).toEqual({
-    days: 0,
-    hours: 0,
-    minutes: 1,
-    over: false,
-  });
+  expect(at("2026-12-23T10:59:29.500Z")).toEqual(left(2, 2, 0, 31));
+  expect(at("2026-12-25T12:59:59.900Z")).toEqual(left(0, 0, 0, 1));
   expect(at("2026-12-25T13:00:00Z")).toEqual({
-    days: 0,
-    hours: 0,
-    minutes: 0,
+    ...left(0, 0, 0, 0),
     over: true,
   });
   expect(at("2026-12-26T13:00:00Z").over).toBe(true);

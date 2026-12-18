@@ -22,16 +22,17 @@ export function saleEndText(iso: string) {
   return `${day}.${month}.${year}, ${time}`;
 }
 
-/** Сколько осталось: дни, часы и минуты, все неотрицательные. */
+/** Сколько осталось: дни, часы, минуты и секунды, все неотрицательные. */
 export function timeLeft(iso: string, now: number) {
-  const minutes = Math.max(
+  const seconds = Math.max(
     0,
-    Math.ceil((new Date(iso).getTime() - now) / 60_000),
+    Math.ceil((new Date(iso).getTime() - now) / 1000),
   );
   return {
-    days: Math.floor(minutes / 1440),
-    hours: Math.floor((minutes % 1440) / 60),
-    minutes: minutes % 60,
-    over: minutes === 0,
+    days: Math.floor(seconds / 86400),
+    hours: Math.floor((seconds % 86400) / 3600),
+    minutes: Math.floor((seconds % 3600) / 60),
+    seconds: seconds % 60,
+    over: seconds === 0,
   };
 }
