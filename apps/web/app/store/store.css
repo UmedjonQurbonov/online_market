@@ -560,6 +560,72 @@ button.secondary,
   gap: 8px;
 }
 
+/* Баннеры: на телефоне следующий выглядывает справа - видно, что их можно листать. */
+.banners {
+  position: relative;
+}
+
+.banners ul {
+  display: grid;
+  grid-auto-columns: 88%;
+  grid-auto-flow: column;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--side));
+  padding: 0 var(--side);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--side);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.banners li {
+  scroll-snap-align: start;
+}
+
+
+.banners ul:has(li:only-child) {
+  grid-auto-columns: 100%;
+}
+
+.banners img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 3;
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  object-fit: cover;
+}
+
+/* Стрелки - по бокам баннера. */
+.banners .row-arrows {
+  position: absolute;
+  inset: 50% 12px auto;
+  justify-content: space-between;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.banners .row-arrows .icon-button {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+  pointer-events: auto;
+}
+
+.banners .row-arrows .icon-button:disabled {
+  visibility: hidden;
+}
+
+.tile-photo {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--surface);
+  object-fit: cover;
+}
+
 .row-arrows .icon-button {
   border: 1px solid var(--field-line);
   border-radius: 50%;
@@ -1687,6 +1753,13 @@ footer nav a {
 
   .row-arrows {
     display: flex;
+  }
+
+  .banners ul {
+    grid-auto-columns: 100%;
+    margin: 0;
+    padding: 0;
+    scroll-padding-inline: 0;
   }
 
   .product {

@@ -26,7 +26,7 @@ const full: PublicStore = {
   pickup: { address_ru: "Рудаки, 1", address_tg: "Рӯдакӣ, 1" },
   delivery: { price: "1500.50", terms_ru: "По городу", terms_tg: "" },
   currency: "TJS",
-  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null }, preview: false,
+  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null, banners: [] }, preview: false,
 };
 
 type Page = (props: StoreParams) => Promise<React.ReactElement>;
@@ -108,7 +108,7 @@ test("закрытый магазин получает 404", async () => {
 test("цвета и логотип магазина", async () => {
   const urls = { thumb: "/files/t.webp", card: "/files/c.webp", full: "/files/f.webp", share: "/files/s.jpg" };
   const logo = { id: "l", width: 300, height: 100, urls };
-  const branding = { primary_color: "#ffcc00", secondary_color: "#102030", logo };
+  const branding = { primary_color: "#ffcc00", secondary_color: "#102030", logo, banners: [] };
   const page = await html(ContactsPage, "ru", { branding });
   expect(page).toContain('<img src="/files/c.webp" alt="Строй &lt;b&gt;" width="300" height="100"/>');
   const params = Promise.resolve({ slug: "stroy", lang: "tg" });

@@ -2,7 +2,10 @@ import type { IncomingMessage } from "node:http";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { listCategories } from "../../../lib/categories";
 import { startApi, stopApi } from "../../../lib/test-api";
-import { applyTemplate, deleteCategory, saveCategory } from "./categories";
+import { applyTemplate, changeCategoryImage, deleteCategory, saveCategory } from "./categories";
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ refresh }));
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
@@ -152,4 +155,26 @@ test("шаблон каталога", async () => {
       error: code,
     });
   }
+});
+
+test("фото категории уходит файлом и убирается", async () => {
+  const received = await apiResponds(200, {});
+  const form = (fields: Record<string, string | File>) => {
+    const data = new FormData();
+    data.set("csrf_token", "csrf");
+    data.set("store_id", "s1");
+    data.set("category_id", "c1");
+    for (const [name, value] of Object.entries(fields)) data.set(name, value);
+    return data;
+  };
+  const file = new File([new Uint8Array([1, 2, 3])], "a.png");
+  expect(await changeCategoryImage({}, form({ file }))).toEqual({ saved: true });
+  expect(await changeCategoryImage({}, form({ $do: "delete" }))).toEqual({ saved: true });
+  expect(await changeCategoryImage({}, form({}))).toEqual({ error: "invalid_image" });
+  expect(received.map(({ request }) => `${request.method} ${request.url}`)).toEqual([
+    "PUT /admin/stores/s1/categories/c1/image",
+    "DELETE /admin/stores/s1/categories/c1/image",
+  ]);
+  expect(received[0].request.headers["content-type"]).toBe("application/octet-stream");
+  expect(refresh).toHaveBeenCalledTimes(2);
 });

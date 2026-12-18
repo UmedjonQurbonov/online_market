@@ -212,6 +212,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/files/stores/{storeId}/banners/{imageId}/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Файл баннера из локального хранилища
+         * @description Только при локальном хранилище (ADR-008). Баннеры публичны, сессия не нужна. Адрес не меняется вместе с файлом, ответ можно хранить в кэше бессрочно.
+         */
+        get: operations["getBannerFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/stores/{storeId}/categories/{imageId}/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Файл фото категории из локального хранилища
+         * @description Только при локальном хранилище (ADR-008). Фото категорий публичны, сессия не нужна. Адрес не меняется вместе с файлом, ответ можно хранить в кэше бессрочно.
+         */
+        get: operations["getCategoryImageFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/otp": {
         parameters: {
             query?: never;
@@ -452,6 +492,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/stores/{storeId}/banners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Добавить баннер на главную последним */
+        post: operations["addBanner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{storeId}/banners/{bannerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                bannerId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Убрать баннер */
+        delete: operations["deleteBanner"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/stores/{storeId}/checkout-settings": {
         parameters: {
             query?: never;
@@ -511,6 +590,27 @@ export interface paths {
         post?: never;
         /** Удалить категорию без подкатегорий, атрибутов и товаров */
         delete: operations["deleteCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{storeId}/categories/{categoryId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Загрузить фото категории вместо прежнего */
+        put: operations["setCategoryImage"];
+        post?: never;
+        /** Убрать фото категории */
+        delete: operations["deleteCategoryImage"];
         options?: never;
         head?: never;
         patch?: never;
@@ -945,6 +1045,8 @@ export interface components {
         Category: {
             /** Format: uuid */
             id: string;
+            /** @description Фото на витрине, null - значок */
+            image: components["schemas"]["ProductImage"] | null;
             /**
              * Format: uuid
              * @description null у категории верхнего уровня
@@ -1361,6 +1463,8 @@ export interface components {
             secondary_color: string;
             /** @description Логотип, null - показывается название магазина */
             logo: components["schemas"]["ProductImage"] | null;
+            /** @description Баннеры на главной по порядку показа */
+            banners: components["schemas"]["ProductImage"][];
         };
         SaveCheckoutSettingsRequest: {
             /** @description Телефон для покупателей, номер Таджикистана. Пусто, если не указан */
@@ -1762,6 +1866,8 @@ export interface components {
                 name_tg: string;
                 /** @description В категории или её подкатегориях есть товары в продаже */
                 has_products: boolean;
+                /** @description Фото на витрине, null - значок */
+                image: components["schemas"]["ProductImage"] | null;
             }[];
         };
         SearchProductsRequest: {
@@ -2495,6 +2601,94 @@ export interface operations {
         };
     };
     getLogoFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                imageId: string;
+                file: "thumb.webp" | "card.webp" | "full.webp" | "share.jpg";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Файл WebP, у share.jpg - JPEG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Файла нет (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBannerFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                imageId: string;
+                file: "thumb.webp" | "card.webp" | "full.webp" | "share.jpg";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Файл WebP, у share.jpg - JPEG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["InvalidInternalKey"];
+            /** @description Файла нет (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCategoryImageFile: {
         parameters: {
             query?: never;
             header?: never;
@@ -3612,6 +3806,138 @@ export interface operations {
             };
         };
     };
+    addBanner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Оформление магазина с новым баннером */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Не JPEG, PNG или WebP либо файл испорчен (invalid_image), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет или пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Баннеров уже 3 (image_limit_reached) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Файл больше 10 МБ или картинка слишком большая (image_too_large) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteBanner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                bannerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Оформление магазина без этого баннера */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина или баннера нет либо пользователь не состоит в магазине (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getCheckoutSettings: {
         parameters: {
             query?: never;
@@ -3960,6 +4286,128 @@ export interface operations {
             };
             /** @description У категории есть подкатегории (category_not_empty), атрибуты (category_has_attributes) или товары (category_has_products) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setCategoryImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Фото категории */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImage"];
+                };
+            };
+            /** @description Не JPEG, PNG или WebP либо файл испорчен (invalid_image), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина или категории нет либо пользователь не состоит в магазине (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Файл больше 10 МБ или картинка слишком большая (image_too_large) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteCategoryImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Фото нет */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина или категории нет либо пользователь не состоит в магазине (not_found) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

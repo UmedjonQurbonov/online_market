@@ -63,13 +63,16 @@ type CatalogCounter struct {
 }
 
 type Category struct {
-	ID        pgtype.UUID
-	TenantID  pgtype.UUID
-	ParentID  pgtype.UUID
-	NameRu    string
-	NameTg    string
-	CreatedAt pgtype.Timestamptz
-	Number    int32
+	ID          pgtype.UUID
+	TenantID    pgtype.UUID
+	ParentID    pgtype.UUID
+	NameRu      string
+	NameTg      string
+	CreatedAt   pgtype.Timestamptz
+	Number      int32
+	ImageID     pgtype.UUID
+	ImageWidth  pgtype.Int4
+	ImageHeight pgtype.Int4
 }
 
 type LoginAttempt struct {
@@ -277,6 +280,15 @@ type Store struct {
 	PublishedAt pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
 	PlanCode    string
+}
+
+type StoreBanner struct {
+	TenantID  pgtype.UUID
+	ID        pgtype.UUID
+	Position  int32
+	Width     int32
+	Height    int32
+	CreatedAt pgtype.Timestamptz
 }
 
 type StoreBranding struct {

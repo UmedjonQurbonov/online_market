@@ -51,14 +51,27 @@ type Catalog interface {
 
 // pgtype.UUID записывает пустое значение в JSON как null.
 type categoryResponse struct {
-	ID       pgtype.UUID `json:"id"`
-	ParentID pgtype.UUID `json:"parent_id"`
-	NameRU   string      `json:"name_ru"`
-	NameTG   string      `json:"name_tg"`
+	ID       pgtype.UUID    `json:"id"`
+	ParentID pgtype.UUID    `json:"parent_id"`
+	NameRU   string         `json:"name_ru"`
+	NameTG   string         `json:"name_tg"`
+	Image    *imageResponse `json:"image"`
 }
 
-func newCategoryResponse(c catalog.Category) categoryResponse {
-	return categoryResponse{ID: c.ID, ParentID: c.ParentID, NameRU: c.NameRU, NameTG: c.NameTG}
+func newCategoryResponse(p Photos, storeID pgtype.UUID, c catalog.Category) categoryResponse {
+	return categoryResponse{
+		ID: c.ID, ParentID: c.ParentID, NameRU: c.NameRU, NameTG: c.NameTG, Image: categoryImage(p, storeID, c.Image),
+	}
+}
+
+// categoryImage - фото категории для ответа, nil - фото нет.
+func categoryImage(p Photos, storeID pgtype.UUID, image *catalog.Image) *imageResponse {
+	if image == nil || p == nil {
+		return nil
+	}
+	return &imageResponse{
+		ID: image.ID, Width: image.Width, Height: image.Height, URLs: newImageURLs(p.CategoryURLs(storeID, image.ID)),
+	}
 }
 
 type categoryListResponse struct {
@@ -66,7 +79,7 @@ type categoryListResponse struct {
 }
 
 // handleListCategories отдаёт все категории плоским списком.
-func handleListCategories(catalogs Catalog) storeHandler {
+func handleListCategories(catalogs Catalog, p Photos) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		list, err := catalogs.Categories(r.Context(), current.ID)
 		if err != nil {
@@ -75,13 +88,13 @@ func handleListCategories(catalogs Catalog) storeHandler {
 		}
 		response := categoryListResponse{Categories: []categoryResponse{}} // [] вместо null
 		for _, c := range list {
-			response.Categories = append(response.Categories, newCategoryResponse(c))
+			response.Categories = append(response.Categories, newCategoryResponse(p, current.ID, c))
 		}
 		writeJSON(w, http.StatusOK, response)
 	}
 }
 
-func handleCreateCategory(catalogs Catalog) storeHandler {
+func handleCreateCategory(catalogs Catalog, p Photos) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		input, ok := readCategory(w, r)
 		if !ok {
@@ -92,11 +105,11 @@ func handleCreateCategory(catalogs Catalog) storeHandler {
 			writeCatalogError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusCreated, newCategoryResponse(created))
+		writeJSON(w, http.StatusCreated, newCategoryResponse(p, current.ID, created))
 	}
 }
 
-func handleUpdateCategory(catalogs Catalog) storeHandler {
+func handleUpdateCategory(catalogs Catalog, p Photos) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
 		id, ok := pathID(w, r, "categoryId")
 		if !ok {
@@ -111,7 +124,7 @@ func handleUpdateCategory(catalogs Catalog) storeHandler {
 			writeCatalogError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, newCategoryResponse(updated))
+		writeJSON(w, http.StatusOK, newCategoryResponse(p, current.ID, updated))
 	}
 }
 
@@ -123,6 +136,40 @@ func handleDeleteCategory(catalogs Catalog) storeHandler {
 		}
 		if err := catalogs.DeleteCategory(r.Context(), sessionFrom(r.Context()).userID, current.ID, id); err != nil {
 			writeCatalogError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// handleSetCategoryImage принимает файл телом запроса.
+func handleSetCategoryImage(p Photos) storeHandler {
+	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
+		id, ok := pathID(w, r, "categoryId")
+		if !ok {
+			return
+		}
+		data, ok := readImage(w, r)
+		if !ok {
+			return
+		}
+		image, err := p.SetCategoryImage(r.Context(), sessionFrom(r.Context()).userID, current.ID, id, data)
+		if err != nil {
+			writeImageError(w, "set category image", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, categoryImage(p, current.ID, &catalog.Image{ID: image.ID, Width: image.Width, Height: image.Height}))
+	}
+}
+
+func handleDeleteCategoryImage(p Photos) storeHandler {
+	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
+		id, ok := pathID(w, r, "categoryId")
+		if !ok {
+			return
+		}
+		if err := p.DeleteCategoryImage(r.Context(), sessionFrom(r.Context()).userID, current.ID, id); err != nil {
+			writeImageError(w, "delete category image", err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

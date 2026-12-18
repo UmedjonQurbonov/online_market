@@ -200,9 +200,22 @@ export function CategoryCards({
             href={`/${lang}${catalogPath(category, lang)}`}
             prefetch={false}
           >
-            <span className="tile-icon">
-              <Icon name="grid" size={22} />
-            </span>
+            {category.image ? (
+              // Подпись рядом, поэтому alt пуст.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                className="tile-photo"
+                src={category.image.urls.thumb}
+                alt=""
+                width={category.image.width}
+                height={category.image.height}
+                loading="lazy"
+              />
+            ) : (
+              <span className="tile-icon">
+                <Icon name="grid" size={22} />
+              </span>
+            )}
             {localName(category, lang)}
           </Link>
         </li>

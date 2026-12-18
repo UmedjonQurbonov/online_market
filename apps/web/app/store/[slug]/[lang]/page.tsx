@@ -12,6 +12,7 @@ import { storeUrl } from "../../../../lib/store-url";
 import { organizationData } from "../../../../lib/structured-data";
 import { Icon } from "../../../icons";
 import { JsonLd } from "../../json-ld";
+import { Banners } from "./banners";
 import { deliveryPrice } from "./delivery-price";
 import { loadStore, type StoreParams } from "./load";
 import { CategoryCards, ProductGrid } from "./products";
@@ -55,6 +56,10 @@ export default async function StoreHomePage(props: StoreParams) {
     <StoreShell store={store} lang={lang} cart={cart} path="" grey>
       <JsonLd data={organizationData(store, await storeUrl(store.slug))} />
       <h1 className="hidden">{store.name}</h1>
+      <Banners
+        banners={store.branding.banners}
+        labels={{ region: t.banners, back: t.previousBanner, forward: t.nextBanner }}
+      />
       {top.length > 0 && (
         <section>
           <div className="section-head">

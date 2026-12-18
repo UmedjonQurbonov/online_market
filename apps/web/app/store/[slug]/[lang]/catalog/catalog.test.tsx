@@ -33,7 +33,7 @@ const store = {
   pickup: null,
   delivery: null,
   currency: "TJS",
-  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null }, preview: false,
+  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null, banners: [] }, preview: false,
 };
 
 const category = (
@@ -42,7 +42,7 @@ const category = (
   name_ru: string,
   name_tg = "",
   has_products = true,
-): PublicCategory => ({ number, parent_number, name_ru, name_tg, has_products });
+): PublicCategory => ({ number, parent_number, name_ru, name_tg, has_products, image: null });
 
 const categories = [
   category(1, null, "Стройматериалы", "Масолеҳи сохтмон"),

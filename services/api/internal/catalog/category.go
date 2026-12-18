@@ -55,6 +55,7 @@ type Category struct {
 	ID     pgtype.UUID
 	Number int // в адресе витрины, не меняется
 	CategoryInput
+	Image *Image // фото на витрине, nil - значок. Меняет пакет photos.
 }
 
 // Database открывает транзакцию магазина.
@@ -68,9 +69,10 @@ type Service struct {
 	imageFiles ImageFiles
 }
 
-// ImageFiles удаляет файлы фотографий удалённого товара (пакет photos).
+// ImageFiles удаляет файлы фотографий удалённого товара или категории (пакет photos).
 type ImageFiles interface {
 	RemoveFiles(ctx context.Context, storeID, productID pgtype.UUID, imageIDs []pgtype.UUID)
+	RemoveCategoryFiles(ctx context.Context, storeID, imageID pgtype.UUID)
 }
 
 // ServiceOption - необязательная зависимость сервиса.
@@ -153,6 +155,7 @@ func (s *Service) UpdateCategory(ctx context.Context, userID, storeID, id pgtype
 		if !ok {
 			return ErrNotFound
 		}
+		updated.Image = old.Image
 		changes := map[string]audit.Change{}
 		if old.ParentID != input.ParentID {
 			changes["parent_id"] = audit.Change{Old: old.ParentID, New: input.ParentID}
@@ -190,11 +193,13 @@ func (s *Service) UpdateCategory(ctx context.Context, userID, storeID, id pgtype
 
 // DeleteCategory удаляет категорию без подкатегорий, атрибутов и товаров.
 func (s *Service) DeleteCategory(ctx context.Context, userID, storeID, id pgtype.UUID) error {
-	return s.change(ctx, storeID, func(q *queries.Queries, categories tree) error {
+	var image *Image
+	err := s.change(ctx, storeID, func(q *queries.Queries, categories tree) error {
 		old, ok := categories.find(id)
 		if !ok {
 			return ErrNotFound
 		}
+		image = old.Image
 		if categories.height(id) > 1 {
 			return ErrNotEmpty
 		}
@@ -215,6 +220,11 @@ func (s *Service) DeleteCategory(ctx context.Context, userID, storeID, id pgtype
 			},
 		})
 	})
+	// Файлы удаляются после фиксации транзакции: при ошибке фото остаётся.
+	if err == nil && image != nil && s.imageFiles != nil {
+		s.imageFiles.RemoveCategoryFiles(context.WithoutCancel(ctx), storeID, image.ID)
+	}
+	return err
 }
 
 // checkMove проверяет, что на новом месте унаследованные атрибуты не совпадут с
@@ -278,6 +288,9 @@ func load(ctx context.Context, q *queries.Queries) (tree, error) {
 	categories := make(tree, len(rows))
 	for i, row := range rows {
 		categories[i] = Category{ID: row.ID, Number: int(row.Number), CategoryInput: CategoryInput{ParentID: row.ParentID, NameRU: row.NameRu, NameTG: row.NameTg}}
+		if row.ImageID.Valid {
+			categories[i].Image = &Image{ID: row.ImageID, Width: row.ImageWidth.Int32, Height: row.ImageHeight.Int32}
+		}
 	}
 	return categories, nil
 }

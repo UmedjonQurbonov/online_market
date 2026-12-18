@@ -12,7 +12,7 @@ import (
 	"github.com/UmedjonQurbonov/online_market/services/api/internal/images"
 )
 
-const defaultBranding = `"branding":{"primary_color":"#1e4fd8","secondary_color":"#ffffff","logo":null}`
+const defaultBranding = `"branding":{"primary_color":"#1e4fd8","secondary_color":"#ffffff","logo":null,"banners":[]}`
 
 func brandingPath(storeID string) string { return "/admin/stores/" + storeID + "/branding" }
 func logoPath(storeID string) string     { return "/admin/stores/" + storeID + "/logo" }
@@ -22,7 +22,7 @@ func colors(primary, secondary string) string {
 }
 
 func brandingBody(primary, secondary string) string {
-	return strings.TrimSuffix(colors(primary, secondary), "}") + `,"logo":null}`
+	return strings.TrimSuffix(colors(primary, secondary), "}") + `,"logo":null,"banners":[]}`
 }
 
 func logoFiles(storeID, id string) []string {

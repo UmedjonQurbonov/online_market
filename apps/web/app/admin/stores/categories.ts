@@ -2,7 +2,9 @@
 
 import type { components } from "@online-market/api-client";
 import { redirect } from "next/navigation";
+import { refresh } from "next/cache";
 import { requestOptions, serverApi } from "../../../lib/api";
+import { fileProblem, UPLOAD_TIMEOUT_MS } from "../../../lib/photos";
 import { sessionHeaders } from "../../../lib/session";
 import { field, send, type StoreError } from "../../../lib/store-request";
 
@@ -97,4 +99,36 @@ export async function applyTemplate(
     return { template, error: result.error };
   }
   redirect(`/stores/${storeId}/categories`);
+}
+
+export type CategoryImageState = { error?: StoreError; saved?: boolean };
+
+/** Загружает фото категории вместо прежнего или убирает его: действие - в поле $do. */
+export async function changeCategoryImage(
+  _previous: CategoryImageState,
+  form: FormData,
+): Promise<CategoryImageState> {
+  const params = {
+    path: { storeId: field(form, "store_id"), categoryId: field(form, "category_id") },
+  };
+  const remove = field(form, "$do") === "delete";
+  const file = form.get("file");
+  const problem = remove ? null : fileProblem(file);
+  if (problem) return { error: problem };
+  const { error } = await send(async () => {
+    const headers = await sessionHeaders("user", form);
+    const path = "/admin/stores/{storeId}/categories/{categoryId}/image" as const;
+    return remove
+      ? serverApi().DELETE(path, { params, headers, ...requestOptions() })
+      : serverApi().PUT(path, {
+          params,
+          // В схеме тело - строка (binary), на деле отправляется сам файл.
+          body: file as unknown as string,
+          bodySerializer: (body) => body,
+          headers: { ...headers, "Content-Type": "application/octet-stream" },
+          ...requestOptions(UPLOAD_TIMEOUT_MS),
+        });
+  });
+  refresh();
+  return error ? { error } : { saved: true };
 }

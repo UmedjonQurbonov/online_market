@@ -9,7 +9,7 @@ const notFound = () =>
   });
 
 /**
- * Отдаёт фотографию товара или логотип из локального хранилища Go API (ADR-008): браузер
+ * Отдаёт фотографию товара, логотип, баннер или фото категории из локального хранилища Go API (ADR-008): браузер
  * к API не обращается. В production FILES_PUBLIC_URL ведёт прямо в хранилище.
  * Фотографии публичны, поэтому сессия не проверяется.
  */
@@ -20,17 +20,20 @@ export async function GET(
   const path = parsePhotoPath(`/files/${(await params).path.join("/")}`);
   if (!path) return notFound();
   try {
-    const { storeId, productId, imageId, file } = path;
+    const { storeId, productId, folder, imageId, file } = path;
     const options = { parseAs: "arrayBuffer", ...requestOptions() } as const;
+    const own = { params: { path: { storeId, imageId, file } }, ...options };
+    const api = serverApi();
     const { data, response } = productId
-      ? await serverApi().GET(
-          "/files/stores/{storeId}/products/{productId}/{imageId}/{file}",
-          { params: { path: { storeId, productId, imageId, file } }, ...options },
-        )
-      : await serverApi().GET("/files/stores/{storeId}/logo/{imageId}/{file}", {
-          params: { path: { storeId, imageId, file } },
+      ? await api.GET("/files/stores/{storeId}/products/{productId}/{imageId}/{file}", {
+          params: { path: { storeId, productId, imageId, file } },
           ...options,
-        });
+        })
+      : folder === "banners"
+        ? await api.GET("/files/stores/{storeId}/banners/{imageId}/{file}", own)
+        : folder === "categories"
+          ? await api.GET("/files/stores/{storeId}/categories/{imageId}/{file}", own)
+          : await api.GET("/files/stores/{storeId}/logo/{imageId}/{file}", own);
     if (response.status === 404) return notFound();
     if (!data) throw new Error(`HTTP ${response.status}`);
     return new Response(data as ArrayBuffer, {

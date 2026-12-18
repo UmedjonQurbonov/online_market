@@ -48,7 +48,7 @@ func NewRouter(d Deps) http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(requireInternalKey(d.InternalKey))
 		r.Get("/public/stores/{slug}", inStorefront(d.Stores, handlePublicStore(d.StoreAdmin, d.Photos)))
-		r.Get("/public/stores/{slug}/categories", inStorefront(d.Stores, handlePublicCategories(d.Catalog)))
+		r.Get("/public/stores/{slug}/categories", inStorefront(d.Stores, handlePublicCategories(d.Catalog, d.Photos)))
 		r.Post("/public/stores/{slug}/products/search", inStorefront(d.Stores, handleListing(d.Catalog, d.Photos)))
 		r.Get("/public/stores/{slug}/products/{number}", inStorefront(d.Stores, handlePublicProduct(d.Catalog, d.Photos)))
 		r.Post("/public/stores/{slug}/cart", inStorefront(d.Stores, handleQuoteCart(d.Orders, d.Photos)))
@@ -58,6 +58,8 @@ func NewRouter(d Deps) http.Handler {
 		r.Get("/public/stores/{slug}/order", handleOrderStatus(d.Orders, d.Photos))
 		r.Get("/files/stores/{storeId}/products/{productId}/{imageId}/{file}", handleFile(d.Files, productFile))
 		r.Get("/files/stores/{storeId}/logo/{imageId}/{file}", handleFile(d.Files, logoFile))
+		r.Get("/files/stores/{storeId}/banners/{imageId}/{file}", handleFile(d.Files, bannerFile))
+		r.Get("/files/stores/{storeId}/categories/{imageId}/{file}", handleFile(d.Files, categoryFile))
 		r.Post("/auth/otp", handleSendOTP(d.OTP))
 		r.Get("/auth/telegram", handleLoginBot(d.Telegram))
 		r.Post("/auth/login", handleLogin(d.Accounts))
@@ -79,6 +81,8 @@ func NewRouter(d Deps) http.Handler {
 			r.Put("/admin/stores/{storeId}/branding", inStore(d.StoreAdmin, store.EditSettings, handleSaveColors(d.StoreAdmin, d.Photos)))
 			r.Put("/admin/stores/{storeId}/logo", inStore(d.StoreAdmin, store.EditSettings, handleSetLogo(d.Photos)))
 			r.Delete("/admin/stores/{storeId}/logo", inStore(d.StoreAdmin, store.EditSettings, handleDeleteLogo(d.Photos)))
+			r.Post("/admin/stores/{storeId}/banners", inStore(d.StoreAdmin, store.EditSettings, handleAddBanner(d.Photos)))
+			r.Delete("/admin/stores/{storeId}/banners/{bannerId}", inStore(d.StoreAdmin, store.EditSettings, handleDeleteBanner(d.Photos)))
 
 			const publication = "/admin/stores/{storeId}/publication"
 			r.Get(publication, inStore(d.StoreAdmin, store.ViewStore, handleGetPublication(d.StoreAdmin)))
@@ -87,9 +91,11 @@ func NewRouter(d Deps) http.Handler {
 			r.Post("/admin/stores/{storeId}/previews", inStore(d.StoreAdmin, store.EditSettings, handleCreatePreview(d.StoreAdmin)))
 
 			const categories = "/admin/stores/{storeId}/categories"
-			r.Get(categories, inStore(d.StoreAdmin, store.ViewStore, handleListCategories(d.Catalog)))
-			r.Post(categories, inStore(d.StoreAdmin, store.EditCatalog, handleCreateCategory(d.Catalog)))
-			r.Put(categories+"/{categoryId}", inStore(d.StoreAdmin, store.EditCatalog, handleUpdateCategory(d.Catalog)))
+			r.Get(categories, inStore(d.StoreAdmin, store.ViewStore, handleListCategories(d.Catalog, d.Photos)))
+			r.Post(categories, inStore(d.StoreAdmin, store.EditCatalog, handleCreateCategory(d.Catalog, d.Photos)))
+			r.Put(categories+"/{categoryId}", inStore(d.StoreAdmin, store.EditCatalog, handleUpdateCategory(d.Catalog, d.Photos)))
+			r.Put(categories+"/{categoryId}/image", inStore(d.StoreAdmin, store.EditCatalog, handleSetCategoryImage(d.Photos)))
+			r.Delete(categories+"/{categoryId}/image", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteCategoryImage(d.Photos)))
 			r.Delete(categories+"/{categoryId}", inStore(d.StoreAdmin, store.EditCatalog, handleDeleteCategory(d.Catalog)))
 
 			r.Get(categories+"/{categoryId}/attributes", inStore(d.StoreAdmin, store.ViewStore, handleListAttributes(d.Catalog)))

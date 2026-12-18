@@ -6,7 +6,7 @@
 SELECT pg_advisory_xact_lock(hashtextextended('categories:' || current_tenant_id()::text, 0));
 
 -- name: ListCategories :many
-SELECT id, number, parent_id, name_ru, name_tg FROM categories
+SELECT id, number, parent_id, name_ru, name_tg, image_id, image_width, image_height FROM categories
 WHERE tenant_id = current_tenant_id()
 ORDER BY lower(name_ru), id;
 
@@ -26,3 +26,7 @@ WHERE tenant_id = current_tenant_id() AND id = @id;
 
 -- name: DeleteCategory :exec
 DELETE FROM categories WHERE tenant_id = current_tenant_id() AND id = @id;
+
+-- name: SetCategoryImage :exec
+UPDATE categories SET image_id = @image_id, image_width = @image_width, image_height = @image_height
+WHERE tenant_id = current_tenant_id() AND id = @id;

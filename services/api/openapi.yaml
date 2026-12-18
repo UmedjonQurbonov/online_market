@@ -530,6 +530,112 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /files/stores/{storeId}/banners/{imageId}/{file}:
+    get:
+      operationId: getBannerFile
+      summary: Файл баннера из локального хранилища
+      description: >-
+        Только при локальном хранилище (ADR-008). Баннеры публичны,
+        сессия не нужна. Адрес не меняется вместе с файлом, ответ можно хранить в
+        кэше бессрочно.
+      security:
+        - internalKey: []
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: imageId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [thumb.webp, card.webp, full.webp, share.jpg]
+      responses:
+        "200":
+          description: Файл WebP, у share.jpg - JPEG
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Файла нет (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /files/stores/{storeId}/categories/{imageId}/{file}:
+    get:
+      operationId: getCategoryImageFile
+      summary: Файл фото категории из локального хранилища
+      description: >-
+        Только при локальном хранилище (ADR-008). Фото категорий публичны,
+        сессия не нужна. Адрес не меняется вместе с файлом, ответ можно хранить в
+        кэше бессрочно.
+      security:
+        - internalKey: []
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: imageId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [thumb.webp, card.webp, full.webp, share.jpg]
+      responses:
+        "200":
+          description: Файл WebP, у share.jpg - JPEG
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/InvalidInternalKey"
+        "404":
+          description: Файла нет (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /auth/otp:
     post:
       operationId: sendOtp
@@ -1340,6 +1446,118 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/banners:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addBanner
+      summary: Добавить баннер на главную последним
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Оформление магазина с новым баннером
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+        "400":
+          description: "Не JPEG, PNG или WebP либо файл испорчен (invalid_image), invalid_request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "Баннеров уже 3 (image_limit_reached)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "Файл больше 10 МБ или картинка слишком большая (image_too_large)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/banners/{bannerId}:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bannerId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteBanner
+      summary: Убрать баннер
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "200":
+          description: Оформление магазина без этого баннера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина или баннера нет либо пользователь не состоит в магазине (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/stores/{storeId}/checkout-settings:
     parameters:
       - name: storeId
@@ -1615,6 +1833,101 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/categories/{categoryId}/image:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setCategoryImage
+      summary: Загрузить фото категории вместо прежнего
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Фото категории
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductImage"
+        "400":
+          description: "Не JPEG, PNG или WebP либо файл испорчен (invalid_image), invalid_request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина или категории нет либо пользователь не состоит в магазине (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "Файл больше 10 МБ или картинка слишком большая (image_too_large)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCategoryImage
+      summary: Убрать фото категории
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Фото нет
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина или категории нет либо пользователь не состоит в магазине (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
           content:
             application/json:
               schema:
@@ -3023,11 +3336,16 @@ components:
     Category:
       type: object
       additionalProperties: false
-      required: [id, parent_id, name_ru, name_tg]
+      required: [id, parent_id, name_ru, name_tg, image]
       properties:
         id:
           type: string
           format: uuid
+        image:
+          allOf:
+            - $ref: "#/components/schemas/ProductImage"
+          nullable: true
+          description: Фото на витрине, null - значок
         parent_id:
           type: string
           format: uuid
@@ -3748,7 +4066,7 @@ components:
     Branding:
       type: object
       additionalProperties: false
-      required: [primary_color, secondary_color, logo]
+      required: [primary_color, secondary_color, logo, banners]
       properties:
         primary_color:
           type: string
@@ -3761,6 +4079,12 @@ components:
             - $ref: "#/components/schemas/ProductImage"
           nullable: true
           description: Логотип, null - показывается название магазина
+        banners:
+          type: array
+          maxItems: 3
+          description: Баннеры на главной по порядку показа
+          items:
+            $ref: "#/components/schemas/ProductImage"
     SaveCheckoutSettingsRequest:
       type: object
       additionalProperties: false
@@ -4489,7 +4813,7 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [number, parent_number, name_ru, name_tg, has_products]
+            required: [number, parent_number, name_ru, name_tg, has_products, image]
             properties:
               number:
                 type: integer
@@ -4505,6 +4829,11 @@ components:
               has_products:
                 type: boolean
                 description: В категории или её подкатегориях есть товары в продаже
+              image:
+                allOf:
+                  - $ref: "#/components/schemas/ProductImage"
+                nullable: true
+                description: Фото на витрине, null - значок
     SearchProductsRequest:
       type: object
       additionalProperties: false

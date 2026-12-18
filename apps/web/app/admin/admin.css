@@ -1186,6 +1186,43 @@ input[type="color"]:not([type="hidden"]) {
   font-weight: 600;
 }
 
+/* Баннеры и фото категории - так, как их обрежет витрина. */
+.banners {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.banners li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.banners img,
+.category-photo {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  object-fit: cover;
+}
+
+.banners img {
+  width: min(100%, 360px);
+  height: auto;
+  aspect-ratio: 8 / 3;
+}
+
+.category-photo {
+  width: 120px;
+  height: 120px;
+  margin-bottom: 16px;
+}
+
 /* Карточка с QR-кодом. На бумагу попадает только она. */
 .qr {
   max-width: 320px;

@@ -46,17 +46,20 @@ func (q *Queries) DeleteCategory(ctx context.Context, id pgtype.UUID) error {
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT id, number, parent_id, name_ru, name_tg FROM categories
+SELECT id, number, parent_id, name_ru, name_tg, image_id, image_width, image_height FROM categories
 WHERE tenant_id = current_tenant_id()
 ORDER BY lower(name_ru), id
 `
 
 type ListCategoriesRow struct {
-	ID       pgtype.UUID
-	Number   int32
-	ParentID pgtype.UUID
-	NameRu   string
-	NameTg   string
+	ID          pgtype.UUID
+	Number      int32
+	ParentID    pgtype.UUID
+	NameRu      string
+	NameTg      string
+	ImageID     pgtype.UUID
+	ImageWidth  pgtype.Int4
+	ImageHeight pgtype.Int4
 }
 
 func (q *Queries) ListCategories(ctx context.Context) ([]ListCategoriesRow, error) {
@@ -74,6 +77,9 @@ func (q *Queries) ListCategories(ctx context.Context) ([]ListCategoriesRow, erro
 			&i.ParentID,
 			&i.NameRu,
 			&i.NameTg,
+			&i.ImageID,
+			&i.ImageWidth,
+			&i.ImageHeight,
 		); err != nil {
 			return nil, err
 		}
@@ -109,6 +115,28 @@ func (q *Queries) NextCategoryNumber(ctx context.Context) (int32, error) {
 	var last_category int32
 	err := row.Scan(&last_category)
 	return last_category, err
+}
+
+const setCategoryImage = `-- name: SetCategoryImage :exec
+UPDATE categories SET image_id = $1, image_width = $2, image_height = $3
+WHERE tenant_id = current_tenant_id() AND id = $4
+`
+
+type SetCategoryImageParams struct {
+	ImageID     pgtype.UUID
+	ImageWidth  pgtype.Int4
+	ImageHeight pgtype.Int4
+	ID          pgtype.UUID
+}
+
+func (q *Queries) SetCategoryImage(ctx context.Context, arg SetCategoryImageParams) error {
+	_, err := q.db.Exec(ctx, setCategoryImage,
+		arg.ImageID,
+		arg.ImageWidth,
+		arg.ImageHeight,
+		arg.ID,
+	)
+	return err
 }
 
 const updateCategory = `-- name: UpdateCategory :exec

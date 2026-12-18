@@ -112,9 +112,9 @@ func TestPublicCategories(t *testing.T) {
 	addCategory(t, s, token, s.a, "Краски", "")
 	addProduct(t, s, token, s.a, mixes, nil) // черновик
 	list := func(has bool) string {
-		return fmt.Sprintf(`{"categories":[{"number":3,"parent_number":null,"name_ru":"Краски","name_tg":"","has_products":false},`+
-			`{"number":2,"parent_number":1,"name_ru":"Смеси","name_tg":"","has_products":%[1]t},`+
-			`{"number":1,"parent_number":null,"name_ru":"Цемент","name_tg":"","has_products":%[1]t}]}`, has)
+		return fmt.Sprintf(`{"categories":[{"number":3,"parent_number":null,"name_ru":"Краски","name_tg":"","has_products":false,"image":null},`+
+			`{"number":2,"parent_number":1,"name_ru":"Смеси","name_tg":"","has_products":%[1]t,"image":null},`+
+			`{"number":1,"parent_number":null,"name_ru":"Цемент","name_tg":"","has_products":%[1]t,"image":null}]}`, has)
 	}
 	expect(t, request(t, s.router, "GET", categoriesOfA), 200, list(false))
 	addProduct(t, s, token, s.a, mixes, fields{"status": "active"})

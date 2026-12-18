@@ -21,8 +21,10 @@ function visit(path: string) {
 }
 
 const LOGO = `stores/${ID}/logo/${ID}/card.webp`;
+const BANNER = `stores/${ID}/banners/${ID}/full.webp`;
+const CATEGORY = `stores/${ID}/categories/${ID}/card.webp`;
 
-test.each([PATH, LOGO])("отдаёт файл из Go API без изменений: %s", async (path) => {
+test.each([PATH, LOGO, BANNER, CATEGORY])("отдаёт файл из Go API без изменений: %s", async (path) => {
   const file = Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0xff, 0x80]);
   const requests: string[] = [];
   await startApi((request, response) => {
@@ -78,6 +80,8 @@ test("чужой адрес до API не доходит", async () => {
     `${PATH}/more`,
     `stores/${ID}/logo/card.webp`,
     `stores/${ID}/logo/${ID}/${ID}/card.webp`,
+    `stores/${ID}/banner/${ID}/card.webp`,
+    `stores/${ID}/categories/${ID}/${ID}/card.webp`,
   ]) {
     expect((await visit(path)).status).toBe(404);
   }

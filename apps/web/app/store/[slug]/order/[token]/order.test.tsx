@@ -20,7 +20,7 @@ const TOKEN = "Ab0_-".repeat(8) + "xyz";
 const order = {
   number: 1001, status: "new", created_at: "2026-12-16T10:00:00Z", lang: "ru", method: "pickup",
   masked_phone: "+992 •• ••• •5 67", masked_address: "", subtotal: "10.00", discount: "0.00", shipping: null, total: "10.00", currency: "TJS",
-  lines: [], store: { slug: "stroy", name: "Строй & Ко", phone: "", pickup_address_ru: "", pickup_address_tg: "", branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null } },
+  lines: [], store: { slug: "stroy", name: "Строй & Ко", phone: "", pickup_address_ru: "", pickup_address_tg: "", branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null, banners: [] } },
 } as unknown as GuestOrder;
 
 const open = (status = 200, body: object = order) =>

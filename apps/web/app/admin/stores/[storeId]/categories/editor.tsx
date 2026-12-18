@@ -12,6 +12,7 @@ import { requireSession } from "../../../../../lib/session";
 import { BackLink } from "../../../back-link";
 import { AdminHeader } from "../../../header";
 import { CategoryForm, DeleteCategoryForm } from "./form";
+import { CategoryPhotoForm } from "./photo-form";
 
 type Props = { storeId: string; categoryId?: string };
 
@@ -65,6 +66,16 @@ export async function CategoryEditor({ storeId, categoryId }: Props) {
           />
           {category && <DeleteCategoryForm {...ids} />}
         </section>
+        {category && (
+          <CategoryPhotoForm
+            key={category.id}
+            csrfToken={session.csrf_token}
+            storeId={store.id}
+            categoryId={category.id}
+            name={localName(category, lang)}
+            image={category.image}
+          />
+        )}
       </main>
     </>
   );

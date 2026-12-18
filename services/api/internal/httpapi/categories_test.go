@@ -33,7 +33,7 @@ func categoryJSON(id, nameRU, nameTG, parent string) string {
 	} else {
 		parent = `"` + parent + `"`
 	}
-	return `{"id":"` + id + `","parent_id":` + parent + `,"name_ru":"` + nameRU + `","name_tg":"` + nameTG + `"}`
+	return `{"id":"` + id + `","parent_id":` + parent + `,"name_ru":"` + nameRU + `","name_tg":"` + nameTG + `","image":null}`
 }
 
 func addCategory(t *testing.T, s *shop, token, storeID, name, parent string) string {

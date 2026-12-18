@@ -6,7 +6,7 @@ const make = (
   parent_id: string | null,
   name_ru = id,
   name_tg = "",
-): Category => ({ id, parent_id, name_ru, name_tg });
+): Category => ({ id, parent_id, name_ru, name_tg, image: null });
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
 

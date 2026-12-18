@@ -28,6 +28,12 @@ type Photos interface {
 	SetLogo(ctx context.Context, userID, storeID pgtype.UUID, data []byte) (store.Branding, error)
 	DeleteLogo(ctx context.Context, userID, storeID pgtype.UUID) error
 	LogoURLs(storeID, logoID pgtype.UUID) map[string]string
+	AddBanner(ctx context.Context, userID, storeID pgtype.UUID, data []byte) (store.Branding, error)
+	DeleteBanner(ctx context.Context, userID, storeID, bannerID pgtype.UUID) (store.Branding, error)
+	BannerURLs(storeID, bannerID pgtype.UUID) map[string]string
+	SetCategoryImage(ctx context.Context, userID, storeID, categoryID pgtype.UUID, data []byte) (photos.Image, error)
+	DeleteCategoryImage(ctx context.Context, userID, storeID, categoryID pgtype.UUID) error
+	CategoryURLs(storeID, imageID pgtype.UUID) map[string]string
 }
 
 // FileOpener отдаёт файлы локального хранилища. В production браузер берёт
@@ -194,6 +200,22 @@ func logoFile(w http.ResponseWriter, r *http.Request, size images.Size) (string,
 		return "", false
 	}
 	return photos.LogoKey(ids[0], ids[1], size), true
+}
+
+func bannerFile(w http.ResponseWriter, r *http.Request, size images.Size) (string, bool) {
+	ids, ok := pathIDs(w, r, "storeId", "imageId")
+	if !ok {
+		return "", false
+	}
+	return photos.BannerKey(ids[0], ids[1], size), true
+}
+
+func categoryFile(w http.ResponseWriter, r *http.Request, size images.Size) (string, bool) {
+	ids, ok := pathIDs(w, r, "storeId", "imageId")
+	if !ok {
+		return "", false
+	}
+	return photos.CategoryKey(ids[0], ids[1], size), true
 }
 
 func pathIDs(w http.ResponseWriter, r *http.Request, names ...string) ([]pgtype.UUID, bool) {

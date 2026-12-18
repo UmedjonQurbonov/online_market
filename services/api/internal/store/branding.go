@@ -32,12 +32,17 @@ type Logo struct {
 	Width, Height int32
 }
 
+// Banner - баннер на главной витрины. Размеры - у самой большой версии (full).
+type Banner = Logo
+
 // Branding - оформление витрины (ADR-010). Читаемость при любых цветах
 // обеспечивает сама витрина.
 type Branding struct {
 	Primary   string // кнопки и ссылки
 	Secondary string // шапка
 	Logo      *Logo  // nil - показывается название
+	// Banners - по порядку показа. Меняет пакет photos, UpdateBranding их не трогает.
+	Banners []Banner
 }
 
 // Storefront - то, что витрина показывает на каждой странице.
@@ -81,16 +86,24 @@ func (s *Service) SaveColors(ctx context.Context, userID, storeID pgtype.UUID, p
 
 // LoadBranding возвращает оформление в транзакции вызывающего кода.
 func LoadBranding(ctx context.Context, q *queries.Queries) (Branding, error) {
+	b := Branding{Primary: defaultPrimary, Secondary: defaultSecondary}
 	row, err := q.GetBranding(ctx)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Branding{Primary: defaultPrimary, Secondary: defaultSecondary}, nil
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, pgx.ErrNoRows): // цвета и логотип не менялись
+	case err != nil:
 		return Branding{}, fmt.Errorf("get branding: %w", err)
+	default:
+		b.Primary, b.Secondary = row.PrimaryColor, row.SecondaryColor
+		if row.LogoID.Valid {
+			b.Logo = &Logo{ID: row.LogoID, Width: row.LogoWidth.Int32, Height: row.LogoHeight.Int32}
+		}
 	}
-	b := Branding{Primary: row.PrimaryColor, Secondary: row.SecondaryColor}
-	if row.LogoID.Valid {
-		b.Logo = &Logo{ID: row.LogoID, Width: row.LogoWidth.Int32, Height: row.LogoHeight.Int32}
+	banners, err := q.ListBanners(ctx)
+	if err != nil {
+		return Branding{}, fmt.Errorf("list banners: %w", err)
+	}
+	for _, banner := range banners {
+		b.Banners = append(b.Banners, Banner{ID: banner.ID, Width: banner.Width, Height: banner.Height})
 	}
 	return b, nil
 }

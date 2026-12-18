@@ -20,6 +20,8 @@ type publicCategory struct {
 	NameRU       string `json:"name_ru"`
 	NameTG       string `json:"name_tg"`
 	HasProducts  bool   `json:"has_products"`
+	// Image - фото на витрине, null - значок.
+	Image *imageResponse `json:"image"`
 }
 
 type publicCategoryList struct {
@@ -27,7 +29,7 @@ type publicCategoryList struct {
 }
 
 // handlePublicCategories отдаёт витрине дерево категорий плоским списком.
-func handlePublicCategories(catalogs Catalog) publicHandler {
+func handlePublicCategories(catalogs Catalog, p Photos) publicHandler {
 	return func(w http.ResponseWriter, r *http.Request, current publicStore) {
 		categories, err := catalogs.PublicCategories(r.Context(), current.ID)
 		if err != nil {
@@ -36,7 +38,10 @@ func handlePublicCategories(catalogs Catalog) publicHandler {
 		}
 		response := publicCategoryList{Categories: make([]publicCategory, len(categories))}
 		for i, c := range categories {
-			response.Categories[i] = publicCategory{Number: c.Number, NameRU: c.NameRU, NameTG: c.NameTG, HasProducts: c.HasProducts}
+			response.Categories[i] = publicCategory{
+				Number: c.Number, NameRU: c.NameRU, NameTG: c.NameTG, HasProducts: c.HasProducts,
+				Image: categoryImage(p, current.ID, c.Image),
+			}
 			if c.ParentNumber != 0 {
 				response.Categories[i].ParentNumber = &c.ParentNumber
 			}

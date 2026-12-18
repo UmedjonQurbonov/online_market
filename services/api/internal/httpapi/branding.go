@@ -19,15 +19,27 @@ type brandingRequest struct {
 // brandingResponse одинаков для админки и витрины: закрытых данных в нём нет.
 type brandingResponse struct {
 	brandingRequest
-	Logo *imageResponse `json:"logo"`
+	Logo    *imageResponse  `json:"logo"`
+	Banners []imageResponse `json:"banners"`
 }
 
 func newBrandingResponse(p Photos, storeID pgtype.UUID, b store.Branding) brandingResponse {
-	response := brandingResponse{brandingRequest: brandingRequest{PrimaryColor: b.Primary, SecondaryColor: b.Secondary}}
-	if b.Logo != nil && p != nil {
+	response := brandingResponse{
+		brandingRequest: brandingRequest{PrimaryColor: b.Primary, SecondaryColor: b.Secondary},
+		Banners:         []imageResponse{}, // [] вместо null
+	}
+	if p == nil {
+		return response
+	}
+	if b.Logo != nil {
 		response.Logo = &imageResponse{
 			ID: b.Logo.ID, Width: b.Logo.Width, Height: b.Logo.Height, URLs: newImageURLs(p.LogoURLs(storeID, b.Logo.ID)),
 		}
+	}
+	for _, banner := range b.Banners {
+		response.Banners = append(response.Banners, imageResponse{
+			ID: banner.ID, Width: banner.Width, Height: banner.Height, URLs: newImageURLs(p.BannerURLs(storeID, banner.ID)),
+		})
 	}
 	return response
 }
@@ -81,6 +93,37 @@ func handleDeleteLogo(p Photos) storeHandler {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// handleAddBanner принимает файл телом запроса и возвращает оформление с новым баннером.
+func handleAddBanner(p Photos) storeHandler {
+	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
+		data, ok := readImage(w, r)
+		if !ok {
+			return
+		}
+		saved, err := p.AddBanner(r.Context(), sessionFrom(r.Context()).userID, current.ID, data)
+		if err != nil {
+			writeBrandingError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, newBrandingResponse(p, current.ID, saved))
+	}
+}
+
+func handleDeleteBanner(p Photos) storeHandler {
+	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
+		bannerID, ok := pathID(w, r, "bannerId")
+		if !ok {
+			return
+		}
+		saved, err := p.DeleteBanner(r.Context(), sessionFrom(r.Context()).userID, current.ID, bannerID)
+		if err != nil {
+			writeBrandingError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, newBrandingResponse(p, current.ID, saved))
 	}
 }
 
