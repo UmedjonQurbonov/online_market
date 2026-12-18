@@ -58,6 +58,7 @@ type listingRequest struct {
 	PriceFrom  *string      `json:"price_from"`
 	PriceTo    *string      `json:"price_to"`
 	InStock    bool         `json:"in_stock"`
+	OnSale     bool         `json:"on_sale"`
 	Attributes []struct {
 		AttributeID string   `json:"attribute_id"`
 		OptionIDs   []string `json:"option_ids"`
@@ -69,7 +70,7 @@ type listingRequest struct {
 
 // query переводит запрос в данные каталога. Любая ошибка - catalog.ErrInvalidListing.
 func (l listingRequest) query() (catalog.ListingQuery, error) {
-	query := catalog.ListingQuery{Search: l.Search, Sort: l.Sort, Page: l.Page, InStock: l.InStock}
+	query := catalog.ListingQuery{Search: l.Search, Sort: l.Sort, Page: l.Page, InStock: l.InStock, OnSale: l.OnSale}
 	if l.Category != nil {
 		// Ноль означал бы весь каталог.
 		if query.Category = *l.Category; query.Category == 0 {

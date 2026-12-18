@@ -1356,6 +1356,59 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/stores/{storeId}/sale:
+    parameters:
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setSale
+      summary: Назначить конец акции или убрать акцию
+      security:
+        - internalKey: []
+          session: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetSaleRequest"
+      responses:
+        "200":
+          description: Оформление магазина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+        "400":
+          description: "Конец акции уже прошёл или позже чем через 90 дней (invalid_sale_end), invalid_request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Магазина нет или пользователь в нём не состоит (not_found)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/stores/{storeId}/logo:
     parameters:
       - name: storeId
@@ -3187,6 +3240,7 @@ components:
             - invalid_credentials
             - weak_password
             - telegram_unavailable
+            - invalid_sale_end
         attribute_id:
           type: string
           format: uuid
@@ -4052,6 +4106,16 @@ components:
           description: Условия доставки, до 300 символов
         terms_tg:
           type: string
+    SetSaleRequest:
+      type: object
+      additionalProperties: false
+      required: [ends_at]
+      properties:
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Конец акции, null - убрать акцию. Секунды отбрасываются
     SaveColorsRequest:
       type: object
       additionalProperties: false
@@ -4066,7 +4130,7 @@ components:
     Branding:
       type: object
       additionalProperties: false
-      required: [primary_color, secondary_color, logo, banners]
+      required: [primary_color, secondary_color, logo, banners, sale_ends_at]
       properties:
         primary_color:
           type: string
@@ -4079,6 +4143,11 @@ components:
             - $ref: "#/components/schemas/ProductImage"
           nullable: true
           description: Логотип, null - показывается название магазина
+        sale_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Конец акции, null - акции нет или она закончилась
         banners:
           type: array
           maxItems: 3
@@ -4866,6 +4935,9 @@ components:
           nullable: true
         in_stock:
           type: boolean
+        on_sale:
+          type: boolean
+          description: Только товары со скидкой (со старой ценой)
         attributes:
           type: array
           maxItems: 10

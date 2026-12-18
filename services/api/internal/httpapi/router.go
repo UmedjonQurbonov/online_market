@@ -81,6 +81,7 @@ func NewRouter(d Deps) http.Handler {
 			r.Put("/admin/stores/{storeId}/branding", inStore(d.StoreAdmin, store.EditSettings, handleSaveColors(d.StoreAdmin, d.Photos)))
 			r.Put("/admin/stores/{storeId}/logo", inStore(d.StoreAdmin, store.EditSettings, handleSetLogo(d.Photos)))
 			r.Delete("/admin/stores/{storeId}/logo", inStore(d.StoreAdmin, store.EditSettings, handleDeleteLogo(d.Photos)))
+			r.Put("/admin/stores/{storeId}/sale", inStore(d.StoreAdmin, store.EditSettings, handleSetSale(d.StoreAdmin, d.Photos)))
 			r.Post("/admin/stores/{storeId}/banners", inStore(d.StoreAdmin, store.EditSettings, handleAddBanner(d.Photos)))
 			r.Delete("/admin/stores/{storeId}/banners/{bannerId}", inStore(d.StoreAdmin, store.EditSettings, handleDeleteBanner(d.Photos)))
 
@@ -241,6 +242,7 @@ const (
 	codeInvalidDeliveryPrice = "invalid_delivery_price"
 	codeInvalidDeliveryTerms = "invalid_delivery_terms"
 	codeInvalidColor         = "invalid_color"
+	codeInvalidSaleEnd       = "invalid_sale_end"
 	codeInvalidCart          = "invalid_cart"
 	codeInvalidComment       = "invalid_comment"
 	codeInvalidAddress       = "invalid_address"

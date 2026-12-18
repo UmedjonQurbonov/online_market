@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -16,6 +17,12 @@ import (
 
 // ErrInvalidColor - цвет записан не как #rrggbb.
 var ErrInvalidColor = errors.New("store: invalid color")
+
+// ErrInvalidSaleEnd - конец акции уже прошёл или дальше MaxSaleDays.
+var ErrInvalidSaleEnd = errors.New("store: invalid sale end")
+
+// MaxSaleDays - на сколько дней вперёд можно назначить конец акции.
+const MaxSaleDays = 90
 
 // Цвета магазина, который их не выбирал. Те же - в apps/web/lib/theme.ts.
 const (
@@ -43,6 +50,8 @@ type Branding struct {
 	Logo      *Logo  // nil - показывается название
 	// Banners - по порядку показа. Меняет пакет photos, UpdateBranding их не трогает.
 	Banners []Banner
+	// SaleEnds - конец акции, nil - акции нет. Прошедшая дата витрине не видна.
+	SaleEnds *time.Time
 }
 
 // Storefront - то, что витрина показывает на каждой странице.
@@ -64,6 +73,30 @@ func (s *Service) Storefront(ctx context.Context, storeID pgtype.UUID) (Storefro
 		return err
 	})
 	return front, err
+}
+
+// SetSale назначает конец акции или, если ends - nil, убирает акцию. Право
+// EditSettings проверяет вызывающий код.
+func (s *Service) SetSale(ctx context.Context, userID, storeID pgtype.UUID, ends *time.Time) (Branding, error) {
+	if ends != nil {
+		now := time.Now()
+		if !ends.After(now) || ends.After(now.AddDate(0, 0, MaxSaleDays)) {
+			return Branding{}, ErrInvalidSaleEnd
+		}
+		// Секунды владелец не выбирает.
+		rounded := ends.Truncate(time.Minute)
+		ends = &rounded
+	}
+	var saved Branding
+	err := s.db.WithTenantTx(ctx, storeID, func(tx pgx.Tx) error {
+		var err error
+		_, saved, err = UpdateBranding(ctx, queries.New(tx), userID, storeID, func(b *Branding) { b.SaleEnds = ends })
+		return err
+	})
+	if err != nil {
+		return Branding{}, err
+	}
+	return saved, nil
 }
 
 // SaveColors меняет цвета от имени userID и возвращает оформление. Право
@@ -96,6 +129,10 @@ func LoadBranding(ctx context.Context, q *queries.Queries) (Branding, error) {
 		b.Primary, b.Secondary = row.PrimaryColor, row.SecondaryColor
 		if row.LogoID.Valid {
 			b.Logo = &Logo{ID: row.LogoID, Width: row.LogoWidth.Int32, Height: row.LogoHeight.Int32}
+		}
+		if row.SaleEndsAt.Valid {
+			ends := row.SaleEndsAt.Time
+			b.SaleEnds = &ends
 		}
 	}
 	banners, err := q.ListBanners(ctx)
@@ -138,6 +175,9 @@ func UpdateBranding(ctx context.Context, q *queries.Queries, userID, storeID pgt
 		params.LogoWidth = pgtype.Int4{Int32: logo.Width, Valid: true}
 		params.LogoHeight = pgtype.Int4{Int32: logo.Height, Valid: true}
 	}
+	if updated.SaleEnds != nil {
+		params.SaleEndsAt = pgtype.Timestamptz{Time: *updated.SaleEnds, Valid: true}
+	}
 	if err := q.SaveBranding(ctx, params); err != nil {
 		return old, updated, fmt.Errorf("save branding: %w", err)
 	}
@@ -150,5 +190,9 @@ func (b Branding) fields() map[string]any {
 	if b.Logo != nil {
 		logo = b.Logo.ID
 	}
-	return map[string]any{"primary_color": b.Primary, "secondary_color": b.Secondary, "logo": logo}
+	var sale any // nil - акции нет
+	if b.SaleEnds != nil {
+		sale = b.SaleEnds.UTC().Format(time.RFC3339)
+	}
+	return map[string]any{"primary_color": b.Primary, "secondary_color": b.Secondary, "logo": logo, "sale_ends_at": sale}
 }

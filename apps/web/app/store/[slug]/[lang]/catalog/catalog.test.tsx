@@ -33,7 +33,7 @@ const store = {
   pickup: null,
   delivery: null,
   currency: "TJS",
-  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null, banners: [] }, preview: false,
+  branding: { primary_color: "#0b6b4f", secondary_color: "#ffffff", logo: null, banners: [], sale_ends_at: null }, preview: false,
 };
 
 const category = (
@@ -88,7 +88,13 @@ const list: ProductList = {
   ],
 };
 
-type Options = { lang?: string; search?: SearchParams; list?: Partial<ProductList>; status?: number };
+type Options = {
+  lang?: string;
+  search?: SearchParams;
+  list?: Partial<ProductList>;
+  status?: number;
+  saleEnds?: string;
+};
 
 /** Отвечает за Go API и запоминает запрос товаров. */
 async function open(segment: string | undefined, options: Options = {}) {
@@ -98,7 +104,10 @@ async function open(segment: string | undefined, options: Options = {}) {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(body));
     };
-    if (req.url === "/public/stores/stroy") return reply(200, store);
+    if (req.url === "/public/stores/stroy") {
+      const sale_ends_at = options.saleEnds ?? null;
+      return reply(200, { ...store, branding: { ...store.branding, sale_ends_at } });
+    }
     if (req.url?.endsWith("/categories")) return reply(200, { categories });
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -279,6 +288,27 @@ test("главная показывает разделы и не больше в
   expect(page).toContain('href="/ru/catalog/1-stroymaterialy"');
   expect(page.match(/class="photo"/g)).toHaveLength(8);
   expect(page).toContain("Весь каталог");
+});
+
+test("пока идёт акция, на главной блок товаров со скидкой и дата конца", async () => {
+  const saleEnds = "2026-12-25T13:00:00Z";
+  const { props, sent } = await open(undefined, { saleEnds });
+  const page = renderToStaticMarkup(await StoreHomePage(props));
+  expect(sent).toMatchObject([
+    { category: null, sort: "new", page: 1 },
+    { category: null, sort: "new", page: 1, on_sale: true },
+  ]);
+  expect(page).toContain("<h2>Акция</h2>");
+  // Без JavaScript видна дата конца по Душанбе.
+  expect(page).toContain("До 25.12.2026, 18:00");
+  expect(page).toContain('id="sale-products"');
+});
+
+test("без акции блока нет", async () => {
+  const empty = await open(undefined, { saleEnds: "2026-12-25T13:00:00Z", list: { products: [] } });
+  expect(renderToStaticMarkup(await StoreHomePage(empty.props))).not.toContain("Акция");
+  const none = await open(undefined);
+  expect(renderToStaticMarkup(await StoreHomePage(none.props))).not.toContain("Акция");
 });
 
 async function searchHtml(search: SearchParams, options: Options = {}) {

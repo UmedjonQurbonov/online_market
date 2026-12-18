@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -24,6 +25,7 @@ type StoreAdmin interface {
 	Checkout(ctx context.Context, storeID pgtype.UUID) (store.CheckoutSettings, error)
 	Storefront(ctx context.Context, storeID pgtype.UUID) (store.Storefront, error)
 	SaveColors(ctx context.Context, userID, storeID pgtype.UUID, primary, secondary string) (store.Branding, error)
+	SetSale(ctx context.Context, userID, storeID pgtype.UUID, ends *time.Time) (store.Branding, error)
 	// Missing возвращает, чего не хватает для публикации.
 	Missing(ctx context.Context, storeID pgtype.UUID) ([]store.Requirement, error)
 	SetPublished(ctx context.Context, userID, storeID pgtype.UUID, published bool) error

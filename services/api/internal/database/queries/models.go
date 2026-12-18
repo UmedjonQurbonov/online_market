@@ -298,6 +298,7 @@ type StoreBranding struct {
 	LogoID         pgtype.UUID
 	LogoWidth      pgtype.Int4
 	LogoHeight     pgtype.Int4
+	SaleEndsAt     pgtype.Timestamptz
 }
 
 type StoreCheckout struct {

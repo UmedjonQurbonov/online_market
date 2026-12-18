@@ -472,6 +472,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/stores/{storeId}/sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Назначить конец акции или убрать акцию */
+        put: operations["setSale"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/stores/{storeId}/logo": {
         parameters: {
             query?: never;
@@ -964,7 +983,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "store_not_ready" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "product_in_orders" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms" | "invalid_color" | "invalid_cart" | "invalid_comment" | "invalid_address" | "consent_required" | "invalid_reason" | "link_expired" | "invalid_credentials" | "weak_password" | "telegram_unavailable";
+            code: "not_found" | "internal" | "invalid_internal_key" | "invalid_request" | "invalid_phone" | "unsupported_country" | "invalid_code" | "sms_unavailable" | "too_many_requests" | "unauthenticated" | "invalid_csrf_token" | "forbidden" | "store_inactive" | "invalid_name" | "invalid_slug" | "slug_taken" | "store_limit_reached" | "store_not_ready" | "invalid_name_tg" | "invalid_parent" | "category_too_deep" | "category_exists" | "category_not_empty" | "category_limit_reached" | "category_has_attributes" | "invalid_template" | "catalog_not_empty" | "invalid_type" | "invalid_unit" | "invalid_decimals" | "invalid_range" | "invalid_filter" | "invalid_position" | "invalid_options" | "attribute_exists" | "attribute_limit_reached" | "option_in_use" | "category_has_products" | "invalid_category" | "invalid_status" | "invalid_description" | "invalid_variants" | "invalid_sku" | "sku_taken" | "invalid_value" | "value_required" | "schema_changed" | "product_changed" | "product_limit_reached" | "invalid_product_unit" | "invalid_min_quantity" | "invalid_quantity_step" | "invalid_price" | "invalid_old_price" | "invalid_variant_attribute" | "variant_attribute_limit_reached" | "attribute_in_use" | "variants_not_distinct" | "variants_would_merge" | "invalid_stock" | "stock_changed" | "stock_below_reserved" | "unit_in_use" | "variant_reserved" | "product_in_orders" | "invalid_image" | "image_too_large" | "image_limit_reached" | "active_product_limit_reached" | "invalid_pickup_address" | "invalid_delivery_price" | "invalid_delivery_terms" | "invalid_color" | "invalid_cart" | "invalid_comment" | "invalid_address" | "consent_required" | "invalid_reason" | "link_expired" | "invalid_credentials" | "weak_password" | "telegram_unavailable" | "invalid_sale_end";
             /**
              * Format: uuid
              * @description Атрибут с неверным значением, только у invalid_value и value_required
@@ -1452,6 +1471,13 @@ export interface components {
             terms_ru: string;
             terms_tg: string;
         };
+        SetSaleRequest: {
+            /**
+             * Format: date-time
+             * @description Конец акции, null - убрать акцию. Секунды отбрасываются
+             */
+            ends_at: string | null;
+        };
         SaveColorsRequest: {
             /** @description Цвет кнопок и ссылок, #rrggbb */
             primary_color: string;
@@ -1463,6 +1489,11 @@ export interface components {
             secondary_color: string;
             /** @description Логотип, null - показывается название магазина */
             logo: components["schemas"]["ProductImage"] | null;
+            /**
+             * Format: date-time
+             * @description Конец акции, null - акции нет или она закончилась
+             */
+            sale_ends_at: string | null;
             /** @description Баннеры на главной по порядку показа */
             banners: components["schemas"]["ProductImage"][];
         };
@@ -1884,6 +1915,8 @@ export interface components {
             price_from?: string | null;
             price_to?: string | null;
             in_stock?: boolean;
+            /** @description Только товары со скидкой (со старой ценой) */
+            on_sale?: boolean;
             /** @description Фильтры из ответа, только вместе с категорией. Атрибуты не повторяются, всего не больше 50 значений */
             attributes?: {
                 /** Format: uuid */
@@ -3648,6 +3681,69 @@ export interface operations {
                 };
             };
             /** @description Цвет записан не как #rrggbb (invalid_color), invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Роли это не разрешено (forbidden), магазин не работает (store_inactive) или нет CSRF-токена (invalid_csrf_token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Магазина нет или пользователь в нём не состоит (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Внутренняя ошибка */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSaleRequest"];
+            };
+        };
+        responses: {
+            /** @description Оформление магазина */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Конец акции уже прошёл или позже чем через 90 дней (invalid_sale_end), invalid_request */
             400: {
                 headers: {
                     [name: string]: unknown;

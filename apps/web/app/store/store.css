@@ -617,6 +617,44 @@ button.secondary,
   visibility: hidden;
 }
 
+/* Акция - цветная полоса во всю ширину телефона, на компьютере - карточка. */
+.sale-block {
+  margin: 0 calc(-1 * var(--side));
+  padding: 16px var(--side) 4px;
+  background: var(--accent-soft);
+}
+
+.sale-block .section-head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.sale-block h2 {
+  color: var(--on-accent-soft);
+}
+
+.countdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  color: var(--on-accent-soft);
+  font-size: 14px;
+}
+
+.countdown-part {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.countdown-part strong {
+  font-family: var(--font-heading);
+  font-variant-numeric: tabular-nums;
+}
+
 .tile-photo {
   flex: none;
   width: 56px;
@@ -1753,6 +1791,12 @@ footer nav a {
 
   .row-arrows {
     display: flex;
+  }
+
+  .sale-block {
+    margin: 0;
+    padding: 20px 20px 8px;
+    border-radius: var(--card-radius);
   }
 
   .banners ul {

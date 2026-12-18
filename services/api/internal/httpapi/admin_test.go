@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -251,6 +252,10 @@ func TestStoreNameValidation(t *testing.T) {
 
 // brokenStoreAdmin отказывает, как недоступная база.
 type brokenStoreAdmin struct{ getWorks bool }
+
+func (brokenStoreAdmin) SetSale(context.Context, pgtype.UUID, pgtype.UUID, *time.Time) (store.Branding, error) {
+	return store.Branding{}, errors.New("secret details")
+}
 
 func (brokenStoreAdmin) List(context.Context, pgtype.UUID) ([]store.Store, error) {
 	return nil, errors.New("secret details")

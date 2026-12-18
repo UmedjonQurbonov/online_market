@@ -7,6 +7,7 @@ import { DEFAULT_COLORS, themeStyle, type Branding } from "../../../../lib/theme
 import { changeLogo, saveColors } from "../branding";
 import { BannersForm } from "./banners-form";
 import { usePhotoUpload } from "./photo-upload";
+import { SaleForm } from "./sale-form";
 
 type Props = {
   csrfToken: string;
@@ -94,6 +95,7 @@ export function BrandingForm({ csrfToken, storeId, storeName, branding }: Props)
         </p>
       </section>
       <BannersForm csrfToken={csrfToken} storeId={storeId} banners={branding.banners} />
+      <SaleForm csrfToken={csrfToken} storeId={storeId} endsAt={branding.sale_ends_at} />
       <section className="panel">
         <h2>{t.colors}</h2>
         <form action={action}>

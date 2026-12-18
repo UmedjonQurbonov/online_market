@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { requestOptions, serverApi } from "../../../lib/api";
 import { fileProblem, UPLOAD_TIMEOUT_MS } from "../../../lib/photos";
+import { fromLocalInput } from "../../../lib/sale";
 import { sessionHeaders } from "../../../lib/session";
 import { field, send, type StoreError } from "../../../lib/store-request";
 
@@ -89,6 +90,29 @@ export async function changeBanner(
           ...requestOptions(UPLOAD_TIMEOUT_MS),
         });
   });
+  refresh();
+  return error ? { error } : { saved: true };
+}
+
+/**
+ * Назначает конец акции по времени Душанбе из поля ends или, если $do - delete,
+ * убирает акцию.
+ */
+export async function saveSale(
+  _previous: BrandingState,
+  form: FormData,
+): Promise<BrandingState> {
+  const remove = field(form, "$do") === "delete";
+  const ends = remove ? null : fromLocalInput(field(form, "ends"));
+  if (!remove && !ends) return { error: "invalid_sale_end" };
+  const { error } = await send(async () =>
+    serverApi().PUT("/admin/stores/{storeId}/sale", {
+      params: { path: { storeId: field(form, "store_id") } },
+      body: { ends_at: ends },
+      headers: await sessionHeaders("user", form),
+      ...requestOptions(),
+    }),
+  );
   refresh();
   return error ? { error } : { saved: true };
 }

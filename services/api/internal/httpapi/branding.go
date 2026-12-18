@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -21,12 +22,18 @@ type brandingResponse struct {
 	brandingRequest
 	Logo    *imageResponse  `json:"logo"`
 	Banners []imageResponse `json:"banners"`
+	// SaleEndsAt - конец акции, null - акции нет или она закончилась.
+	SaleEndsAt *time.Time `json:"sale_ends_at"`
 }
 
 func newBrandingResponse(p Photos, storeID pgtype.UUID, b store.Branding) brandingResponse {
 	response := brandingResponse{
 		brandingRequest: brandingRequest{PrimaryColor: b.Primary, SecondaryColor: b.Secondary},
 		Banners:         []imageResponse{}, // [] вместо null
+	}
+	if b.SaleEnds != nil && b.SaleEnds.After(time.Now()) {
+		ends := b.SaleEnds.UTC()
+		response.SaleEndsAt = &ends
 	}
 	if p == nil {
 		return response
@@ -96,6 +103,25 @@ func handleDeleteLogo(p Photos) storeHandler {
 	}
 }
 
+type saleRequest struct {
+	EndsAt *time.Time `json:"ends_at"` // null - убрать акцию
+}
+
+func handleSetSale(stores StoreAdmin, p Photos) storeHandler {
+	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
+		var body saleRequest
+		if !readJSON(w, r, maxBrandingBody, &body) {
+			return
+		}
+		saved, err := stores.SetSale(r.Context(), sessionFrom(r.Context()).userID, current.ID, body.EndsAt)
+		if err != nil {
+			writeBrandingError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, newBrandingResponse(p, current.ID, saved))
+	}
+}
+
 // handleAddBanner принимает файл телом запроса и возвращает оформление с новым баннером.
 func handleAddBanner(p Photos) storeHandler {
 	return func(w http.ResponseWriter, r *http.Request, current store.Store) {
@@ -133,6 +159,8 @@ func writeBrandingError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, codeNotFound)
 	case errors.Is(err, store.ErrInvalidColor):
 		writeError(w, http.StatusBadRequest, codeInvalidColor)
+	case errors.Is(err, store.ErrInvalidSaleEnd):
+		writeError(w, http.StatusBadRequest, codeInvalidSaleEnd)
 	default:
 		writeImageError(w, "branding", err)
 	}

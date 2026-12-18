@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listingBody, parseListing } from "../../../../lib/listing-query";
+import { saleEndText } from "../../../../lib/sale";
 import { pageMetadata } from "../../../../lib/seo";
 import {
   getPublicCategories,
@@ -13,6 +14,7 @@ import { organizationData } from "../../../../lib/structured-data";
 import { Icon } from "../../../icons";
 import { JsonLd } from "../../json-ld";
 import { Banners } from "./banners";
+import { Countdown } from "./countdown";
 import { deliveryPrice } from "./delivery-price";
 import { loadStore, type StoreParams } from "./load";
 import { CategoryCards, ProductGrid } from "./products";
@@ -20,6 +22,7 @@ import { RowArrows } from "./row-arrows";
 import { StoreShell } from "./shell";
 
 const NEW_PRODUCTS = 8;
+const SALE_PRODUCTS = 12;
 /** Остальные категории - в каталоге. */
 const HOME_CATEGORIES = 6;
 
@@ -34,7 +37,8 @@ export async function generateMetadata(props: StoreParams): Promise<Metadata> {
     store,
     lang,
     heading: store.name,
-    description: t.homeDescription(store.name) + (ways && ` ${t.receiving}: ${ways}.`),
+    description:
+      t.homeDescription(store.name) + (ways && ` ${t.receiving}: ${ways}.`),
     path: () => "",
     image: logo ? { urls: logo.urls, alt: store.name } : undefined,
   });
@@ -43,13 +47,25 @@ export async function generateMetadata(props: StoreParams): Promise<Metadata> {
 
 export default async function StoreHomePage(props: StoreParams) {
   const { slug } = await props.params;
-  const [{ store, lang, t, cart }, categories, list] = await Promise.all([
-    loadStore(props),
+  const all = listingBody(parseListing({}), null);
+  const loaded = loadStore(props);
+  const [{ store, lang, t, cart }, categories, list, sale] = await Promise.all([
+    loaded,
     getPublicCategories(slug),
-    searchProducts(slug, listingBody(parseListing({}), null)),
+    searchProducts(slug, all),
+    // Товары со скидкой нужны, только пока идёт акция.
+    loaded.then(({ store }) =>
+      store.branding.sale_ends_at
+        ? searchProducts(slug, { ...all, on_sale: true })
+        : null,
+    ),
   ]);
   if (!categories || !list) notFound();
-  if (list === "invalid") throw new Error("Search products: HTTP 400");
+  if (list === "invalid" || sale === "invalid")
+    throw new Error("Search products: HTTP 400");
+  const endsAt = store.branding.sale_ends_at;
+  const saleProducts =
+    endsAt && sale ? sale.products.slice(0, SALE_PRODUCTS) : [];
   const { phone, pickup, delivery } = store;
   const top = subcategories(categories, null, lang);
   return (
@@ -58,7 +74,11 @@ export default async function StoreHomePage(props: StoreParams) {
       <h1 className="hidden">{store.name}</h1>
       <Banners
         banners={store.branding.banners}
-        labels={{ region: t.banners, back: t.previousBanner, forward: t.nextBanner }}
+        labels={{
+          region: t.banners,
+          back: t.previousBanner,
+          forward: t.nextBanner,
+        }}
       />
       {top.length > 0 && (
         <section>
@@ -70,7 +90,38 @@ export default async function StoreHomePage(props: StoreParams) {
               </Link>
             )}
           </div>
-          <CategoryCards categories={top.slice(0, HOME_CATEGORIES)} lang={lang} />
+          <CategoryCards
+            categories={top.slice(0, HOME_CATEGORIES)}
+            lang={lang}
+          />
+        </section>
+      )}
+      {endsAt && saleProducts.length > 0 && (
+        <section className="sale-block">
+          <div className="section-head">
+            <h2>{t.sale}</h2>
+            <Countdown
+              endsAt={endsAt}
+              labels={{
+                until: t.saleUntil(saleEndText(endsAt)),
+                left: t.saleLeft,
+                days: t.saleDays,
+                hours: t.saleHours,
+                minutes: t.saleMinutes,
+                over: t.saleOver,
+              }}
+            />
+            <RowArrows
+              target="sale-products"
+              labels={{ back: t.scrollBack, forward: t.scrollForward }}
+            />
+          </div>
+          <ProductGrid
+            id="sale-products"
+            products={saleProducts}
+            lang={lang}
+            cart={cart}
+          />
         </section>
       )}
       {list.products.length > 0 && (

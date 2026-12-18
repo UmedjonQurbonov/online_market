@@ -133,6 +133,7 @@ type ListingQuery struct {
 	Page               int // с единицы
 	PriceFrom, PriceTo *money.Amount
 	InStock            bool
+	OnSale             bool              // только варианты со старой ценой
 	Attributes         []AttributeFilter // только вместе с категорией
 }
 
@@ -269,6 +270,9 @@ func listingSQL(query ListingQuery, matches, branch []pgtype.UUID, schema []Attr
 	}
 	if query.InStock {
 		variant += " AND " + variantInStock
+	}
+	if query.OnSale {
+		variant += " AND v.old_price_minor IS NOT NULL"
 	}
 	if len(query.Attributes) > maxFilters {
 		return "", nil, ErrInvalidListing
