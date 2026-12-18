@@ -267,3 +267,11 @@ test("ссылка предпросмотра переносит токен в c
     expect(wrong.headers.get("set-cookie")).toBeNull();
   }
 });
+
+test("тестовую версию не индексируют поисковики", () => {
+  vi.stubEnv("DEMO", "1");
+  vi.stubEnv("SITE_HOSTS", "shop-x.trycloudflare.com=stroy");
+  const response = visit("shop-x.trycloudflare.com", "/ru");
+  expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+  expect(response.headers.get("x-middleware-rewrite")).toContain("/store/stroy/ru");
+});

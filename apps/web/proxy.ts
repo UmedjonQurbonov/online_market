@@ -20,6 +20,15 @@ const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
  * Встроенной проверки Server Actions мало: она пропускает запросы без Origin.
  */
 export function proxy(request: NextRequest) {
+  const response = route(request);
+  // Тестовая версия (docs/demo.md) не должна попасть в поисковики.
+  if (process.env.DEMO === "1") {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  return response;
+}
+
+function route(request: NextRequest) {
   const platformDomain = process.env.PLATFORM_DOMAIN;
   if (!platformDomain) {
     throw new Error("PLATFORM_DOMAIN is not set (see .env.example)");

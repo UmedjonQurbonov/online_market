@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { DemoNote } from "../demo-note";
 import { LangProvider } from "../../lib/i18n/provider";
 import { getLang } from "../../lib/language";
 import "./admin.css";
@@ -20,6 +21,7 @@ export default async function AdminLayout({
   return (
     <html lang={lang}>
       <body>
+        <DemoNote />
         <LangProvider lang={lang}>{children}</LangProvider>
       </body>
     </html>

@@ -6,6 +6,7 @@ import { getMessages } from "../../../../lib/language";
 import { canSeeOrders, getMyStore } from "../../../../lib/my-stores";
 import { getPublication } from "../../../../lib/publication";
 import { requireSession } from "../../../../lib/session";
+import { storeHost } from "../../../../lib/host";
 import { storeUrl } from "../../../../lib/store-url";
 import { Icon } from "../../../icons";
 import { AdminHeader } from "../../header";
@@ -40,7 +41,8 @@ export default async function StoreSettingsPage({ params }: Props) {
           </Link>
         </StoreHeader>
         <p className="hint">
-          {store.slug}.{process.env.PLATFORM_DOMAIN} · {t.roles[store.role]}
+          {storeHost(store.slug) ?? `${store.slug}.${process.env.PLATFORM_DOMAIN}`} ·{" "}
+          {t.roles[store.role]}
         </p>
         {publication ? (
           <section className="panel">

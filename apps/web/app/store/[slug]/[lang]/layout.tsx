@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { DemoNote } from "../../../demo-note";
 import { parseLang } from "../../../../lib/i18n/lang";
 import { getPublicStore } from "../../../../lib/stores";
 import { brandingStyle } from "../../../../lib/theme";
@@ -19,7 +20,10 @@ export default async function StoreLayout({ children, params }: Props) {
   const store = await getPublicStore(slug).catch(() => null);
   return (
     <html lang={parseLang(lang)}>
-      <body style={brandingStyle(store?.branding)}>{children}</body>
+      <body style={brandingStyle(store?.branding)}>
+        <DemoNote />
+        {children}
+      </body>
     </html>
   );
 }

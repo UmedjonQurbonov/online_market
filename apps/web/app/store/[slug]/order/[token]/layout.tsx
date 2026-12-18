@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { DemoNote } from "../../../../demo-note";
 import { getGuestOrder } from "../../../../../lib/guest-order";
 import { brandingStyle } from "../../../../../lib/theme";
 import "../../../store.css";
@@ -27,7 +28,10 @@ export default async function OrderLayout({ children, params }: Props) {
   const branding = order && order !== "expired" ? order.store.branding : undefined;
   return (
     <html lang="ru">
-      <body style={brandingStyle(branding)}>{children}</body>
+      <body style={brandingStyle(branding)}>
+        <DemoNote />
+        {children}
+      </body>
     </html>
   );
 }
