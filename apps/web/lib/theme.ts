@@ -7,6 +7,8 @@ export type Branding = components["schemas"]["Branding"];
 export const DEFAULT_COLORS = { primary: "#1e4fd8", secondary: "#ffffff" };
 
 const WHITE = "#ffffff";
+/** Серый фон главной и списков товаров (--page в store.css). */
+export const PAGE = "#f4f5f7";
 const BLACK = "#000000";
 /** WCAG AA: обычный текст и границы элементов управления. */
 const TEXT_CONTRAST = 4.5;
@@ -63,7 +65,8 @@ export function themeStyle(primary: string, secondary: string): CSSProperties {
     /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback;
   const accent = safe(primary, DEFAULT_COLORS.primary);
   const header = safe(secondary, DEFAULT_COLORS.secondary);
-  const link = readable(accent);
+  // Ссылки стоят и на белом, и на сером фоне: серый темнее, по нему и считаем.
+  const link = readable(accent, PAGE);
   const headerText = textOn(header);
   const variables = {
     "--accent": accent,

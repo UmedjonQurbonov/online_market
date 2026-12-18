@@ -30,14 +30,17 @@ export function ProductGrid({
   products,
   lang,
   cart,
+  id,
 }: {
   products: ListedProduct[];
   lang: Lang;
   cart: CartLine[];
+  /** Есть - товары идут одним рядом, его листают вбок (RowArrows). */
+  id?: string;
 }) {
   const t = storeTexts[lang];
   return (
-    <ul className="products">
+    <ul className={id ? "products row" : "products"} id={id}>
       {products.map((product, i) => {
         const price = t.price(showPrice(product.price));
         const percent = discount(product);

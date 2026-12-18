@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { contrast, DEFAULT_COLORS, themeStyle } from "./theme";
+import { contrast, DEFAULT_COLORS, PAGE, themeStyle } from "./theme";
 
 const theme = (primary: string, secondary = "#ffffff") =>
   themeStyle(primary, secondary) as Record<string, string>;
@@ -37,7 +37,7 @@ test("контраст достаточен при любых цветах", () 
       const style = theme(color, header);
       const pairs: [string, string, number][] = [
         ["--on-accent", style["--accent"], 4.5],
-        ["--link", "#ffffff", 4.5],
+        ["--link", PAGE, 4.5],
         ["--on-accent-soft", style["--accent-soft"], 7],
         ["--header-text", header, 4.5],
         ["--header-link", header, 4.5],

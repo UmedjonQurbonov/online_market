@@ -10,6 +10,10 @@
   --surface: #f3f4f6;
   --field: #f8f9fa;
   --radius: 12px;
+  /* Главная и списки товаров: белые карточки на сером фоне. */
+  --page: #f4f5f7;
+  --card-radius: 16px;
+  --card-shadow: 0 1px 3px rgb(17 24 39 / 8%), 0 1px 2px rgb(17 24 39 / 4%);
   /* Цвета магазина, см. lib/theme.ts. */
   --accent: #1e4fd8;
   --on-accent: #ffffff;
@@ -288,11 +292,11 @@ header nav {
 .search input {
   flex: 1;
   min-width: 0;
-  height: 44px;
-  padding: 0 12px 0 44px;
-  border: 1px solid var(--line);
+  height: 48px;
+  padding: 0 56px 0 16px;
+  border: 2px solid var(--accent-line);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: #fff;
   color: var(--ink);
   font: inherit;
   /* Меньше 16px - и iPhone увеличивает страницу при вводе. */
@@ -307,14 +311,16 @@ textarea::placeholder {
 
 .search button {
   position: absolute;
-  left: 0;
+  top: 4px;
+  right: 4px;
   width: 44px;
-  height: 44px;
+  height: 40px;
   min-height: 0;
   padding: 0;
   border: 0;
-  background: none;
-  color: var(--muted);
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Содержимое */
@@ -332,6 +338,10 @@ main > * {
   min-width: 0;
 }
 
+main.grey {
+  background: var(--page);
+}
+
 main > section + section {
   margin-top: 8px;
 }
@@ -341,6 +351,10 @@ main > section + section {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.section-head h2 {
+  margin-right: auto;
 }
 
 .section-head a {
@@ -456,13 +470,13 @@ button.secondary,
   align-items: center;
   gap: 12px;
   height: 100%;
-  min-height: 64px;
+  min-height: 72px;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-radius: var(--card-radius);
+  background: #fff;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 18px;
   text-decoration: none;
@@ -478,9 +492,9 @@ button.secondary,
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   background: var(--accent-soft);
   color: var(--link);
 }
@@ -498,10 +512,88 @@ button.secondary,
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px;
+  padding: 10px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--card-radius);
   background: #fff;
+}
+
+/* На сером фоне карточку отделяет тень, рамка не нужна. */
+.grey .products li,
+.grey .tile {
+  border-color: transparent;
+  box-shadow: var(--card-shadow);
+}
+
+/* Один ряд, его листают вбок. На телефоне ряд доходит до краёв экрана. */
+.products.row {
+  grid-template-columns: none;
+  grid-auto-columns: minmax(150px, 44%);
+  grid-auto-flow: column;
+  margin: 0 calc(-1 * var(--side));
+  padding: 4px var(--side) 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--side);
+  scroll-snap-type: x mandatory;
+}
+
+.products.row li {
+  scroll-snap-align: start;
+}
+
+/* Полоса прокрутки нужна только мыши без стрелок, то есть без JavaScript. */
+@media (pointer: coarse) {
+  .products.row {
+    scrollbar-width: none;
+  }
+}
+
+@media (min-width: 800px) and (scripting: enabled) {
+  .products.row {
+    scrollbar-width: none;
+  }
+}
+
+.row-arrows {
+  display: none;
+  gap: 8px;
+}
+
+.row-arrows .icon-button {
+  border: 1px solid var(--field-line);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.row-arrows .icon-button:disabled {
+  opacity: 0.4;
+}
+
+/* Написать магазину: кнопка поверх страницы, как в мессенджерах. Зелёный
+   темнее фирменного цвета WhatsApp: на нём различим белый значок. */
+.whatsapp {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #128c7e;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+  color: #fff;
+}
+
+.whatsapp:focus-visible {
+  outline-color: #128c7e;
+}
+
+/* Последние строки подвала не прячутся под кнопкой. */
+body:has(.whatsapp) footer {
+  padding-bottom: 88px;
 }
 
 .products .name {
@@ -529,14 +621,14 @@ button.secondary,
 .products .price strong {
   color: var(--ink);
   font-family: var(--font-heading);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 800;
 }
 
 .photo {
   position: relative;
   aspect-ratio: 1;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--surface);
   overflow: hidden;
 }
@@ -1584,6 +1676,19 @@ footer nav a {
     gap: 16px;
   }
 
+  /* Четыре карточки видны, остальные - стрелками. */
+  .products.row {
+    grid-template-columns: none;
+    grid-auto-columns: calc((100% - 3 * 16px) / 4);
+    margin: 0 -4px;
+    padding: 4px 4px 16px;
+    scroll-padding-inline: 4px;
+  }
+
+  .row-arrows {
+    display: flex;
+  }
+
   .product {
     grid-template-columns: minmax(0, 500px) minmax(0, 1fr);
     gap: 40px;
@@ -1619,6 +1724,13 @@ footer nav a {
 
   .filters form {
     padding-top: 16px;
+  }
+
+  /* На сером фоне фильтры - такая же белая карточка, как товары. */
+  .grey .filters form {
+    padding: 16px;
+    border-radius: var(--card-radius);
+    box-shadow: var(--card-shadow);
   }
 
   /* На широком экране фильтры видны сразу. Старые браузеры открывают их по нажатию. */
@@ -1702,6 +1814,16 @@ footer nav a {
   .tile:hover {
     border-color: var(--field-line);
     box-shadow: 0 6px 18px rgb(17 24 39 / 10%);
+  }
+
+  .grey .products li:hover,
+  .grey .tile:hover {
+    border-color: transparent;
+    box-shadow: 0 10px 24px rgb(17 24 39 / 14%);
+  }
+
+  .whatsapp:hover {
+    box-shadow: 0 6px 20px rgb(0 0 0 / 32%);
   }
 
   .button:not(:disabled):hover {

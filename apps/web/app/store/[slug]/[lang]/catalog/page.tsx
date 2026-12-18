@@ -71,6 +71,7 @@ export default async function CatalogPage(props: CatalogParams) {
         subtitle: list === "invalid" ? undefined : t.productsN(String(list.total)),
         back: category ? catalogPath(parent ?? null, lang) : "",
       }}
+      grey
     >
       {category && (
         <Breadcrumbs

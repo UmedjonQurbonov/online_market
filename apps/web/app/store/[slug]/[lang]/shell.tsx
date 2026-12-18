@@ -30,11 +30,22 @@ type Props = {
     /** На телефоне поиск не нужен: покупатель занят заказом. */
     noSearch?: boolean;
   };
+  /** Серый фон с белыми карточками: главная и списки товаров. */
+  grey?: boolean;
   children: ReactNode;
 };
 
 /** Шапка и подвал витрины. */
-export function StoreShell({ store, lang, cart, path, search, page, children }: Props) {
+export function StoreShell({
+  store,
+  lang,
+  cart,
+  path,
+  search,
+  page,
+  grey,
+  children,
+}: Props) {
   const t = storeTexts[lang];
   const other = lang === "ru" ? "tg" : "ru";
   const address =
@@ -73,9 +84,6 @@ export function StoreShell({ store, lang, cart, path, search, page, children }: 
           <Brand store={store} note={t.onlineStore} />
         </Link>
         <form className="search" role="search" action={`/${lang}/search`}>
-          <button aria-label={t.find}>
-            <Icon name="search" />
-          </button>
           <input
             key={search}
             type="search"
@@ -86,6 +94,9 @@ export function StoreShell({ store, lang, cart, path, search, page, children }: 
             aria-label={t.search}
             required
           />
+          <button aria-label={t.find}>
+            <Icon name="search" />
+          </button>
         </form>
         <nav>
           {link("/catalog", t.catalog)}
@@ -104,7 +115,20 @@ export function StoreShell({ store, lang, cart, path, search, page, children }: 
           )}
         </Link>
       </header>
-      <main>{children}</main>
+      <main className={grey ? "grey" : undefined}>{children}</main>
+      {/* Оформлению заказа кнопка поверх страницы помешала бы. */}
+      {store.phone && !page?.noSearch && (
+        <a
+          className="whatsapp"
+          href={`https://wa.me/${store.phone.replace(/\D/g, "")}`}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={t.writeWhatsApp}
+          title={t.writeWhatsApp}
+        >
+          <Icon name="chat" size={28} />
+        </a>
+      )}
       <footer>
         <div className="about">
           <strong className="heading">{t.storeNamed(store.name)}</strong>

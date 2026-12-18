@@ -44,6 +44,7 @@ export default async function SearchPage(props: Props) {
           list && list !== "invalid" ? t.productsN(String(list.total)) : undefined,
         back: "",
       }}
+      grey
     >
       <h1>{query.search ? t.searchFor(query.search) : t.search}</h1>
       {list ? (

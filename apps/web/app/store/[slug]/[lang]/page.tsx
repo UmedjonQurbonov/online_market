@@ -15,6 +15,7 @@ import { JsonLd } from "../../json-ld";
 import { deliveryPrice } from "./delivery-price";
 import { loadStore, type StoreParams } from "./load";
 import { CategoryCards, ProductGrid } from "./products";
+import { RowArrows } from "./row-arrows";
 import { StoreShell } from "./shell";
 
 const NEW_PRODUCTS = 8;
@@ -51,7 +52,7 @@ export default async function StoreHomePage(props: StoreParams) {
   const { phone, pickup, delivery } = store;
   const top = subcategories(categories, null, lang);
   return (
-    <StoreShell store={store} lang={lang} cart={cart} path="">
+    <StoreShell store={store} lang={lang} cart={cart} path="" grey>
       <JsonLd data={organizationData(store, await storeUrl(store.slug))} />
       <h1 className="hidden">{store.name}</h1>
       {top.length > 0 && (
@@ -74,8 +75,13 @@ export default async function StoreHomePage(props: StoreParams) {
             <Link href={`/${lang}/catalog`} prefetch={false}>
               {t.wholeCatalog}
             </Link>
+            <RowArrows
+              target="new-products"
+              labels={{ back: t.scrollBack, forward: t.scrollForward }}
+            />
           </div>
           <ProductGrid
+            id="new-products"
             products={list.products.slice(0, NEW_PRODUCTS)}
             lang={lang}
             cart={cart}
